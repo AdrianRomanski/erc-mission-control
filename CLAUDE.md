@@ -53,3 +53,8 @@ The shipped skills carry no 10xDevs / cohort / certification references. The mec
 Skills must not write to `context/archive/`. Archived changes are immutable; if a resolved target path starts with `context/archive/`, abort with: "This change is archived. Open a new change with `/10x-new` instead."
 
 <!-- END @przeprogramowani/10x-cli -->
+
+## Git & Pull Request Rules
+
+- Never add Claude (or any AI assistant) as a co-author (`Co-Authored-By`) or include AI attribution/signature lines in git commits, pushes, or pull request titles/descriptions.
+

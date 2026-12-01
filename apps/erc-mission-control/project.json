@@ -21,15 +21,7 @@
             "input": "apps/erc-mission-control/public"
           }
         ],
-        "styles": ["apps/erc-mission-control/src/styles.scss"],
-        "server": "apps/erc-mission-control/src/main.server.ts",
-        "ssr": {
-          "entry": "apps/erc-mission-control/src/server.ts"
-        },
-        "outputMode": "server",
-        "security": {
-          "allowedHosts": []
-        }
+        "styles": ["apps/erc-mission-control/src/styles.scss"]
       },
       "configurations": {
         "production": {

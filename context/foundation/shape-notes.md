@@ -216,4 +216,4 @@ Run on 2026-11-30 — all elements present (Access Control, Business Logic one-s
 
 ## Forward: tech-stack
 
-- Repository already contains an Nx workspace with an Angular (SSR) app scaffold (`apps/erc-mission-control`) and Playwright e2e scaffold. Informational for tech-stack selection; not a PRD commitment.
+- Repository already contains an Nx workspace with an Angular (client-side, no SSR) app scaffold (`apps/erc-mission-control`) and Playwright e2e scaffold. Informational for tech-stack selection; not a PRD commitment.

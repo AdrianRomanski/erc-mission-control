@@ -8,7 +8,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - Never write to `context/archive/` — archived changes are immutable. Start new work under `context/changes/`.
 - Do not reintroduce SSR (removed in `4937578`); the app ships as a browser build only.
 - `package.json` has no scripts — run everything through `npx nx`, not `npm run`.
-- The backend/data layer is not chosen yet (@context/foundation/tech-stack.md). Ask before adding a server app, database, or auth provider.
+- Backend is Firebase only (Firestore, Auth, Cloud Functions) — see @context/foundation/infrastructure.md. Do not add NestJS, PostgreSQL, or another server/database; use the modular `firebase` SDK, not AngularFire.
 
 ## Project Structure
 

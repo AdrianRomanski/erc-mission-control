@@ -21,6 +21,14 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": [
+    {
+      "source": "dist/apps/functions",
+      "codebase": "default",
+      "runtime": "nodejs24",
+      "predeploy": ["npx nx build functions"]
+    }
+  ],
   "emulators": {
     "firestore": { "port": 8080 },
     "hosting": { "port": 5000 },

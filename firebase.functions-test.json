@@ -1,0 +1,14 @@
+{
+  "functions": [
+    {
+      "source": "dist/apps/functions",
+      "codebase": "default",
+      "runtime": "nodejs24"
+    }
+  ],
+  "emulators": {
+    "functions": { "port": 5101 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  }
+}

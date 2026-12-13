@@ -14,6 +14,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 
 - `apps/erc-mission-control/` — the Angular app; source in `src/app/`, static assets in `public/`.
 - `apps/erc-mission-control-e2e/` — Playwright tests (`src/*.spec.ts`, @apps/erc-mission-control-e2e/playwright.config.mts).
+- `apps/functions/` — Cloud Functions (2nd gen, `europe-central2`), bundled by esbuild into `dist/apps/functions`, which is the folder `firebase deploy` ships (@firebase.json `functions`).
 - `context/foundation/` — PRD, tech stack, health check; read these before planning features.
 - `src/app/nx-welcome.ts` is generator boilerplate; replace it rather than extending it.
 
@@ -25,6 +26,8 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `npx nx build erc-mission-control` — production build to `dist/apps/erc-mission-control`.
 - `npx nx e2e erc-mission-control-e2e` — Playwright e2e.
 - `npx nx test firestore-rules-tests` — Firestore security-rules suite; runs Vitest inside a short-lived Firestore emulator (`firebase emulators:exec`). Needs Java 21+ (`java -version`).
+- `npx nx build functions` — esbuild bundle plus generated `package.json` in `dist/apps/functions`.
+- `npx nx test functions` — unit tests, then an emulator smoke test of the built bundle (Functions emulator on port 5101, @firebase.functions-test.json). Needs Java 21+.
 - `npx nx run-many -t lint test build e2e` — the exact CI gate (@.github/workflows/ci.yml, Node 24).
 
 ## Coding Style & Naming

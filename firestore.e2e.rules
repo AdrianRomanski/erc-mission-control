@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// EMULATOR-ONLY rules for the offline sync e2e (apps/erc-mission-control-offline-e2e).
+// Loaded via firebase.e2e.json with the demo-erc-mission-control project; never deploy.
+// Opens only the syncProbe collection used by the /__sync-probe test page.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /syncProbe/{id} {
+      allow read, write: if true;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

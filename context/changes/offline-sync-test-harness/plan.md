@@ -366,26 +366,26 @@ None. There is no data and no deployed client code. The production `firestore.ru
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access`
-- [x] 2.2 Production build passes and contains no probe page
-- [x] 2.3 Emulator build passes: `npx nx build erc-mission-control --configuration emulator`
-- [x] 2.4 Lint passes: `npx nx run-many -t lint`
-- [x] 2.5 Existing e2e passes: `npx nx e2e erc-mission-control-e2e`
+- [x] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access` — 75a315e
+- [x] 2.2 Production build passes and contains no probe page — 75a315e
+- [x] 2.3 Emulator build passes: `npx nx build erc-mission-control --configuration emulator` — 75a315e
+- [x] 2.4 Lint passes: `npx nx run-many -t lint` — 75a315e
+- [x] 2.5 Existing e2e passes: `npx nx e2e erc-mission-control-e2e` — 75a315e
 
 #### Manual
 
-- [x] 2.6 Probe page on the emulator build writes a probe that turns `synced`
-- [x] 2.7 Probe page is not reachable on the production build
+- [x] 2.6 Probe page on the emulator build writes a probe that turns `synced` — 75a315e
+- [x] 2.7 Probe page is not reachable on the production build — 75a315e
 
 ### Phase 3: Offline sync e2e
 
 #### Automated
 
-- [ ] 3.1 Offline suite passes in both projects: `npx nx e2e erc-mission-control-offline-e2e`
-- [ ] 3.2 Full CI gate passes locally with both new suites running in parallel
+- [x] 3.1 Offline suite passes in both projects: `npx nx e2e erc-mission-control-offline-e2e`
+- [x] 3.2 Full CI gate passes locally with both new suites running in parallel
 - [ ] 3.3 CI workflow run on the branch is green
 
 #### Manual
 
-- [ ] 3.4 Headed run shows the row staying `pending` across the reload and flipping to `synced` after reconnect
-- [ ] 3.5 Removing `persistentLocalCache` makes the reload step fail, then the change is reverted
+- [x] 3.4 Headed run shows the row staying `pending` across the reload and flipping to `synced` after reconnect
+- [x] 3.5 Removing `persistentLocalCache` makes the reload step fail, then the change is reverted

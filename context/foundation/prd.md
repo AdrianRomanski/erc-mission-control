@@ -102,8 +102,8 @@ Insight (as stated by user): the pain was visible every year; an application was
   > Socrates: Counter-argument considered: "forced feedback produces junk like 'ok' just to pass the check." Resolution: revised — feedback is required per item on every deduction, explaining why points were lost.
 - FR-010: Each assigned judge can score a team independently of the other judge. Priority: must-have
   > Socrates: Counter-argument considered: "two full score sheets per team doubles judging effort when the main judge decides anyway." Resolution: kept as written.
-- FR-011: Judge can score qualification items (Preliminary Report, Video, Final Report) as one of two checkers; the app averages the two, and a gap between them above a threshold triggers a third checker's review before the score is final. Priority: must-have
-  > Socrates: Counter-argument considered: "averaging hides disagreement — 5 and 25 average to 15 unnoticed." Resolution: revised — a large gap triggers a third checker. Threshold value → Open Questions.
+- FR-011: Judge can score qualification items (Preliminary Report, Video, Final Report) as one of two checkers; the app averages the two, and a gap between them above 50% triggers a third checker's review before the score is final. Priority: must-have
+  > Socrates: Counter-argument considered: "averaging hides disagreement — 5 and 25 average to 15 unnoticed." Resolution: revised — a large gap triggers a third checker. Threshold: 50% (decided 2026-12-13).
 
 ### Review & approval
 - FR-012: Task main judge can review, correct, and approve submissions for their task — individually or in bulk — and decides the final value when the two finals judges' scores differ. Priority: must-have
@@ -142,7 +142,7 @@ Each scored item in a task carries a rule (rule ID, description, max points / pe
 
 The output is the points for each scored item and the team's task total. The judge encounters it on the scoring screen: entering a value immediately shows the calculated points, which the judge can override for cases the formula doesn't cover.
 
-Supporting rules (from confirmed FRs): a submission is blocked until every item where the team lost points has feedback (FR-009); scores move from submitted → approved by the task main judge → approved by the head judge (FR-012, FR-015); two finals judges' scores are reconciled by the task main judge deciding the final value (FR-012); two qualification checkers' scores are averaged, with a third checker when the gap exceeds a threshold (FR-011).
+Supporting rules (from confirmed FRs): a submission is blocked until every item where the team lost points has feedback (FR-009); scores move from submitted → approved by the task main judge → approved by the head judge (FR-012, FR-015); two finals judges' scores are reconciled by the task main judge deciding the final value (FR-012); two qualification checkers' scores are averaged, with a third checker when the gap exceeds 50% (FR-011); when the head judge changes a rule mid-event, the head judge decides what happens to already-submitted or approved scores (FR-002); a normal judge sees totals and rankings only for the tasks they are judging (FR-016).
 
 ## Access Control
 
@@ -152,7 +152,7 @@ Roles:
 
 | Role | Can do |
 | --- | --- |
-| Normal judge | See and score only the tasks (or report sections) assigned to them; write feedback for those scores. Cannot change scores after the task main judge has approved them. |
+| Normal judge | See and score only the tasks (or report sections) assigned to them, and see totals and rankings only for those tasks; write feedback for those scores. Cannot change scores after the task main judge has approved them. |
 | Task main judge | Everything a normal judge can do for their task; see all scores and feedback for their task; correct and approve each submission. Approval locks the submission for normal judges. Can view other tasks but cannot change results there. |
 | Head judge | Can do anything: see and change every task, invite judges and assign roles and tasks, give the final approval on submissions, export final results. |
 
@@ -173,10 +173,10 @@ Roles:
 ## Open Questions
 
 1. **Are judges volunteers or domain experts, and do they judge one task or several?** — Owner: user. (Feedback language is answered by the NFRs: English.)
-2. **What score gap between the two qualification checkers triggers a third checker (FR-011)?** — Owner: user.
+2. ~~What score gap between the two qualification checkers triggers a third checker (FR-011)?~~ **Resolved 2026-12-13:** a gap above 50%. Still to confirm: whether 50% is measured against the item's max points or the higher of the two scores. Owner: user.
 3. **What exact format must the final results export follow (FR-017)?** — Owner: user.
 4. **What are `target_scale.qps` and `target_scale.data_volume`?** — Not discussed during shaping; only the user count (around 20 judges plus task main judges and head judge per edition) was captured. Owner: user.
 5. **What are the acceptance criteria for US-01?** — The story has Given/When/Then but no measurable acceptance criteria. Owner: user.
-6. **Which team totals and rankings can a normal judge see (FR-016)?** — FR-016 says judges see team totals and rankings, while Access Control limits a normal judge to the tasks assigned to them. Owner: user.
-7. **What happens to already-submitted or approved scores when the head judge changes a rule mid-event (FR-002)?** — Raised in the FR-002 challenge round and kept unresolved. Owner: user.
+6. ~~Which team totals and rankings can a normal judge see (FR-016)?~~ **Resolved 2026-12-13:** a normal judge sees totals and rankings only for the tasks they are judging. Owner: user.
+7. ~~What happens to already-submitted or approved scores when the head judge changes a rule mid-event (FR-002)?~~ **Resolved 2026-12-13:** the head judge decides. Still to confirm: one decision per rule change or per affected score. Owner: user.
 8. **What does the product understand that a generic scoring tool doesn't?** — The stated insight is that an application was never built for lack of time; no differentiating insight beyond that was captured. Owner: user. Block: no.

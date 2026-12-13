@@ -8,6 +8,10 @@
   ],
   "emulators": {
     "functions": { "port": 5101 },
+    "hub": { "port": 4420 },
+    "logging": { "port": 4520 },
+    "eventarc": { "port": 9399 },
+    "tasks": { "port": 9599 },
     "ui": { "enabled": false },
     "singleProjectMode": true
   }

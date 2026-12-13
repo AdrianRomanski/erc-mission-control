@@ -30,7 +30,9 @@
     }
   ],
   "emulators": {
-    "firestore": { "port": 8080 },
+    "firestore": { "port": 8080, "websocketPort": 9150 },
+    "hub": { "port": 4400 },
+    "logging": { "port": 4500 },
     "hosting": { "port": 5000 },
     "ui": { "enabled": true },
     "singleProjectMode": true

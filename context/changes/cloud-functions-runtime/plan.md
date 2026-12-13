@@ -264,11 +264,11 @@ None. This adds a new codebase, and Hosting and Firestore are unchanged. Rollbac
 
 #### Automated
 
-- [x] 2.1 Billing is enabled: `gcloud billing projects describe erc-mission-control`
-- [x] 2.2 Production health check returns 200
-- [x] 2.3 Deployed function is in the right region and runtime: `npx firebase functions:list`
+- [x] 2.1 Billing is enabled: `gcloud billing projects describe erc-mission-control` — 90b915e
+- [x] 2.2 Production health check returns 200 — 90b915e
+- [x] 2.3 Deployed function is in the right region and runtime: `npx firebase functions:list` — 90b915e
 
 #### Manual
 
-- [x] 2.4 Both budgets (EUR 5, EUR 20) appear in the Cloud Console scoped to `erc-mission-control`
-- [x] 2.5 `deploy-plan.md` records the Functions deploy, budgets, rollback and logs
+- [x] 2.4 Both budgets (EUR 5, EUR 20) appear in the Cloud Console scoped to `erc-mission-control` — 90b915e
+- [x] 2.5 `deploy-plan.md` records the Functions deploy, budgets, rollback and logs — 90b915e

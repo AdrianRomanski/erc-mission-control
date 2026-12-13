@@ -353,29 +353,29 @@ None. There is no data and no deployed client code. The production `firestore.ru
 
 #### Automated
 
-- [x] 1.1 Rules suite passes on the emulator: `npx nx test firestore-rules-tests`
-- [x] 1.2 Existing gate still passes: `npx nx run-many -t lint test build`
-- [x] 1.3 Lint passes for the new project: `npx nx lint firestore-rules-tests`
+- [x] 1.1 Rules suite passes on the emulator: `npx nx test firestore-rules-tests` — 0d6d0f6
+- [x] 1.2 Existing gate still passes: `npx nx run-many -t lint test build` — 0d6d0f6
+- [x] 1.3 Lint passes for the new project: `npx nx lint firestore-rules-tests` — 0d6d0f6
 
 #### Manual
 
-- [x] 1.4 `java -version` on the dev machine reports 21 or newer
-- [x] 1.5 Temporarily changing `firestore.rules` to `allow read: if true` makes the suite fail, then the change is reverted
+- [x] 1.4 `java -version` on the dev machine reports 21 or newer — 0d6d0f6
+- [x] 1.5 Temporarily changing `firestore.rules` to `allow read: if true` makes the suite fail, then the change is reverted — 0d6d0f6
 
 ### Phase 2: Offline-capable Firestore client and sync probe page
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access`
-- [ ] 2.2 Production build passes and contains no probe page
-- [ ] 2.3 Emulator build passes: `npx nx build erc-mission-control --configuration emulator`
-- [ ] 2.4 Lint passes: `npx nx run-many -t lint`
-- [ ] 2.5 Existing e2e passes: `npx nx e2e erc-mission-control-e2e`
+- [x] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access`
+- [x] 2.2 Production build passes and contains no probe page
+- [x] 2.3 Emulator build passes: `npx nx build erc-mission-control --configuration emulator`
+- [x] 2.4 Lint passes: `npx nx run-many -t lint`
+- [x] 2.5 Existing e2e passes: `npx nx e2e erc-mission-control-e2e`
 
 #### Manual
 
-- [ ] 2.6 Probe page on the emulator build writes a probe that turns `synced`
-- [ ] 2.7 Probe page is not reachable on the production build
+- [x] 2.6 Probe page on the emulator build writes a probe that turns `synced`
+- [x] 2.7 Probe page is not reachable on the production build
 
 ### Phase 3: Offline sync e2e
 

@@ -1,0 +1,10 @@
+<h1>Sync probe</h1>
+<input #probeId data-testid="probe-id" aria-label="Probe id" />
+<button type="button" data-testid="probe-write" (click)="write(probeId.value)">Write</button>
+<ul>
+  @for (row of rows(); track row.id) {
+  <li [attr.data-testid]="'probe-row-' + row.id" [attr.data-state]="row.state">
+    {{ row.id }}: {{ row.state }}
+  </li>
+  }
+</ul>

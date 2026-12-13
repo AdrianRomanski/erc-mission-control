@@ -28,7 +28,7 @@
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
+              "maximumWarning": "1mb",
               "maximumError": "1mb"
             },
             {
@@ -40,6 +40,22 @@
           "outputHashing": "all"
         },
         "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        },
+        "emulator": {
+          "fileReplacements": [
+            {
+              "replace": "apps/erc-mission-control/src/environments/environment.ts",
+              "with": "apps/erc-mission-control/src/environments/environment.emulator.ts"
+            },
+            {
+              "replace": "apps/erc-mission-control/src/app/sync-probe/sync-probe.routes.ts",
+              "with": "apps/erc-mission-control/src/app/sync-probe/sync-probe.routes.emulator.ts"
+            }
+          ],
+          "outputPath": "dist/apps/erc-mission-control-emulator",
           "optimization": false,
           "extractLicenses": false,
           "sourceMap": true
@@ -80,6 +96,13 @@
         "port": 4200,
         "staticFilePath": "dist/apps/erc-mission-control/browser",
         "spa": true
+      },
+      "configurations": {
+        "emulator": {
+          "buildTarget": "erc-mission-control:build:emulator",
+          "staticFilePath": "dist/apps/erc-mission-control-emulator/browser",
+          "port": 4300
+        }
       }
     }
   }

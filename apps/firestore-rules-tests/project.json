@@ -1,0 +1,22 @@
+{
+  "name": "firestore-rules-tests",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/firestore-rules-tests/src",
+  "tags": ["type:test"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "{workspaceRoot}/firestore.rules",
+        "{workspaceRoot}/firebase.json"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx firebase emulators:exec --only firestore --project demo-erc-mission-control \"npx vitest run --config apps/firestore-rules-tests/vitest.config.mts\""
+      }
+    }
+  }
+}

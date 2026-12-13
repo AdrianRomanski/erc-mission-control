@@ -24,6 +24,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `npx nx lint erc-mission-control` — oxlint (inferred target).
 - `npx nx build erc-mission-control` — production build to `dist/apps/erc-mission-control`.
 - `npx nx e2e erc-mission-control-e2e` — Playwright e2e.
+- `npx nx test firestore-rules-tests` — Firestore security-rules suite; runs Vitest inside a short-lived Firestore emulator (`firebase emulators:exec`). Needs Java 21+ (`java -version`).
 - `npx nx run-many -t lint test build e2e` — the exact CI gate (@.github/workflows/ci.yml, Node 24).
 
 ## Coding Style & Naming
@@ -39,6 +40,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 
 - Unit specs sit next to the source as `<name>.spec.ts`, using `TestBed` with the standalone component in `imports` (pattern: @apps/erc-mission-control/src/app/app.spec.ts).
 - Every new component or service ships with a co-located spec.
+- New or changed security rules in `firestore.rules` ship with tests in `apps/firestore-rules-tests/src/`.
 
 ## Commit & Pull Request Guidelines
 

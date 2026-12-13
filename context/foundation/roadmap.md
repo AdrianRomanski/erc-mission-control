@@ -39,7 +39,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 
 | ID   | Change ID                              | Outcome (user can …)                                                                 | Prerequisites | PRD refs                    | Status   |
 | ---- | -------------------------------------- | ------------------------------------------------------------------------------------ | ------------- | --------------------------- | -------- |
-| F-01 | offline-sync-test-harness              | (foundation) emulator test path proves rules and offline-write-then-sync behaviour   | —             | NFR offline, Access Control | ready    |
+| F-01 | offline-sync-test-harness              | (foundation) emulator test path proves rules and offline-write-then-sync behaviour   | —             | NFR offline, Access Control | in-progress |
 | F-02 | cloud-functions-runtime                | (foundation) server-side functions can be deployed with spend alerts in place        | —             | Access Control, NFR GDPR    | ready    |
 | S-01 | judge-sign-in                          | judge can sign in once on a device and stay signed in for the event                  | —             | FR-004                      | ready    |
 | S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | proposed |
@@ -91,7 +91,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Sequenced first because the hardest PRD guarantee (no lost scores offline) is otherwise unverifiable. Scope is capped at the test path itself; the data shapes it exercises arrive with S-02.
-- **Status:** ready
+- **Status:** in-progress
 
 ### F-02: Cloud Functions runtime with spend alerts
 
@@ -116,7 +116,8 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** —
 - **Parallel with:** F-01, F-02
 - **Blockers:** —
-- **Unknowns:** —
+- **Unknowns:**
+  - Carried over from F-01 review (PR #2): the production bundle (~751 kB) already includes the Firebase SDK even though Firestore isn't provided there yet, and the initial-bundle warning budget was raised to 1 MB, the same as the error budget. Recommended fix while wiring Auth: swap the Firestore provider in through fileReplacements (as the sync-probe route already is) or make it tree-shakable, then restore a warning budget below the error budget. — Owner: user. Block: no.
 - **Risk:** Every judge-facing slice needs an identity and a role; judge accounts come from a seed step until S-10 lands. Kept minimal (no invites, no admin UI) so the north star is unblocked quickly.
 - **Status:** ready
 

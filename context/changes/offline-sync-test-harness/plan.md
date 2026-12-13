@@ -381,11 +381,11 @@ None. There is no data and no deployed client code. The production `firestore.ru
 
 #### Automated
 
-- [x] 3.1 Offline suite passes in both projects: `npx nx e2e erc-mission-control-offline-e2e`
-- [x] 3.2 Full CI gate passes locally with both new suites running in parallel
-- [ ] 3.3 CI workflow run on the branch is green
+- [x] 3.1 Offline suite passes in both projects: `npx nx e2e erc-mission-control-offline-e2e` — a5ae5ca
+- [x] 3.2 Full CI gate passes locally with both new suites running in parallel — a5ae5ca
+- [x] 3.3 CI workflow run on the branch is green — a5ae5ca
 
 #### Manual
 
-- [x] 3.4 Headed run shows the row staying `pending` across the reload and flipping to `synced` after reconnect
-- [x] 3.5 Removing `persistentLocalCache` makes the reload step fail, then the change is reverted
+- [x] 3.4 Headed run shows the row staying `pending` across the reload and flipping to `synced` after reconnect — a5ae5ca
+- [x] 3.5 Removing `persistentLocalCache` makes the reload step fail, then the change is reverted — a5ae5ca

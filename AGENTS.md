@@ -28,6 +28,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `npx nx test firestore-rules-tests` — Firestore security-rules suite; runs Vitest inside a short-lived Firestore emulator (`firebase emulators:exec`). Needs Java 21+ (`java -version`).
 - `npx nx build functions` — esbuild bundle plus generated `package.json` in `dist/apps/functions`.
 - `npx nx test functions` — unit tests, then an emulator smoke test of the built bundle (Functions emulator on port 5101, @firebase.functions-test.json). Needs Java 21+.
+- `npx firebase deploy --only functions --project erc-mission-control --non-interactive` — production deploy of Cloud Functions. Manual and requires explicit owner approval; record each deploy in @context/deployment/deploy-plan.md.
 - `npx nx run-many -t lint test build e2e` — the exact CI gate (@.github/workflows/ci.yml, Node 24).
 
 ## Coding Style & Naming

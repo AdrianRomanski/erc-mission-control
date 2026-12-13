@@ -4,7 +4,7 @@ deployed_at: 2026-12-12
 platform: Firebase (Hosting + Firestore)
 firebase_project_id: erc-mission-control
 firebase_project_number: 616767265519
-billing_plan: Spark (free, no card)
+billing_plan: Blaze (pay-as-you-go, billing account 014EDE-83CFC8-872349, PLN)
 hosting_url: https://erc-mission-control.web.app
 firestore_location: europe-central2
 sources:
@@ -26,7 +26,9 @@ Approved via Plan Mode on 2026-12-12; executed the same day. This file is the au
 | Security rules | Deny-all (`allow read, write: if false`) — no client access until Auth + role claims ship |
 | Indexes | None (`firestore.indexes.json` empty) |
 | APIs enabled | `firestore.googleapis.com` (enabled with `gcloud services enable`) |
-| Functions / Auth / Blaze | **Not set up** |
+| Blaze | On since 2026-12-13 (console upgrade by the owner); one budget alert of 50 PLN |
+| Cloud Functions | `health` (2nd gen, `nodejs24`, `europe-central2`, 256 MB, `maxInstances: 1`) at https://europe-central2-erc-mission-control.cloudfunctions.net/health |
+| Auth | **Not set up** |
 
 Hosting release history (for rollback):
 - `versions/97b363bc2575ab14` — 2026-12-12 08:38 UTC — first release (index.html cached `max-age=3600`, superseded)
@@ -77,10 +79,48 @@ npx firebase deploy --only hosting --project erc-mission-control --non-interacti
 
 ## Deferred (not deployed yet)
 
-- **Blaze plan + budget alerts (EUR 5 / EUR 20)**: needed for Cloud Functions and the email extension. This is a human-only console action.
+- Nothing from the first deploy remains deferred. Blaze, the budget and Functions are recorded below.
 - **Cloud Functions** (`nodejs24`, Nx `generatePackageJson`, `functions.source` in `firebase.json`).
 - **Firebase Auth** + role custom claims; real security rules plus `@firebase/rules-unit-testing` in CI.
 - **`firebase` SDK in `app.config.ts`** with `persistentLocalCache` + `persistentMultipleTabManager`.
 - **Staging project** (`erc-mission-control-staging`) for PR preview channels, so previews don't share prod data.
 - **CI auto-deploy on merge** (`tech-stack.md` `ci_default_flow`): needs a deploy service account or Workload Identity Federation plus a GitHub secret (a human approves key creation).
 - Custom domain; SMTP provider for invite emails.
+
+## Functions deploy (2026-12-13)
+
+Change `cloud-functions-runtime` (roadmap F-02); plan in `context/changes/cloud-functions-runtime/plan.md`. The deploy was approved by the owner before it ran.
+
+### Billing
+
+- The owner upgraded to Blaze in the Firebase console; `gcloud billing projects describe erc-mission-control` reports `billingEnabled: true`.
+- Budget: **one budget of 50 PLN**, created by the owner in the console. The billing account is in PLN, not EUR.
+- **Deviation:** the plan had two budgets, EUR 5 and EUR 20. The owner chose a single 50 PLN budget (about EUR 12). Budgets alert only; they do not cap spend.
+
+### Commands that were run
+
+```bash
+npx firebase deploy --only functions --project erc-mission-control --non-interactive
+#   enabled: cloudfunctions, cloudbuild, artifactregistry, firebaseextensions, run, eventarc
+#   created health(europe-central2), Node.js 24 (2nd Gen)
+#   exited 1 only because no Artifact Registry cleanup policy existed (the function was already live)
+npx firebase functions:artifacts:setpolicy --project erc-mission-control --location europe-central2 --days 1 --force
+#   gcf-artifacts in europe-central2 deletes container images older than 1 day
+```
+
+### Deviations
+
+1. The deploy exited 1 after creating the function, because it could not set the Artifact Registry cleanup policy non-interactively. The owner approved the 1-day policy, which was set separately. Future deploys should exit 0.
+2. The CLI also enabled `firebaseextensions.googleapis.com`. It wasn't in the plan's API list, and nothing uses it yet.
+
+### Verification (passed 2026-12-13)
+
+- `GET /health` returns `HTTP/2 200` with `{"status":"ok","version":"0.0.1"}`.
+- `POST /health` returns `405`.
+- `npx firebase functions:list` shows `health`, v2, https, `europe-central2`, 256 MB, `nodejs24`.
+
+### Routine operations (Functions)
+
+- **Deploy** (manual, needs owner approval): `npx firebase deploy --only functions --project erc-mission-control --non-interactive`. The predeploy step runs `npx nx build functions`.
+- **Rollback:** `git checkout <sha> && npx firebase deploy --only functions`, or remove the function with `npx firebase functions:delete health --region europe-central2`.
+- **Logs:** `npx firebase functions:log --only health --project erc-mission-control`.

@@ -250,25 +250,25 @@ None. This adds a new codebase, and Hosting and Firestore are unchanged. Rollbac
 
 #### Automated
 
-- [x] 1.1 Functions build produces a deployable folder: `npx nx build functions`
-- [x] 1.2 Unit and emulator smoke tests pass: `npx nx test functions`
-- [x] 1.3 Lint passes: `npx nx lint functions`
-- [x] 1.4 Full CI gate passes locally: `npx nx run-many -t lint test build e2e`
+- [x] 1.1 Functions build produces a deployable folder: `npx nx build functions` — 6b0c6fc
+- [x] 1.2 Unit and emulator smoke tests pass: `npx nx test functions` — 6b0c6fc
+- [x] 1.3 Lint passes: `npx nx lint functions` — 6b0c6fc
+- [x] 1.4 Full CI gate passes locally: `npx nx run-many -t lint test build e2e` — 6b0c6fc
 
 #### Manual
 
-- [ ] 1.5 Emulator `curl` of `health` returns 200 with `{"status":"ok",...}`
-- [ ] 1.6 CI workflow run on the PR is green
+- [x] 1.5 Emulator `curl` of `health` returns 200 with `{"status":"ok",...}` — 6b0c6fc
+- [x] 1.6 CI workflow run on the PR is green — 6b0c6fc
 
 ### Phase 2: Blaze, budget alerts and first production deploy
 
 #### Automated
 
-- [ ] 2.1 Billing is enabled: `gcloud billing projects describe erc-mission-control`
-- [ ] 2.2 Production health check returns 200
-- [ ] 2.3 Deployed function is in the right region and runtime: `npx firebase functions:list`
+- [x] 2.1 Billing is enabled: `gcloud billing projects describe erc-mission-control`
+- [x] 2.2 Production health check returns 200
+- [x] 2.3 Deployed function is in the right region and runtime: `npx firebase functions:list`
 
 #### Manual
 
-- [ ] 2.4 Both budgets (EUR 5, EUR 20) appear in the Cloud Console scoped to `erc-mission-control`
-- [ ] 2.5 `deploy-plan.md` records the Functions deploy, budgets, rollback and logs
+- [x] 2.4 Both budgets (EUR 5, EUR 20) appear in the Cloud Console scoped to `erc-mission-control`
+- [x] 2.5 `deploy-plan.md` records the Functions deploy, budgets, rollback and logs

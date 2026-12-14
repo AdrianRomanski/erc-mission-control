@@ -1,0 +1,67 @@
+{
+  "name": "functions",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/functions/src",
+  "tags": ["type:backend"],
+  "targets": {
+    "build": {
+      "executor": "@nx/esbuild:esbuild",
+      "cache": true,
+      "inputs": ["production", "^production"],
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "main": "apps/functions/src/main.ts",
+        "outputPath": "dist/apps/functions",
+        "tsConfig": "apps/functions/tsconfig.app.json",
+        "platform": "node",
+        "format": ["cjs"],
+        "bundle": true,
+        "thirdParty": false,
+        "generatePackageJson": true,
+        "sourcemap": true,
+        "target": "node24",
+        "esbuildOptions": {
+          "outExtension": {
+            ".js": ".js"
+          }
+        }
+      }
+    },
+    "unit-test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx vitest run --config apps/functions/vitest.config.mts"
+      }
+    },
+    "emulator-smoke": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build", "unit-test"],
+      "cache": true,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/firebase.functions-test.json",
+        {
+          "externalDependencies": ["firebase-tools", "firebase-functions", "firebase-admin"]
+        }
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx firebase emulators:exec --only functions --config firebase.functions-test.json --project demo-erc-mission-control \"npx vitest run --config apps/functions/vitest.smoke.config.mts\""
+      },
+      "metadata": {
+        "description": "Loads the built bundle (dist/apps/functions) in the Functions emulator on port 5101 (firebase.functions-test.json, demo project) and calls the health endpoint."
+      }
+    },
+    "test": {
+      "executor": "nx:noop",
+      "dependsOn": ["emulator-smoke"],
+      "metadata": {
+        "description": "CI entry point (run-many -t test). Runs via dependsOn: emulator-smoke depends on build and unit-test, so the unit tests always pass before the emulator smoke test starts. No parallelism: false here: with Nx 24.1 it deadlocks run-many while the continuous serve task for e2e is alive. Port isolation comes from firebase.functions-test.json instead (Functions on 5101; hub, logging, eventarc and tasks ports are picked free by firebase-tools)."
+      }
+    }
+  }
+}

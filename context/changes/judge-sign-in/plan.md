@@ -26,6 +26,7 @@ It also closes the roadmap unknown carried over from F-01: the Firebase SDK in t
 - A judge who has signed in online once keeps their role offline: a reload with no network after the ID token expires still lands on their role's home.
 - The production initial bundle contains no `firebase/firestore`, and the `initial` warning budget sits below the error budget.
 - Production: Email/Password provider enabled, web config committed, one head-judge account seeded, and Hosting deployed. Signing in on `https://erc-mission-control.web.app` reaches the head-judge home.
+- Google (Phase 6): a seeded judge can also sign in with Google, onto the same account and role; an uninvited Google account is refused in production and, if ever created, has no role, so it sees only `/no-access`.
 
 ### Key Discoveries:
 
@@ -390,36 +391,46 @@ Turn on Auth in production, commit the public web config, seed the first real ac
 
 ### Overview
 
-Added after the Phase 5 deploy (2026-12-14). The owner enabled the Google provider in production and chose to make it part of S-01. A judge whose email was seeded can sign in with Google instead of a password. Uninvited Google accounts are refused, because production sign-up stays disabled (`client.permissions.disabledUserSignup: true`, `deploy-plan.md`). The phase starts with a spike, because the account-linking behaviour decides the seed contract.
+Added after the Phase 5 deploy (2026-12-14). The owner enabled the Google provider in production and chose to make it part of S-01. A judge whose email was seeded can sign in with Google instead of a password. Uninvited Google accounts are refused, because production sign-up stays disabled (`client.permissions.disabledUserSignup: true`, `deploy-plan.md`). The emulator behaviour was settled in the plan review (`reviews/plan-review.md`, F1–F3). The remaining unknown is production linking while sign-up is disabled, and that check is the phase's hard gate.
 
 ### Changes Required:
 
-#### 1. Spike: Google sign-in onto a pre-created account (gate for the rest of the phase)
+#### 1. Linking findings (emulator settled, production gate)
 
-**File**: `context/changes/judge-sign-in/spike-google-linking.md` (new; findings only, no product code)
+**File**: `context/changes/judge-sign-in/spike-google-linking.md` (new; findings only)
 
-**Intent**: settle, with evidence, how a first Google sign-in behaves for an email that already exists, while sign-up is disabled. Firebase's default "one account per email" can replace an unverified password account with the Google identity. Whether a password-less, admin-created account accepts a Google sign-in under disabled sign-up is not documented clearly.
+**Intent**: keep the evidence for the account model in one place, and record the production check once it has run.
 
-**Contract**: check these four cases in the Auth emulator (its fake Google sign-in popup), and cases a–c also once in production with a real Google account and a throwaway seeded email:
-- a. Seeded account with `emailVerified: true` and **no password** → Google sign-in with the same email.
-- b. Seeded account with a password and `emailVerified: true` → Google sign-in with the same email. Does the password survive?
-- c. Email that was never seeded → Google sign-in. Expected: `auth/admin-restricted-operation`.
-- d. Does the emulator honour `disabledUserSignup` (via `PATCH /emulator/v1/projects/<id>/config`)? This decides how the e2e covers case c.
+**Contract**: record the emulator findings from the plan review (firebase-tools 15.39 `emulator/auth/operations.js`):
+- (a) Admin-created account with no password and `emailVerified: true`, then Google sign-in with the same email → same uid; `google.com` linked; no new user.
+- (b) Password account with an unverified email → Google sign-in keeps the uid but **deletes the password and other providers** (`:2019-2023`). With `emailVerified: true`, the password is kept (`['password','google.com']`).
+- (d) The emulator ignores `disabledUserSignup` (`state.js:462-473`), so an unknown Google email creates a user there.
 
-For each case, record the outcome: same uid or not, providers afterwards, role claim kept, and the error code. Then delete the production throwaway account.
+The production section is filled in after §6's redeploy:
+- (a) on the live site with the owner's own Google email, seeded as a temporary password-less judge;
+- (c) a never-seeded Google account gets `auth/admin-restricted-operation` (`ADMIN_ONLY_OPERATION`) and no account is created.
 
-**Decision rule**:
-- If case a signs in onto the seeded uid with the role claim intact, continue with §2–§6.
-- If not, stop and re-plan. The likely alternative is a blocking `beforeUserCreated` function, which needs an Identity Platform upgrade, so it's out of scope without a new decision.
-- If case b drops the password, the seed must refuse entries that combine `"google"` with a password.
+**Decision rule (hard gate):**
+- If production (a) doesn't sign in onto the seeded uid with its role claim intact, stop and re-plan before relying on Google sign-in. The likely alternative is a blocking function, which needs an Identity Platform upgrade.
+- Until then the Google button may ship. Email/password is unaffected.
 
-#### 2. Seed contract for Google judges
+#### 2. Seed contract: verified emails and Google judges
 
 **File**: `tools/seed-judges/seed-judges.ts`, `tools/seed-judges/seed-judges.spec.ts`, `tools/seed-judges/judges.emulator.json`
 
-**Intent**: create judge accounts that sign in with Google, so they have no password.
+**Intent**: make seeded accounts safe for Google sign-in, and allow judges who use only Google.
 
-**Contract**: an entry may set `"password": null`, which means a Google-only judge. Such an entry is created with `emailVerified: true` and no password. Re-seeding it never adds or removes a password; whether it may hold both depends on spike case b. Validation still requires a password of at least 6 characters when the password isn't null. The emulator fixture gains one Google judge, `gina.google@example.test`, with role `judge`. Tests: a password-less entry is created with no `password` provider and `emailVerified: true`, and seeding stays idempotent.
+**Contract**:
+- Every entry is created or updated with `emailVerified: true`. The head judge vouches for the address. This prevents finding (b), where a Google sign-in would silently delete the judge's password.
+- An entry may set `"password": null` for a Google-only judge: it is created with no password. Re-seeding never adds a password, and never removes one either: no `providersToUnlink`.
+- Validation still requires a password of at least 6 characters when the password isn't null.
+- The emulator fixture gains `gina.google@example.test` (role `judge`, password `null`).
+- Tests:
+  - every seeded user has `emailVerified: true`;
+  - the password-less entry has no `password` provider;
+  - seeding stays idempotent;
+  - an existing password user re-seeded with `null` keeps their password.
+- Re-seed the production head judge so the account gets `emailVerified: true`. The owner runs it, because the password is local.
 
 #### 3. Auth domain for the popup
 
@@ -427,7 +438,10 @@ For each case, record the outcome: same uid or not, providers afterwards, role c
 
 **Intent**: make the Google popup reliable on mobile Safari. With the app on `web.app` and the default handler on `firebaseapp.com`, browsers that block third-party storage break the handoff.
 
-**Contract**: set `authDomain: 'erc-mission-control.web.app'`. Hosting already serves `/__/auth/handler`. The owner adds `https://erc-mission-control.web.app/__/auth/handler` to the authorized redirect URIs of the OAuth web client that Firebase created ("Web client (auto created by Google Service)"). Both domains are already in Auth's authorized domains.
+**Contract**:
+- Set `authDomain: 'erc-mission-control.web.app'`. Hosting serves `/__/auth/handler` on every site.
+- **Before** the §6 redeploy, the owner adds `https://erc-mission-control.web.app/__/auth/handler` to the authorized redirect URIs of the OAuth web client Firebase created ("Web client (auto created by Google Service)"). Otherwise production Google sign-in fails with `redirect_uri_mismatch`.
+- Both domains are already in Auth's authorized domains.
 
 #### 4. Session + gateway
 
@@ -436,21 +450,27 @@ For each case, record the outcome: same uid or not, providers afterwards, role c
 **Intent**: Google sign-in goes through the same session state and role resolution as email sign-in.
 
 **Contract**:
-- `AuthGateway.signInWithGoogle()` uses `signInWithPopup(auth, new GoogleAuthProvider())` with `prompt: 'select_account'`.
+- `AuthGateway.signInWithGoogle()` uses `signInWithPopup(auth, provider)`, where the provider is `new GoogleAuthProvider()` with `setCustomParameters({ prompt: 'select_account' })`.
 - `AuthSession.signInWithGoogle(): Promise<SignInResult>` resolves the role before returning `'ok'`, the same as `signIn`.
-- `SignInResult` gains `'notInvited'` (`auth/admin-restricted-operation`), `'cancelled'` (`auth/popup-closed-by-user`, `auth/cancelled-popup-request`) and `'popupBlocked'` (`auth/popup-blocked`).
-- Everything else maps as today (`auth/network-request-failed` → `'offline'`).
-- No new state; `needsConnection` and the offline role fallback apply unchanged.
+- `SignInResult` gains:
+  - `'notInvited'` (`auth/admin-restricted-operation`);
+  - `'cancelled'` (`auth/popup-closed-by-user`, `auth/cancelled-popup-request`);
+  - `'popupBlocked'` (`auth/popup-blocked`).
+- Everything else maps as today (`auth/network-request-failed` → `'offline'`). No new state.
 
-#### 5. Login UI
+#### 5. Login UI and sign-out copy
 
-**File**: `apps/erc-mission-control/src/app/login/login.{ts,html,scss,spec.ts}`
+**File**: `apps/erc-mission-control/src/app/login/login.{ts,html,scss,spec.ts}`, `apps/erc-mission-control/src/app/auth/sign-out.ts`, `sign-out.spec.ts`
 
-**Intent**: one extra button under the email form.
+**Intent**: one extra button under the email form, and a sign-out prompt that's true for both kinds of judge.
 
 **Contract**:
 - A **Sign in with Google** button (`data-testid="login-google"`), disabled while any sign-in is pending.
-- Messages: `notInvited` → "This Google account isn't invited. Ask the head judge to add your email."; `popupBlocked` → "Allow pop-ups for this site and try again."; `cancelled` → no message.
+- Messages:
+  - `notInvited` → "This Google account isn't invited. Ask the head judge to add your email."
+  - `popupBlocked` → "Allow pop-ups for this site and try again."
+  - `cancelled` → no message.
+- `SIGN_OUT_CONFIRMATION` becomes "Sign out of this device? You'll need to sign in again."
 - Unit tests cover each result.
 
 #### 6. E2E + redeploy
@@ -460,29 +480,32 @@ For each case, record the outcome: same uid or not, providers afterwards, role c
 **Intent**: prove the flow on the emulator, then ship it.
 
 **Contract**:
-- New scenario: Gina signs in through the emulator's fake Google popup (`page.waitForEvent('popup')`, fill or select `gina.google@example.test`) → home shows "Judge".
-- If spike case d confirms the emulator honours `disabledUserSignup`, a second scenario checks that an unseeded Google email shows the `notInvited` message. Otherwise case c is covered by the unit test plus the production manual check.
-- Redeploy with `npx firebase deploy --only hosting --project erc-mission-control --non-interactive`, with owner approval, and record it in `deploy-plan.md`.
+- Emulator popup steps: `page.waitForEvent('popup')`, then `#add-account-button`, fill `#email-input`, then `#sign-in`. Admin-created users are never listed for a first Google sign-in (`handlers.js:198-200`).
+- Scenario: Gina signs in with Google → home shows "Judge".
+- Scenario: an **unseeded** Google email → `/no-access`. The emulator creates the user because it ignores disabled sign-up, so this checks the fail-closed path: no role, no app.
+- `notInvited` is covered by unit tests and the production check in §1.
+- After 6.7 (redirect URI) is done, redeploy with `npx firebase deploy --only hosting --project erc-mission-control --non-interactive`, with owner approval. Then run the production checks from §1 and record them in `spike-google-linking.md` and `deploy-plan.md`.
 
 ### Success Criteria:
 
 #### Automated Verification:
 
-- Spike findings recorded with a go decision for cases a–d: `context/changes/judge-sign-in/spike-google-linking.md`
-- Seed tests pass including password-less Google entries: `npx nx test seed-judges`
-- Unit tests pass for Google sign-in result mapping and the login button: `npx nx test erc-mission-control`
-- Google sign-in e2e passes on chromium and mobile-webkit: `npx nx e2e erc-mission-control-offline-e2e`
+- Emulator linking findings recorded in `context/changes/judge-sign-in/spike-google-linking.md`
+- Seed tests pass including verified emails and password-less Google entries: `npx nx test seed-judges`
+- Unit tests pass for Google sign-in result mapping, the login button and the sign-out copy: `npx nx test erc-mission-control`
+- Google sign-in e2e passes on chromium and mobile-webkit (seeded Google judge → home, unseeded → no-access): `npx nx e2e erc-mission-control-offline-e2e`
 - Production build passes within the 400 kB initial warning budget: `npx nx build erc-mission-control`
 - Full CI gate passes locally: `npx nx run-many -t lint test build e2e`
 
 #### Manual Verification:
 
-- OAuth redirect URI for `erc-mission-control.web.app/__/auth/handler` added in Google Cloud
-- On production, a seeded Google judge signs in with Google on a phone and sees their role home
-- On production, an uninvited Google account sees the not-invited message and no account is created
+- OAuth redirect URI for `erc-mission-control.web.app/__/auth/handler` added in Google Cloud before the redeploy
+- On production, a seeded Google judge signs in with Google on a phone and sees their role home (gate case a)
+- On production, an uninvited Google account sees the not-invited message and no account is created (case c)
 - `deploy-plan.md` records the Google rollout and new Hosting release
+- Production head judge re-seeded with a verified email; password sign-in still works
 
-**Implementation Note**: The spike (§1) is a hard gate: if it fails the decision rule, stop and re-plan before §2. After all automated verification passes, pause for manual confirmation.
+**Implementation Note**: The production linking check (§1, case a) is the hard gate. If it fails, stop and re-plan; don't advertise Google sign-in until it passes. After all automated verification passes, pause for manual confirmation.
 
 ---
 
@@ -499,7 +522,8 @@ For each case, record the outcome: same uid or not, providers afterwards, role c
 
 - Seed script against the Auth emulator: idempotent, claims match input, invalid role rejected.
 - Rules: every role claim is still denied on arbitrary data.
-- Playwright (emulator build, chromium + mobile-webkit): the seven scenarios in Phase 4.
+- Playwright (emulator build, chromium + mobile-webkit): the seven scenarios in Phase 4, plus Google sign-in for a seeded judge and an unseeded Google account landing on `/no-access` (Phase 6).
+- Production-only: Google linking onto a seeded account and `ADMIN_ONLY_OPERATION` for an uninvited one (the emulator ignores disabled sign-up).
 
 ### Manual Testing Steps:
 
@@ -602,16 +626,17 @@ Auth (~50–60 kB gzip) joins the initial bundle because guards need it before t
 
 #### Automated
 
-- [ ] 6.1 Spike findings recorded with a go decision for cases a–d
-- [ ] 6.2 Seed tests pass including password-less Google entries
-- [ ] 6.3 Unit tests pass for Google sign-in result mapping and the login button
+- [ ] 6.1 Emulator linking findings recorded
+- [ ] 6.2 Seed tests pass including verified emails and password-less Google entries
+- [ ] 6.3 Unit tests pass for Google sign-in result mapping, login button and sign-out copy
 - [ ] 6.4 Google sign-in e2e passes on chromium and mobile-webkit
 - [ ] 6.5 Production build passes within the 400 kB initial warning budget
 - [ ] 6.6 Full CI gate passes locally
 
 #### Manual
 
-- [ ] 6.7 OAuth redirect URI for the web.app auth handler added in Google Cloud
+- [ ] 6.7 OAuth redirect URI for the web.app auth handler added before the redeploy
 - [ ] 6.8 Seeded Google judge signs in with Google on production
 - [ ] 6.9 Uninvited Google account sees the not-invited message on production
 - [ ] 6.10 deploy-plan.md records the Google rollout
+- [ ] 6.11 Production head judge re-seeded with a verified email

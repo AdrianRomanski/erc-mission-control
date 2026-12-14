@@ -27,7 +27,7 @@ On `erc-mission-control.web.app`, a seeded head judge signs in with email and pa
 | Bundle | Firestore moved to the `libs/data-access/firestore/` secondary entry point; warning budget set from measurement, below 1 MB error | Closes the F-01 carry-over while the provider wiring is open anyway. |
 | Testing | Auth emulator in the existing emulator e2e + rules tests + unit tests | Persistence across reload is the core of FR-004 and has to be tested automatically. |
 | Rollout | Production in Phase 5, with a manual console gate; API key restricted and public sign-up disabled | First real login goes live, and S-02 builds on a live identity. |
-| Google sign-in (added 2026-12-14) | Phase 6 after the deploy: invited (seeded, password-less) judges only, popup on `authDomain` web.app, gated by an account-linking spike | Owner enabled Google; sign-up stays off, so Google must attach to a pre-created account — unverified until the spike. |
+| Google sign-in (added 2026-12-14) | Phase 6 after the deploy: invited judges only; the seed marks every email verified and allows password-less Google judges; popup on `authDomain` web.app; production linking check is the hard gate | In the emulator Google links onto a pre-created account but deletes the password of an unverified one; sign-up stays off in prod, so linking there still needs proof. |
 
 ## Scope
 
@@ -48,7 +48,7 @@ On `erc-mission-control.web.app`, a seeded head judge signs in with email and pa
 | 3. Sign-in UI | Session service, guards, login / home / no-access | Login flash on reload if guards don't await auth readiness |
 | 4. Auth-emulator e2e | 7 FR-004 scenarios incl. offline reload | Offline-reload behaviour differs between chromium and webkit |
 | 5. Production rollout | Email/Password on, web config, head judge seeded, deployed | Manual console step and local ADC credentials |
-| 6. Google sign-in | Spike, password-less Google judges in the seed, login button, e2e, redeploy | Google may not attach to a pre-created account while sign-up is disabled |
+| 6. Google sign-in | Verified-email seed + Google judges, login button, sign-out copy, e2e, redeploy, production linking check | Production may refuse linking while sign-up is disabled (emulator can't show it) |
 
 **Prerequisites:** F-01 and F-02 merged (done); Java 21 for emulators; owner access to the Firebase console and `gcloud` ADC for Phase 5.
 **Estimated effort:** ~3–4 sessions across 6 phases.

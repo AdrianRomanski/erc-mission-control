@@ -26,13 +26,14 @@ On `erc-mission-control.web.app`, a seeded head judge signs in with email and pa
 | Persistence | IndexedDB (fallback localStorage); guards await `authStateReady()`; last verified role cached per uid in localStorage | FR-004 "stay signed in" including offline: `getIdTokenResult()` throws offline once the token expires, so the cached role carries the judge through. |
 | Bundle | Firestore moved to the `libs/data-access/firestore/` secondary entry point; warning budget set from measurement, below 1 MB error | Closes the F-01 carry-over while the provider wiring is open anyway. |
 | Testing | Auth emulator in the existing emulator e2e + rules tests + unit tests | Persistence across reload is the core of FR-004 and has to be tested automatically. |
-| Rollout | Production in the final phase, with a manual console gate | First real login goes live, and S-02 builds on a live identity. |
+| Rollout | Production in Phase 5, with a manual console gate; API key restricted and public sign-up disabled | First real login goes live, and S-02 builds on a live identity. |
+| Google sign-in (added 2026-12-14) | Phase 6 after the deploy: invited (seeded, password-less) judges only, popup on `authDomain` web.app, gated by an account-linking spike | Owner enabled Google; sign-up stays off, so Google must attach to a pre-created account — unverified until the spike. |
 
 ## Scope
 
 **In scope:** shared Firebase app + `AUTH` provider, Auth emulator ports, Firestore entry-point split, budget fix, role contract, seed script, per-role rules tests, `AuthSession` service, guards, login/home/no-access screens, Auth-emulator e2e (7 scenarios on chromium + mobile-webkit; the offline reload blocks the emulator origins, as in the existing offline-sync spec), and the production enable/config/seed/deploy.
 
-**Out of scope:** invites, password-reset email and admin UI (S-10); task assignments; real role-scoped Firestore rules; service worker / cold-start offline; forced token refresh on claim change; other sign-in providers; staging and CI deploy.
+**Out of scope:** invites, password-reset email and admin UI (S-10); task assignments; real role-scoped Firestore rules; service worker / cold-start offline; forced token refresh on claim change; sign-in providers other than email/password and Google; self-service Google sign-up; staging and CI deploy.
 
 ## Architecture / Approach
 
@@ -47,15 +48,17 @@ On `erc-mission-control.web.app`, a seeded head judge signs in with email and pa
 | 3. Sign-in UI | Session service, guards, login / home / no-access | Login flash on reload if guards don't await auth readiness |
 | 4. Auth-emulator e2e | 7 FR-004 scenarios incl. offline reload | Offline-reload behaviour differs between chromium and webkit |
 | 5. Production rollout | Email/Password on, web config, head judge seeded, deployed | Manual console step and local ADC credentials |
+| 6. Google sign-in | Spike, password-less Google judges in the seed, login button, e2e, redeploy | Google may not attach to a pre-created account while sign-up is disabled |
 
 **Prerequisites:** F-01 and F-02 merged (done); Java 21 for emulators; owner access to the Firebase console and `gcloud` ADC for Phase 5.
-**Estimated effort:** ~3–4 sessions across 5 phases.
+**Estimated effort:** ~3–4 sessions across 6 phases.
 
 ## Open Risks & Assumptions
 
 - Safari's storage eviction (7 days without interaction) could drop the session on iPads between event days; acceptable for v1, and noted for the venue drill.
 - A claim change applies only after the user signs out and back in; acceptable until S-10 adds a forced refresh.
 - Offline cold start (no cached app shell) remains unsupported until a service worker slice.
+- Phase 6 depends on Firebase attaching a first Google sign-in to an admin-created account while sign-up is disabled; if the spike disproves it, Google needs a blocking function (Identity Platform) and a new decision.
 
 ## Success Criteria (Summary)
 

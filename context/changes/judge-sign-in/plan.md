@@ -460,27 +460,27 @@ Auth (~50–60 kB gzip) joins the initial bundle because guards need it before t
 
 #### Automated
 
-- [x] 3.1 Unit tests pass for AuthSession error mapping, guards, and home role label
-- [x] 3.2 Default e2e passes (signed-out redirect to login)
-- [x] 3.3 Production build passes within the Phase 1 budget
-- [x] 3.4 Lint passes
-- [x] 3.6 Unit tests pass for the offline role fallback
+- [x] 3.1 Unit tests pass for AuthSession error mapping, guards, and home role label — c0ff217
+- [x] 3.2 Default e2e passes (signed-out redirect to login) — c0ff217
+- [x] 3.3 Production build passes within the Phase 1 budget — c0ff217
+- [x] 3.4 Lint passes — c0ff217
+- [x] 3.6 Unit tests pass for the offline role fallback — c0ff217
 
 #### Manual
 
-- [x] 3.5 Login, home per role, no-access and sign-out confirm checked on a phone viewport
+- [x] 3.5 Login, home per role, no-access and sign-out confirm checked on a phone viewport — c0ff217
 
 ### Phase 4: Auth-emulator e2e
 
 #### Automated
 
-- [ ] 4.1 Sign-in specs pass on chromium and mobile-webkit
-- [ ] 4.2 Existing offline sync spec still passes in the same run
-- [ ] 4.3 Full CI gate passes locally
+- [x] 4.1 Sign-in specs pass on chromium and mobile-webkit
+- [x] 4.2 Existing offline sync spec still passes in the same run
+- [x] 4.3 Full CI gate passes locally
 
 #### Manual
 
-- [ ] 4.4 Offline-reload trace reviewed with no /login navigation
+- [x] 4.4 Offline-reload trace reviewed with no /login navigation
 
 ### Phase 5: Production rollout
 

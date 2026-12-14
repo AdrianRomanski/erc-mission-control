@@ -15,7 +15,8 @@
     "skipDefaultLibCheck": true,
     "strict": false,
     "paths": {
-      "@erc-mission-control/data-access": ["./libs/data-access/src/index.ts"]
+      "@erc-mission-control/data-access": ["./libs/data-access/src/index.ts"],
+      "@erc-mission-control/data-access/firestore": ["./libs/data-access/firestore/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

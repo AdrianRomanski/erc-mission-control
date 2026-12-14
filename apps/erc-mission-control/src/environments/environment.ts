@@ -2,5 +2,5 @@ import { Environment } from './environment.model';
 
 export const environment: Environment = {
   syncProbe: false,
-  firestore: null,
+  firebase: null,
 };

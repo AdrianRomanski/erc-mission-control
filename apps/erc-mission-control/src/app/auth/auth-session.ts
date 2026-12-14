@@ -1,0 +1,219 @@
+import { DOCUMENT, DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
+import { FIREBASE_CLIENT_CONFIG, JudgeRole, isJudgeRole } from '@erc-mission-control/data-access';
+import type { User } from 'firebase/auth';
+import { AuthGateway } from './auth-gateway';
+
+export type AuthStatus = 'loading' | 'signedOut' | 'signedIn' | 'needsConnection';
+
+export interface SessionUser {
+  uid: string;
+  email: string;
+  displayName: string | null;
+  role: JudgeRole | null;
+}
+
+export type SignInResult = 'ok' | 'invalidCredentials' | 'offline' | 'tooManyAttempts' | 'unknown';
+
+const ROLE_KEY_PREFIX = 'erc.role.';
+
+const INVALID_CREDENTIAL_CODES = new Set([
+  'auth/invalid-credential',
+  // Returned instead of `auth/invalid-credential` when email enumeration protection is
+  // off (e.g. the Auth emulator); shown with the same generic message.
+  'auth/wrong-password',
+  'auth/user-not-found',
+  'auth/invalid-email',
+]);
+
+type RoleLookup = { kind: 'role'; role: JudgeRole | null } | { kind: 'needsConnection' };
+
+/**
+ * The single place the UI reads auth state from. Without a Firebase client config (the
+ * production build until Auth is configured) it reports `signedOut` and never touches Auth.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthSession {
+  private readonly window = inject(DOCUMENT).defaultView;
+  private readonly gateway = inject(FIREBASE_CLIENT_CONFIG, { optional: true })
+    ? inject(AuthGateway)
+    : null;
+
+  private readonly statusState = signal<AuthStatus>(this.gateway ? 'loading' : 'signedOut');
+  private readonly userState = signal<SessionUser | null>(null);
+
+  readonly status: Signal<AuthStatus> = this.statusState.asReadonly();
+  readonly user: Signal<SessionUser | null> = this.userState.asReadonly();
+
+  /** Latest Firebase user seen, kept for the `online` retry. */
+  private firebaseUser: User | null = null;
+  /** Bumped on every user change so a slow role lookup never overwrites a newer one. */
+  private generation = 0;
+  private pending: Promise<void> = Promise.resolve();
+  private readonly firstEmission: Promise<void>;
+
+  constructor() {
+    const gateway = this.gateway;
+    if (!gateway) {
+      this.firstEmission = Promise.resolve();
+      return;
+    }
+
+    let markFirstEmission!: () => void;
+    this.firstEmission = new Promise<void>((resolve) => (markFirstEmission = resolve));
+    const unsubscribe = gateway.onIdTokenChanged((user) => {
+      this.apply(user).then(markFirstEmission, markFirstEmission);
+    });
+
+    const onOnline = () => {
+      if (this.statusState() === 'needsConnection' && this.firebaseUser) {
+        void this.apply(this.firebaseUser);
+      }
+    };
+    this.window?.addEventListener('online', onOnline);
+
+    inject(DestroyRef).onDestroy(() => {
+      unsubscribe();
+      this.window?.removeEventListener('online', onOnline);
+    });
+  }
+
+  /** Resolves once the persisted session is restored and its role is resolved. */
+  async ready(): Promise<void> {
+    if (!this.gateway) {
+      return;
+    }
+    await this.gateway.authStateReady();
+    await this.firstEmission;
+    let current: Promise<void>;
+    do {
+      current = this.pending;
+      await current;
+    } while (current !== this.pending);
+  }
+
+  async signIn(email: string, password: string): Promise<SignInResult> {
+    if (!this.gateway) {
+      return 'unknown';
+    }
+    let user: User;
+    try {
+      user = await this.gateway.signIn(email, password);
+    } catch (error) {
+      return mapSignInError(error);
+    }
+    // Resolve the role now rather than waiting for the token listener, so the caller's
+    // navigation already sees the signed-in state.
+    await this.apply(user);
+    return 'ok';
+  }
+
+  async signOut(): Promise<void> {
+    const uid = this.userState()?.uid ?? this.firebaseUser?.uid;
+    if (uid) {
+      this.removeStoredRole(uid);
+    }
+    if (!this.gateway) {
+      return;
+    }
+    await this.gateway.signOut();
+    await this.apply(null);
+  }
+
+  private apply(user: User | null): Promise<void> {
+    const generation = ++this.generation;
+    this.firebaseUser = user;
+    const run = this.resolve(user, generation);
+    this.pending = run;
+    return run;
+  }
+
+  private async resolve(user: User | null, generation: number): Promise<void> {
+    if (!user) {
+      this.userState.set(null);
+      this.statusState.set('signedOut');
+      return;
+    }
+    const lookup = await this.lookupRole(user);
+    if (generation !== this.generation) {
+      return;
+    }
+    const role = lookup.kind === 'role' ? lookup.role : null;
+    this.userState.set({
+      uid: user.uid,
+      email: user.email ?? '',
+      displayName: user.displayName,
+      role,
+    });
+    this.statusState.set(lookup.kind === 'role' ? 'signedIn' : 'needsConnection');
+  }
+
+  private async lookupRole(user: User): Promise<RoleLookup> {
+    try {
+      const result = await this.gateway!.getIdTokenResult(user);
+      const claim: unknown = result.claims['role'];
+      const role = isJudgeRole(claim) ? claim : null;
+      this.storeRole(user.uid, role);
+      return { kind: 'role', role };
+    } catch (error) {
+      if (errorCode(error) !== 'auth/network-request-failed') {
+        return { kind: 'role', role: null };
+      }
+      // Offline with a token close to expiry: fall back to the role verified last time.
+      const stored = this.readStoredRole(user.uid);
+      return stored ? { kind: 'role', role: stored } : { kind: 'needsConnection' };
+    }
+  }
+
+  private storeRole(uid: string, role: JudgeRole | null): void {
+    try {
+      const storage = this.window?.localStorage;
+      if (role) {
+        storage?.setItem(ROLE_KEY_PREFIX + uid, role);
+      } else {
+        storage?.removeItem(ROLE_KEY_PREFIX + uid);
+      }
+    } catch {
+      // Storage unavailable: the offline fallback simply has nothing to use.
+    }
+  }
+
+  private readStoredRole(uid: string): JudgeRole | null {
+    try {
+      const value = this.window?.localStorage.getItem(ROLE_KEY_PREFIX + uid);
+      return isJudgeRole(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private removeStoredRole(uid: string): void {
+    try {
+      this.window?.localStorage.removeItem(ROLE_KEY_PREFIX + uid);
+    } catch {
+      // Storage unavailable: nothing was stored.
+    }
+  }
+}
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
+function mapSignInError(error: unknown): SignInResult {
+  const code = errorCode(error);
+  if (code && INVALID_CREDENTIAL_CODES.has(code)) {
+    return 'invalidCredentials';
+  }
+  switch (code) {
+    case 'auth/network-request-failed':
+      return 'offline';
+    case 'auth/too-many-requests':
+      return 'tooManyAttempts';
+    default:
+      return 'unknown';
+  }
+}

@@ -446,29 +446,29 @@ Auth (~50–60 kB gzip) joins the initial bundle because guards need it before t
 
 #### Automated
 
-- [x] 2.1 Rules suite passes with per-role cases
-- [x] 2.2 Seed tests pass against the Auth emulator (idempotent, claims match input)
-- [x] 2.3 Seed rejects an invalid role without writing
-- [x] 2.4 Unit tests for isJudgeRole pass
-- [x] 2.5 Lint passes
+- [x] 2.1 Rules suite passes with per-role cases — 9d49e9d
+- [x] 2.2 Seed tests pass against the Auth emulator (idempotent, claims match input) — 9d49e9d
+- [x] 2.3 Seed rejects an invalid role without writing — 9d49e9d
+- [x] 2.4 Unit tests for isJudgeRole pass — 9d49e9d
+- [x] 2.5 Lint passes — 9d49e9d
 
 #### Manual
 
-- [x] 2.6 Seeded emulator users and claims visible in the Emulator UI
+- [x] 2.6 Seeded emulator users and claims visible in the Emulator UI — 9d49e9d
 
 ### Phase 3: Sign-in UI
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass for AuthSession error mapping, guards, and home role label
-- [ ] 3.2 Default e2e passes (signed-out redirect to login)
-- [ ] 3.3 Production build passes within the Phase 1 budget
-- [ ] 3.4 Lint passes
-- [ ] 3.6 Unit tests pass for the offline role fallback
+- [x] 3.1 Unit tests pass for AuthSession error mapping, guards, and home role label
+- [x] 3.2 Default e2e passes (signed-out redirect to login)
+- [x] 3.3 Production build passes within the Phase 1 budget
+- [x] 3.4 Lint passes
+- [x] 3.6 Unit tests pass for the offline role fallback
 
 #### Manual
 
-- [ ] 3.5 Login, home per role, no-access and sign-out confirm checked on a phone viewport
+- [x] 3.5 Login, home per role, no-access and sign-out confirm checked on a phone viewport
 
 ### Phase 4: Auth-emulator e2e
 

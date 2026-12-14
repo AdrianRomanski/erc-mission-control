@@ -1,8 +1,26 @@
 import { Route } from '@angular/router';
 import { environment } from '../environments/environment';
+import { signedInWithRole, signedInWithoutRole, signedOut } from './auth/auth.guards';
 import { syncProbeRoutes } from './sync-probe/sync-probe.routes';
 
 export const appRoutes: Route[] = [
   // Test-only page for the offline sync e2e; registered only in the `emulator` build.
   ...(environment.syncProbe ? syncProbeRoutes : []),
+  {
+    path: 'login',
+    canMatch: [signedOut],
+    loadComponent: () => import('./login/login').then((m) => m.Login),
+  },
+  {
+    path: 'no-access',
+    canMatch: [signedInWithoutRole],
+    loadComponent: () => import('./no-access/no-access').then((m) => m.NoAccess),
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [signedInWithRole],
+    loadComponent: () => import('./home/home').then((m) => m.Home),
+  },
+  { path: '**', redirectTo: '' },
 ];

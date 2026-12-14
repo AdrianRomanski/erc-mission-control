@@ -1,0 +1,35 @@
+<main class="home">
+  <header class="home__header">
+    <div>
+      <h1 data-testid="home-name">{{ name() }}</h1>
+      <p class="home__role" data-testid="home-role">{{ roleLabel() }}</p>
+    </div>
+    <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+  </header>
+
+  @switch (role()) { @case ('judge') {
+  <section class="home__section" data-testid="home-section-judge">
+    <h2>Scoring</h2>
+    <p>
+      Your next team, the day schedule and task scoring will appear here (next team and schedule,
+      Probing and the other task scoring screens).
+    </p>
+  </section>
+  } @case ('taskMainJudge') {
+  <section class="home__section" data-testid="home-section-taskMainJudge">
+    <h2>Task review</h2>
+    <p>
+      Reviewing, correcting and approving your task's submissions, plus team totals and rankings,
+      will appear here.
+    </p>
+  </section>
+  } @case ('headJudge') {
+  <section class="home__section" data-testid="home-section-headJudge">
+    <h2>Competition</h2>
+    <p>
+      Competition import and editing, judge invites, final approval and the results export will
+      appear here.
+    </p>
+  </section>
+  } }
+</main>

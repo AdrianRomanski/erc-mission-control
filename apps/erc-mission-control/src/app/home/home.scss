@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+.home {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+.home__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.home__role {
+  margin: 0.25rem 0 0;
+  color: #555;
+}
+
+.home__section {
+  padding: 1rem;
+  border: 1px dashed #999;
+  border-radius: 0.5rem;
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+button {
+  flex-shrink: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 1rem;
+}

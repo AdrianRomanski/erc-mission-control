@@ -134,6 +134,16 @@ describe('seed-judges CLI', () => {
     expect(result.stderr).not.toContain(fixture[0].password);
     expect(await listAllUsers()).toHaveLength(0);
   });
+
+  it('refuses a production run while FIREBASE_AUTH_EMULATOR_HOST is set', async () => {
+    // The spec runs under emulators:exec, so the variable is set here.
+    const result = runCli(['--file', FIXTURE, '--project', 'erc-mission-control']);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(/FIREBASE_AUTH_EMULATOR_HOST is set/);
+    expect(result.stdout).not.toContain('PRODUCTION');
+    expect(await listAllUsers()).toHaveLength(0);
+  });
 });
 
 describe('validateEntries', () => {

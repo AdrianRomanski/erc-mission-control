@@ -474,25 +474,25 @@ Auth (~50–60 kB gzip) joins the initial bundle because guards need it before t
 
 #### Automated
 
-- [x] 4.1 Sign-in specs pass on chromium and mobile-webkit
-- [x] 4.2 Existing offline sync spec still passes in the same run
-- [x] 4.3 Full CI gate passes locally
+- [x] 4.1 Sign-in specs pass on chromium and mobile-webkit — fc1133d
+- [x] 4.2 Existing offline sync spec still passes in the same run — fc1133d
+- [x] 4.3 Full CI gate passes locally — fc1133d
 
 #### Manual
 
-- [x] 4.4 Offline-reload trace reviewed with no /login navigation
+- [x] 4.4 Offline-reload trace reviewed with no /login navigation — fc1133d
 
 ### Phase 5: Production rollout
 
 #### Automated
 
-- [ ] 5.1 Production build passes within budget with the real config
-- [ ] 5.2 No local seed file is tracked
-- [ ] 5.3 Unauthenticated Firestore REST read still returns 403
+- [x] 5.1 Production build passes within budget with the real config
+- [x] 5.2 No local seed file is tracked
+- [x] 5.3 Unauthenticated Firestore REST read still returns 403
 
 #### Manual
 
-- [ ] 5.4 Email/Password provider enabled in the console
-- [ ] 5.5 Head judge signs in on production and sees the head-judge home
-- [ ] 5.6 Session survives closing and reopening the phone browser
-- [ ] 5.7 deploy-plan.md and AGENTS.md updated
+- [x] 5.4 Email/Password provider enabled in the console
+- [x] 5.5 Head judge signs in on production and sees the head-judge home
+- [x] 5.6 Session survives closing and reopening the phone browser
+- [x] 5.7 deploy-plan.md and AGENTS.md updated

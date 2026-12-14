@@ -28,11 +28,14 @@ Approved via Plan Mode on 2026-12-12; executed the same day. This file is the au
 | APIs enabled | `firestore.googleapis.com` (enabled with `gcloud services enable`) |
 | Blaze | On since 2026-12-13 (console upgrade by the owner); one budget alert of 50 PLN |
 | Cloud Functions | `health` (2nd gen, `nodejs24`, `europe-central2`, 256 MB, `maxInstances: 1`) at https://europe-central2-erc-mission-control.cloudfunctions.net/health |
-| Auth | **Not set up** |
+| Auth | Email/Password enabled (2026-12-14); public sign-up **disabled** (`client.permissions.disabledUserSignup`), accounts only via Admin SDK (`seed-judges`); Google provider enabled but unused until S-01 Phase 6; 1 seeded account (head judge) |
+| Web app | `ERC Mission Control`, appId `1:616767265519:web:0f206ce9f1f87efcd4991a`; public config committed in `apps/erc-mission-control/src/environments/environment.ts` |
+| Browser API key | Restricted (2026-12-14): referrers `https://erc-mission-control.web.app/*`, `https://erc-mission-control.firebaseapp.com/*`; APIs identitytoolkit, securetoken, firestore, firebaseinstallations |
 
 Hosting release history (for rollback):
 - `versions/97b363bc2575ab14` — 2026-12-12 08:38 UTC — first release (index.html cached `max-age=3600`, superseded)
-- `versions/1e51d1d0cfa24983` — 2026-12-12 08:39 UTC — **current**, fixed `no-cache` on the app shell
+- `versions/1e51d1d0cfa24983` — 2026-12-12 08:39 UTC — fixed `no-cache` on the app shell (Nx welcome page)
+- `versions/4ea21c135a6bbf55` — 2026-12-14 18:28 UTC — **current**, S-01 judge sign-in (Email/Password)
 
 ## Repo files added
 
@@ -124,3 +127,29 @@ npx firebase functions:artifacts:setpolicy --project erc-mission-control --locat
 - **Deploy** (manual, needs owner approval): `npx firebase deploy --only functions --project erc-mission-control --non-interactive`. The predeploy step runs `npx nx build functions`.
 - **Rollback:** `git checkout <sha> && npx firebase deploy --only functions`, or remove the function with `npx firebase functions:delete health --region europe-central2`.
 - **Logs:** `npx firebase functions:log --only health --project erc-mission-control`.
+
+## Judge sign-in rollout (2026-12-14, S-01)
+
+Change `judge-sign-in`, Phase 5. Owner-approved; console steps by the owner, CLI steps from this repo.
+
+### What was done
+
+1. Console (owner): Authentication → Get started; Email/Password and Google providers enabled.
+2. `npx firebase apps:create WEB "ERC Mission Control" --project erc-mission-control`, config from `apps:sdkconfig` committed to `environment.ts` (public by design, `context/foundation/infrastructure.md`).
+3. Browser API key restricted: `gcloud services api-keys update 7eccda5e-1861-4e3d-a8d2-104c17fe4763 --allowed-referrers=… --api-target=service=…` (4 APIs, 2 referrers). Without the app referrer the key now gets `403`.
+4. Sign-up disabled: `PATCH identitytoolkit.googleapis.com/admin/v2/projects/erc-mission-control/config?updateMask=client.permissions.disabledUserSignup` with `{"client":{"permissions":{"disabledUserSignup":true}}}`. A public `accounts:signUp` now returns `400 ADMIN_ONLY_OPERATION`.
+5. ADC: `gcloud auth application-default login` + `gcloud auth application-default set-quota-project erc-mission-control`.
+6. Seed (owner, password never left their machine): `npx nx run seed-judges:seed -- --file=tools/seed-judges/judges.prod.local.json --project=erc-mission-control` → `created … role=headJudge`. The `--` is required; a bare `--project` is consumed by Nx.
+7. `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive` → release `4ea21c135a6bbf55` (rules unchanged, deny-all).
+
+### Verification (2026-12-14)
+
+- Live `index.html` serves `main-BRRZ6YMR.js`, which contains the production Firebase config.
+- Unauthenticated Firestore REST read → `403`.
+- Head judge sign-in on the live site, and session after closing and reopening the phone browser: owner manual check (plan Progress 5.5, 5.6).
+
+### Routine operations (Auth)
+
+- **Add/update judges** until S-10: edit a gitignored `tools/seed-judges/*.local.json`, then the seed command above (idempotent; claim changes apply after the judge signs in again).
+- **Rollback Hosting:** `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 1e51d1d0cfa24983` (or redeploy an older commit).
+- **Re-enable sign-up** only together with a slice that needs it; the app relies on admin-created accounts.

@@ -178,6 +178,13 @@ async function main(argv: readonly string[]): Promise<void> {
       `Seeding Auth emulator ${process.env['FIREBASE_AUTH_EMULATOR_HOST']} (project ${options.projectId})`,
     );
   } else {
+    // firebase-admin silently honours this variable, which would point a "production"
+    // run at an emulator. Refuse instead of printing a misleading target.
+    if (process.env['FIREBASE_AUTH_EMULATOR_HOST']) {
+      throw new Error(
+        'FIREBASE_AUTH_EMULATOR_HOST is set; unset it for a production seed, or pass --emulator.',
+      );
+    }
     console.log(`Seeding PRODUCTION Auth (project ${options.projectId})`);
   }
 

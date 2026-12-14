@@ -3,7 +3,7 @@ project: ERC Mission Control
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -39,8 +39,8 @@ European Rover Challenge judges score teams live by typing points into a shared 
 
 | ID   | Change ID                              | Outcome (user can …)                                                                 | Prerequisites | PRD refs                    | Status   |
 | ---- | -------------------------------------- | ------------------------------------------------------------------------------------ | ------------- | --------------------------- | -------- |
-| F-01 | offline-sync-test-harness              | (foundation) emulator test path proves rules and offline-write-then-sync behaviour   | —             | NFR offline, Access Control | in-progress |
-| F-02 | cloud-functions-runtime                | (foundation) server-side functions can be deployed with spend alerts in place        | —             | Access Control, NFR GDPR    | in-progress |
+| F-01 | offline-sync-test-harness              | (foundation) emulator test path proves rules and offline-write-then-sync behaviour   | —             | NFR offline, Access Control | done        |
+| F-02 | cloud-functions-runtime                | (foundation) server-side functions can be deployed with spend alerts in place        | —             | Access Control, NFR GDPR    | done        |
 | S-01 | judge-sign-in                          | judge can sign in once on a device and stay signed in for the event                  | —             | FR-004                      | ready    |
 | S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | proposed |
 | S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | proposed |
@@ -91,7 +91,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Sequenced first because the hardest PRD guarantee (no lost scores offline) is otherwise unverifiable. Scope is capped at the test path itself; the data shapes it exercises arrive with S-02.
-- **Status:** in-progress
+- **Status:** done
 
 ### F-02: Cloud Functions runtime with spend alerts
 
@@ -104,7 +104,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** Blaze plan upgrade with a card and budget alerts (EUR 5 / EUR 20) — a human console action (`context/deployment/deploy-plan.md` §Deferred).
 - **Unknowns:** —
 - **Risk:** Isolated as a foundation because it is gated by an external console action; it can be planned now and deployed once Blaze is on. It ships one trivial function only, and each consuming slice adds its own operation.
-- **Status:** in-progress
+- **Status:** done
 
 ## Slices
 

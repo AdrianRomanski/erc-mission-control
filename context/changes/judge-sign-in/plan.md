@@ -432,29 +432,29 @@ Auth (~50–60 kB gzip) joins the initial bundle because guards need it before t
 
 #### Automated
 
-- [x] 1.1 Library unit tests pass, covering AUTH emulator wiring and the FIRESTORE factory on the shared app
-- [x] 1.2 App unit tests pass
-- [x] 1.3 Offline sync e2e still passes on the moved Firestore entry point
-- [x] 1.4 Production build passes with no budget warning and no firebase/firestore in initial chunks
-- [x] 1.5 Lint passes
+- [x] 1.1 Library unit tests pass, covering AUTH emulator wiring and the FIRESTORE factory on the shared app — 8fd8c8b
+- [x] 1.2 App unit tests pass — 8fd8c8b
+- [x] 1.3 Offline sync e2e still passes on the moved Firestore entry point — 8fd8c8b
+- [x] 1.4 Production build passes with no budget warning and no firebase/firestore in initial chunks — 8fd8c8b
+- [x] 1.5 Lint passes — 8fd8c8b
 
 #### Manual
 
-- [x] 1.6 Measured initial bundle size and new warning budget reviewed
+- [x] 1.6 Measured initial bundle size and new warning budget reviewed — 8fd8c8b
 
 ### Phase 2: Role claims + seed script + rules tests
 
 #### Automated
 
-- [ ] 2.1 Rules suite passes with per-role cases
-- [ ] 2.2 Seed tests pass against the Auth emulator (idempotent, claims match input)
-- [ ] 2.3 Seed rejects an invalid role without writing
-- [ ] 2.4 Unit tests for isJudgeRole pass
-- [ ] 2.5 Lint passes
+- [x] 2.1 Rules suite passes with per-role cases
+- [x] 2.2 Seed tests pass against the Auth emulator (idempotent, claims match input)
+- [x] 2.3 Seed rejects an invalid role without writing
+- [x] 2.4 Unit tests for isJudgeRole pass
+- [x] 2.5 Lint passes
 
 #### Manual
 
-- [ ] 2.6 Seeded emulator users and claims visible in the Emulator UI
+- [x] 2.6 Seeded emulator users and claims visible in the Emulator UI
 
 ### Phase 3: Sign-in UI
 

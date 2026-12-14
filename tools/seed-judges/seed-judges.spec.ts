@@ -1,0 +1,190 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
+import { getAuth, type Auth, type UserRecord } from 'firebase-admin/auth';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DEMO_PROJECT_ID,
+  parseSeedArgs,
+  seedJudges,
+  validateEntries,
+  type JudgeSeedEntry,
+} from './seed-judges.ts';
+
+// Host comes from FIREBASE_AUTH_EMULATOR_HOST, set by `firebase emulators:exec`
+// (port 9299, firebase.seed-test.json).
+const EMULATOR_HOST = process.env['FIREBASE_AUTH_EMULATOR_HOST'];
+const SCRIPT = resolve(import.meta.dirname, 'seed-judges.ts');
+const FIXTURE = resolve(import.meta.dirname, 'judges.emulator.json');
+const fixture: JudgeSeedEntry[] = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+
+let app: App;
+let auth: Auth;
+let tempDir: string;
+
+async function listAllUsers(): Promise<UserRecord[]> {
+  return (await auth.listUsers(1000)).users;
+}
+
+function runCli(args: string[]) {
+  return spawnSync(
+    process.execPath,
+    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', SCRIPT, ...args],
+    { encoding: 'utf8', env: process.env },
+  );
+}
+
+beforeAll(() => {
+  if (!EMULATOR_HOST) {
+    throw new Error('FIREBASE_AUTH_EMULATOR_HOST is not set; run via `npx nx test seed-judges`.');
+  }
+  app = initializeApp({ projectId: DEMO_PROJECT_ID }, 'seed-judges-spec');
+  auth = getAuth(app);
+  tempDir = mkdtempSync(join(tmpdir(), 'seed-judges-'));
+});
+
+beforeEach(async () => {
+  const response = await fetch(
+    `http://${EMULATOR_HOST}/emulator/v1/projects/${DEMO_PROJECT_ID}/accounts`,
+    { method: 'DELETE' },
+  );
+  expect(response.ok).toBe(true);
+});
+
+afterAll(async () => {
+  await deleteApp(app);
+  rmSync(tempDir, { recursive: true, force: true });
+});
+
+describe('seedJudges against the Auth emulator', () => {
+  it('is idempotent and writes the role claim from the input', async () => {
+    const silent = () => undefined;
+
+    const first = await seedJudges(fixture, auth, silent);
+    expect(first.map((r) => r.action)).toEqual(fixture.map(() => 'created'));
+    const countAfterFirst = (await listAllUsers()).length;
+
+    const second = await seedJudges(fixture, auth, silent);
+    expect(second.map((r) => r.action)).toEqual(fixture.map(() => 'updated'));
+    expect(second.map((r) => r.uid)).toEqual(first.map((r) => r.uid));
+
+    const users = await listAllUsers();
+    expect(users).toHaveLength(countAfterFirst);
+    expect(users).toHaveLength(fixture.length);
+
+    for (const entry of fixture) {
+      const user = await auth.getUserByEmail(entry.email);
+      expect(user.displayName).toBe(entry.displayName);
+      if (entry.role === null) {
+        expect(user.customClaims?.['role']).toBeUndefined();
+      } else {
+        expect(user.customClaims?.['role']).toBe(entry.role);
+      }
+    }
+  });
+
+  it('clears the role claim when a judge is re-seeded with role null', async () => {
+    const [judge] = fixture.filter((e) => e.role !== null);
+    await seedJudges([judge], auth, () => undefined);
+    await seedJudges([{ ...judge, role: null }], auth, () => undefined);
+
+    const user = await auth.getUserByEmail(judge.email);
+    expect(user.customClaims?.['role']).toBeUndefined();
+  });
+
+  it('prints one line per user and the sign-in-again reminder, never the password', async () => {
+    const lines: string[] = [];
+    await seedJudges(fixture, auth, (line) => lines.push(line));
+
+    expect(lines.slice(0, fixture.length)).toEqual(
+      fixture.map((e) => `created ${e.email} role=${e.role ?? 'null'}`),
+    );
+    expect(lines.at(-1)).toMatch(/signs in again/);
+    expect(lines.join('\n')).not.toContain(fixture[0].password);
+  });
+
+  it('rejects an invalid role before writing any user', async () => {
+    const input = [...fixture, { ...fixture[0], email: 'bad@example.test', role: 'admin' }];
+
+    await expect(seedJudges(input, auth, () => undefined)).rejects.toThrow(/role must be one of/);
+    expect(await listAllUsers()).toHaveLength(0);
+  });
+});
+
+describe('seed-judges CLI', () => {
+  it('seeds the emulator from a file', async () => {
+    const result = runCli(['--file', FIXTURE, '--emulator']);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('created jo.judge@example.test role=judge');
+    expect(result.stdout).not.toContain(fixture[0].password);
+    expect(await listAllUsers()).toHaveLength(fixture.length);
+  });
+
+  it('exits non-zero and creates no users on an invalid role', async () => {
+    const file = join(tempDir, 'invalid.local.json');
+    writeFileSync(file, JSON.stringify([fixture[0], { ...fixture[1], role: 'superJudge' }]));
+
+    const result = runCli(['--file', file, '--emulator']);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(/role must be one of/);
+    expect(result.stderr).not.toContain(fixture[0].password);
+    expect(await listAllUsers()).toHaveLength(0);
+  });
+});
+
+describe('validateEntries', () => {
+  it('accepts the committed emulator fixture', () => {
+    expect(validateEntries(fixture)).toEqual(fixture);
+  });
+
+  it('collects every problem without echoing passwords', () => {
+    const secret = 'super-secret-password';
+    const run = () =>
+      validateEntries([
+        { email: 'not-an-email', displayName: '', role: 'judge', password: secret },
+        { email: 'a@example.test', displayName: 'A', role: 'judge', password: '123' },
+        { email: 'a@example.test', displayName: 'A', role: 'judge', password: secret },
+        'nope',
+      ]);
+
+    expect(run).toThrow(/entry 0: invalid email/);
+    expect(run).toThrow(/entry 0: displayName/);
+    expect(run).toThrow(/entry 1: password/);
+    expect(run).toThrow(/entry 2: duplicate email/);
+    expect(run).toThrow(/entry 3: must be an object/);
+    expect(run).not.toThrow(new RegExp(secret));
+  });
+
+  it('rejects a non-array input', () => {
+    expect(() => validateEntries({ email: 'a@example.test' })).toThrow(/JSON array/);
+  });
+});
+
+describe('parseSeedArgs', () => {
+  it('defaults to the demo project in emulator mode', () => {
+    expect(parseSeedArgs(['--file', 'x.json', '--emulator'])).toEqual({
+      file: 'x.json',
+      projectId: DEMO_PROJECT_ID,
+      emulator: true,
+    });
+  });
+
+  it('refuses a real run without --project erc-mission-control', () => {
+    expect(() => parseSeedArgs(['--file', 'x.json'])).toThrow(/Refusing/);
+    expect(() => parseSeedArgs(['--file', 'x.json', '--project', 'other'])).toThrow(/Refusing/);
+  });
+
+  it('accepts an explicit production project', () => {
+    expect(parseSeedArgs(['--file=x.json', '--project=erc-mission-control']).projectId).toBe(
+      'erc-mission-control',
+    );
+  });
+
+  it('requires --file', () => {
+    expect(() => parseSeedArgs(['--emulator'])).toThrow(/--file/);
+  });
+});

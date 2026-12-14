@@ -53,3 +53,6 @@ __screenshots__/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Real judge seed files (personal data, GDPR)
+tools/seed-judges/*.local.json

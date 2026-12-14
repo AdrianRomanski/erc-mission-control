@@ -1,0 +1,26 @@
+[
+  {
+    "email": "hanna.head@example.test",
+    "displayName": "Hanna Head",
+    "role": "headJudge",
+    "password": "test-password-1"
+  },
+  {
+    "email": "tom.taskmain@example.test",
+    "displayName": "Tom Taskmain",
+    "role": "taskMainJudge",
+    "password": "test-password-1"
+  },
+  {
+    "email": "jo.judge@example.test",
+    "displayName": "Jo Judge",
+    "role": "judge",
+    "password": "test-password-1"
+  },
+  {
+    "email": "nora.norole@example.test",
+    "displayName": "Nora Norole",
+    "role": null,
+    "password": "test-password-1"
+  }
+]

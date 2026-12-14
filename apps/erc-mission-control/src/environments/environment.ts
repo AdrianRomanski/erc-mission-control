@@ -9,7 +9,9 @@ export const environment: Environment = {
   firebase: {
     firebase: {
       apiKey: 'AIzaSyA6smq86EVxKc36VAxtd_2_G6AbjeFGaoI',
-      authDomain: 'erc-mission-control.firebaseapp.com',
+      // The app's own Hosting domain, so the Google popup's handler (/__/auth/handler) is
+      // same-site and survives browsers that block third-party storage (mobile Safari).
+      authDomain: 'erc-mission-control.web.app',
       projectId: 'erc-mission-control',
       storageBucket: 'erc-mission-control.firebasestorage.app',
       messagingSenderId: '616767265519',

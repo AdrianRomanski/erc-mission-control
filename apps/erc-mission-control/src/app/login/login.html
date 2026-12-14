@@ -38,4 +38,16 @@
       {{ pending() ? 'Signing in…' : 'Sign in' }}
     </button>
   </form>
+
+  <p class="login__divider">or</p>
+
+  <button
+    type="button"
+    class="login__google"
+    [disabled]="pending()"
+    (click)="signInWithGoogle()"
+    data-testid="login-google"
+  >
+    Sign in with Google
+  </button>
 </main>

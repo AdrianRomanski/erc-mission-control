@@ -21,6 +21,10 @@ describe('injectSignOut', () => {
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
 
+  it('asks a question that holds for password and Google judges', () => {
+    expect(SIGN_OUT_CONFIRMATION).toBe("Sign out of this device? You'll need to sign in again.");
+  });
+
   it('does nothing when the confirm dialog is cancelled', async () => {
     confirm.mockReturnValue(false);
     const action = TestBed.runInInjectionContext(() => injectSignOut());

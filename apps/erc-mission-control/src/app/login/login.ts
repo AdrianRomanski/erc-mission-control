@@ -3,10 +3,12 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 import { AuthSession, SignInResult } from '../auth/auth-session';
 
-const ERROR_MESSAGES: Record<Exclude<SignInResult, 'ok'>, string> = {
+const ERROR_MESSAGES: Record<Exclude<SignInResult, 'ok' | 'cancelled'>, string> = {
   invalidCredentials: 'Incorrect email or password.',
   offline: 'You are offline. Connect to the internet to sign in.',
   tooManyAttempts: 'Too many attempts. Wait a moment and try again.',
+  notInvited: "This Google account isn't invited. Ask the head judge to add your email.",
+  popupBlocked: 'Allow pop-ups for this site and try again.',
   unknown: 'Sign-in failed. Try again.',
 };
 
@@ -35,14 +37,25 @@ export class Login {
       this.form.markAllAsTouched();
       return;
     }
+    const { email, password } = this.form.getRawValue();
+    await this.run(() => this.session.signIn(email.trim(), password));
+  }
+
+  protected async signInWithGoogle(): Promise<void> {
+    if (this.pending()) {
+      return;
+    }
+    await this.run(() => this.session.signInWithGoogle());
+  }
+
+  private async run(signIn: () => Promise<SignInResult>): Promise<void> {
     this.pending.set(true);
     this.error.set(null);
-    const { email, password } = this.form.getRawValue();
     try {
-      const result = await this.session.signIn(email.trim(), password);
+      const result = await signIn();
       if (result === 'ok') {
         await this.router.navigateByUrl('/');
-      } else {
+      } else if (result !== 'cancelled') {
         this.error.set(ERROR_MESSAGES[result]);
       }
     } finally {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Frame, type Page } from '@playwright/test';
 
 // Accounts seeded by global-setup.ts from tools/seed-judges/judges.emulator.json.
 const PASSWORD = 'test-password-1';
@@ -10,6 +10,8 @@ const TASK_MAIN_JUDGE = {
 };
 const JUDGE = { email: 'jo.judge@example.test', name: 'Jo Judge', label: 'Judge' };
 const NO_ROLE = { email: 'nora.norole@example.test' };
+// Seeded without a password: signs in with Google only.
+const GOOGLE_JUDGE = { email: 'gina.google@example.test', name: 'Gina Google', label: 'Judge' };
 
 // Emulator origins from environment.emulator.ts / firebase.e2e.json.
 const AUTH_EMULATOR_ROUTE = 'http://127.0.0.1:9190/**';
@@ -20,6 +22,71 @@ async function signIn(page: Page, email: string, password = PASSWORD): Promise<v
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(password);
   await page.getByTestId('login-submit').click();
+}
+
+/** Attempts at opening the Google popup before giving up on the emulator's relay iframe. */
+const GOOGLE_POPUP_ATTEMPTS = 3;
+const RELAY_READY_TIMEOUT_MS = 5_000;
+
+/**
+ * Signs in through the Auth emulator's fake Google popup. Seeded (admin-created) users are
+ * never listed there for their first Google sign-in, so the account is always added by email.
+ * The emulator copies the popup's profile name over the seeded displayName on linking, so the
+ * name is filled in as a real Google profile would supply it.
+ */
+async function signInWithGoogle(page: Page, email: string, displayName?: string): Promise<void> {
+  const popup = await openGooglePopup(page);
+  // The popup's handlers attach only after its scripts (Material JS from unpkg) load; a click
+  // before that is lost.
+  await popup.waitForLoadState('load');
+
+  await popup.locator('#add-account-button').click();
+  await popup.locator('#email-input').fill(email);
+  if (displayName) {
+    await popup.locator('#display-name-input').fill(displayName);
+  }
+  await popup.locator('#sign-in').click();
+}
+
+/**
+ * Opens the Google popup from /login once the emulator's hidden relay iframe is connected.
+ * The popup hands its result to that iframe, which first loads gapi from apis.google.com; on
+ * chromium it occasionally never finishes loading (document stuck in `loading`), and a result
+ * sent to it is lost. That page is abandoned and the flow starts over on a fresh /login.
+ */
+async function openGooglePopup(page: Page): Promise<Page> {
+  for (let attempt = 1; ; attempt++) {
+    await page.goto('/login');
+    const popupOpened = page.waitForEvent('popup');
+    await page.getByTestId('login-google').click();
+    const popup = await popupOpened;
+    if (await authRelayReady(page)) {
+      return popup;
+    }
+    await popup.close();
+    if (attempt === GOOGLE_POPUP_ATTEMPTS) {
+      throw new Error(`Auth emulator relay iframe not ready after ${attempt} attempts`);
+    }
+  }
+}
+
+async function authRelayReady(page: Page): Promise<boolean> {
+  try {
+    let relay: Frame | undefined;
+    await expect
+      .poll(() => (relay = page.frames().find((f) => f.url().includes('/emulator/auth/iframe'))), {
+        timeout: RELAY_READY_TIMEOUT_MS,
+      })
+      .toBeDefined();
+    await relay!.waitForFunction(
+      () => (window as unknown as { parentContainer?: unknown }).parentContainer != null,
+      undefined,
+      { timeout: RELAY_READY_TIMEOUT_MS },
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function expectHome(page: Page, name: string, label: string): Promise<void> {
@@ -72,6 +139,25 @@ test.describe('sign-in (judge accounts)', () => {
     await expect(page.getByTestId('no-access')).toBeVisible();
 
     await page.goto('/');
+
+    await expect(page).toHaveURL(/\/no-access$/);
+    await expect(page.getByTestId('no-access')).toBeVisible();
+  });
+
+  test('a seeded Google judge signs in with Google and sees their name and role', async ({
+    page,
+  }) => {
+    await signInWithGoogle(page, GOOGLE_JUDGE.email, GOOGLE_JUDGE.name);
+
+    await expectHome(page, GOOGLE_JUDGE.name, GOOGLE_JUDGE.label);
+  });
+
+  test('an unseeded Google account lands on /no-access', async ({ page }, testInfo) => {
+    // The emulator ignores disabled sign-up and creates this user, so this checks the
+    // fail-closed path: no role claim, no app. Unique per project and run.
+    const email = `uninvited.${testInfo.project.name}.${Date.now()}@example.test`;
+
+    await signInWithGoogle(page, email);
 
     await expect(page).toHaveURL(/\/no-access$/);
     await expect(page.getByTestId('no-access')).toBeVisible();

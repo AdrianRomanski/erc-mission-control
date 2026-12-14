@@ -48,6 +48,7 @@ input {
 }
 
 button {
+  width: 100%;
   padding: 0.75rem;
   font-size: 1rem;
   border: none;
@@ -58,4 +59,16 @@ button {
   &:disabled {
     opacity: 0.6;
   }
+}
+
+.login__divider {
+  margin: 1rem 0;
+  color: #555;
+  text-align: center;
+}
+
+.login__google {
+  border: 1px solid #1a237e;
+  background: #fff;
+  color: #1a237e;
 }

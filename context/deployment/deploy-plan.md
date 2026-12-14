@@ -18,24 +18,26 @@ Approved via Plan Mode on 2026-12-12; executed the same day. This file is the au
 
 ## What is live
 
-| Resource | State |
-|---|---|
-| Firebase project | `erc-mission-control` (display name "ERC Mission Control"), owner adrian.romanski1992 Google account |
-| Hosting | Default site `erc-mission-control`, live at https://erc-mission-control.web.app (also `.firebaseapp.com`). Serves the Nx welcome page (no feature code yet). |
-| Firestore | `(default)` database, Native mode, **`europe-central2` (Warsaw) — permanent** |
-| Security rules | Deny-all (`allow read, write: if false`) — no client access until Auth + role claims ship |
-| Indexes | None (`firestore.indexes.json` empty) |
-| APIs enabled | `firestore.googleapis.com` (enabled with `gcloud services enable`) |
-| Blaze | On since 2026-12-13 (console upgrade by the owner); one budget alert of 50 PLN |
-| Cloud Functions | `health` (2nd gen, `nodejs24`, `europe-central2`, 256 MB, `maxInstances: 1`) at https://europe-central2-erc-mission-control.cloudfunctions.net/health |
-| Auth | Email/Password enabled (2026-12-14); public sign-up **disabled** (`client.permissions.disabledUserSignup`), accounts only via Admin SDK (`seed-judges`); Google provider enabled but unused until S-01 Phase 6; 1 seeded account (head judge) |
-| Web app | `ERC Mission Control`, appId `1:616767265519:web:0f206ce9f1f87efcd4991a`; public config committed in `apps/erc-mission-control/src/environments/environment.ts` |
-| Browser API key | Restricted (2026-12-14): referrers `https://erc-mission-control.web.app/*`, `https://erc-mission-control.firebaseapp.com/*`; APIs identitytoolkit, securetoken, firestore, firebaseinstallations |
+| Resource         | State                                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Firebase project | `erc-mission-control` (display name "ERC Mission Control"), owner adrian.romanski1992 Google account                                                                                                                                                                                                                     |
+| Hosting          | Default site `erc-mission-control`, live at https://erc-mission-control.web.app (also `.firebaseapp.com`). Serves the Nx welcome page (no feature code yet).                                                                                                                                                             |
+| Firestore        | `(default)` database, Native mode, **`europe-central2` (Warsaw) — permanent**                                                                                                                                                                                                                                            |
+| Security rules   | Deny-all (`allow read, write: if false`) — no client access until Auth + role claims ship                                                                                                                                                                                                                                |
+| Indexes          | None (`firestore.indexes.json` empty)                                                                                                                                                                                                                                                                                    |
+| APIs enabled     | `firestore.googleapis.com` (enabled with `gcloud services enable`)                                                                                                                                                                                                                                                       |
+| Blaze            | On since 2026-12-13 (console upgrade by the owner); one budget alert of 50 PLN                                                                                                                                                                                                                                           |
+| Cloud Functions  | `health` (2nd gen, `nodejs24`, `europe-central2`, 256 MB, `maxInstances: 1`) at https://europe-central2-erc-mission-control.cloudfunctions.net/health                                                                                                                                                                    |
+| Auth             | Email/Password enabled (2026-12-14); public sign-up **disabled** (`client.permissions.disabledUserSignup`), accounts only via Admin SDK (`seed-judges`); Google provider enabled and used since S-01 Phase 6 (invited, seeded emails only); 2 seeded accounts (head judge, one judge); all seeded emails marked verified |
+| Web app          | `ERC Mission Control`, appId `1:616767265519:web:0f206ce9f1f87efcd4991a`; public config committed in `apps/erc-mission-control/src/environments/environment.ts`                                                                                                                                                          |
+| Browser API key  | Restricted (2026-12-14): referrers `https://erc-mission-control.web.app/*`, `https://erc-mission-control.firebaseapp.com/*`; APIs identitytoolkit, securetoken, firestore, firebaseinstallations                                                                                                                         |
 
 Hosting release history (for rollback):
+
 - `versions/97b363bc2575ab14` — 2026-12-12 08:38 UTC — first release (index.html cached `max-age=3600`, superseded)
 - `versions/1e51d1d0cfa24983` — 2026-12-12 08:39 UTC — fixed `no-cache` on the app shell (Nx welcome page)
-- `versions/4ea21c135a6bbf55` — 2026-12-14 18:28 UTC — **current**, S-01 judge sign-in (Email/Password)
+- `versions/4ea21c135a6bbf55` — 2026-12-14 18:28 UTC — S-01 judge sign-in (Email/Password)
+- `versions/143fae22f90160ff` — 2026-12-14 19:19 UTC — **current**, S-01 Phase 6 Google sign-in (`authDomain` web.app)
 
 ## Repo files added
 
@@ -153,3 +155,11 @@ Change `judge-sign-in`, Phase 5. Owner-approved; console steps by the owner, CLI
 - **Add/update judges** until S-10: edit a gitignored `tools/seed-judges/*.local.json`, then the seed command above (idempotent; claim changes apply after the judge signs in again).
 - **Rollback Hosting:** `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 1e51d1d0cfa24983` (or redeploy an older commit).
 - **Re-enable sign-up** only together with a slice that needs it; the app relies on admin-created accounts.
+
+### Google sign-in (2026-12-14, S-01 Phase 6)
+
+1. OAuth web client ("Web client (auto created by Google Service)"): owner added the authorized redirect URI `https://erc-mission-control.web.app/__/auth/handler`. This was needed because `authDomain` is now `erc-mission-control.web.app`, so the popup handler is same-site on mobile Safari. It must exist before any deploy that uses this authDomain.
+2. Seed (owner): same command as above. The seed now sets `emailVerified: true` on every account; Google sign-in onto an unverified password account would delete its password. Head judge re-seeded as verified, plus the owner's Google email as `judge`. `"password": null` creates a Google-only judge.
+3. `npx firebase deploy --only hosting --project erc-mission-control --non-interactive` → release `143fae22f90160ff` (the first attempt hit a transient Hosting API error; the retry succeeded).
+4. Verified: `/__/auth/handler` → 200; seeded Google account signed in on the owner's phone onto the same uid with role `judge` intact (`google.com` linked, verified password kept); no uninvited account created. Details in `context/changes/judge-sign-in/spike-google-linking.md`.
+5. Rollback: `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 4ea21c135a6bbf55` (email-only build). Google linking already done stays linked; that is harmless.

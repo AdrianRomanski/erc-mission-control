@@ -2,8 +2,7 @@ import { DOCUMENT, InjectionToken, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthSession } from './auth-session';
 
-export const SIGN_OUT_CONFIRMATION =
-  'Sign out of this device? You will need your password to sign back in.';
+export const SIGN_OUT_CONFIRMATION = "Sign out of this device? You'll need to sign in again.";
 
 /** The browser's native confirm dialog, behind a token so specs can stub it. */
 export const CONFIRM = new InjectionToken<(message: string) => boolean>('CONFIRM', {

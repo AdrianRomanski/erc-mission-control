@@ -14,6 +14,7 @@ class FakeGateway {
   });
   readonly getIdTokenResult = vi.fn<(user: User) => Promise<IdTokenResult>>();
   readonly signIn = vi.fn<(email: string, password: string) => Promise<User>>();
+  readonly signInWithGoogle = vi.fn<() => Promise<User>>();
   readonly signOut = vi.fn<() => Promise<void>>(async () => undefined);
 
   emit(user: User | null): void {
@@ -77,6 +78,7 @@ describe('AuthSession', () => {
       expect(session.status()).toBe('signedOut');
       expect(session.user()).toBeNull();
       await expect(session.signIn('a@b.c', 'pw')).resolves.toBe('unknown');
+      await expect(session.signInWithGoogle()).resolves.toBe('unknown');
     });
   });
 
@@ -230,6 +232,50 @@ describe('AuthSession', () => {
       const session = createSession();
 
       await expect(session.signIn('judge@example.com', 'secret')).resolves.toBe('unknown');
+    });
+  });
+
+  describe('signInWithGoogle', () => {
+    it('resolves the role before returning ok', async () => {
+      gateway.signInWithGoogle.mockResolvedValue(judgeUser);
+      gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
+      const session = createSession();
+      gateway.emit(null);
+      await session.ready();
+
+      await expect(session.signInWithGoogle()).resolves.toBe('ok');
+
+      expect(gateway.signInWithGoogle).toHaveBeenCalled();
+      expect(gateway.signIn).not.toHaveBeenCalled();
+      expect(session.status()).toBe('signedIn');
+      expect(session.user()?.role).toBe('judge');
+    });
+
+    it('signs in an account without a role claim with no role', async () => {
+      gateway.signInWithGoogle.mockResolvedValue(judgeUser);
+      gateway.getIdTokenResult.mockResolvedValue(tokenWithRole(undefined));
+      const session = createSession();
+
+      await expect(session.signInWithGoogle()).resolves.toBe('ok');
+
+      expect(session.status()).toBe('signedIn');
+      expect(session.user()?.role).toBeNull();
+    });
+
+    it.each([
+      ['auth/admin-restricted-operation', 'notInvited'],
+      ['auth/popup-closed-by-user', 'cancelled'],
+      ['auth/cancelled-popup-request', 'cancelled'],
+      ['auth/popup-blocked', 'popupBlocked'],
+      ['auth/network-request-failed', 'offline'],
+      ['auth/too-many-requests', 'tooManyAttempts'],
+      ['auth/internal-error', 'unknown'],
+    ])('maps %s to %s', async (code, expected) => {
+      gateway.signInWithGoogle.mockRejectedValue(authError(code));
+      const session = createSession();
+
+      await expect(session.signInWithGoogle()).resolves.toBe(expected);
+      expect(session.user()).toBeNull();
     });
   });
 

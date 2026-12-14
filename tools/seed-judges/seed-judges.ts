@@ -21,7 +21,8 @@ export interface JudgeSeedEntry {
   email: string;
   displayName: string;
   role: JudgeRole | null;
-  password: string;
+  /** `null` for a Google-only judge: created without a password, and never given one. */
+  password: string | null;
 }
 
 export interface SeedResult {
@@ -105,8 +106,8 @@ export function validateEntries(input: unknown): JudgeSeedEntry[] {
       entryErrors.push(`${at}: role must be one of ${JUDGE_ROLES.join(', ')} or null`);
     }
     // Firebase Auth rejects passwords shorter than 6 characters.
-    if (typeof password !== 'string' || password.length < 6) {
-      entryErrors.push(`${at}: password must be a string of at least 6 characters`);
+    if (password !== null && (typeof password !== 'string' || password.length < 6)) {
+      entryErrors.push(`${at}: password must be null or a string of at least 6 characters`);
     }
 
     if (entryErrors.length > 0) {
@@ -117,7 +118,7 @@ export function validateEntries(input: unknown): JudgeSeedEntry[] {
       email: email as string,
       displayName: displayName as string,
       role: role as JudgeRole | null,
-      password: password as string,
+      password: password as string | null,
     });
   });
 
@@ -141,6 +142,10 @@ async function findUserByEmail(auth: Auth, email: string): Promise<UserRecord | 
 /**
  * Creates or updates each judge and sets its `role` claim. Idempotent: running
  * it twice with the same input yields the same Auth state.
+ *
+ * Every email is marked verified (the head judge vouches for it): with an unverified
+ * email, a first Google sign-in would replace the judge's password provider. A `null`
+ * password neither adds nor removes a password on an existing account.
  */
 export async function seedJudges(
   input: unknown,
@@ -152,9 +157,10 @@ export async function seedJudges(
 
   for (const { email, displayName, role, password } of entries) {
     const existing = await findUserByEmail(auth, email);
+    const passwordField = password === null ? {} : { password };
     const user = existing
-      ? await auth.updateUser(existing.uid, { displayName, password })
-      : await auth.createUser({ email, displayName, password });
+      ? await auth.updateUser(existing.uid, { displayName, emailVerified: true, ...passwordField })
+      : await auth.createUser({ email, displayName, emailVerified: true, ...passwordField });
     await auth.setCustomUserClaims(user.uid, role ? { role } : {});
 
     const action = existing ? 'updated' : 'created';

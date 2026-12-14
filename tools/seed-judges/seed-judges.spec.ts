@@ -28,6 +28,23 @@ async function listAllUsers(): Promise<UserRecord[]> {
   return (await auth.listUsers(1000)).users;
 }
 
+function providerIds(user: UserRecord): string[] {
+  return user.providerData.map((p) => p.providerId).sort();
+}
+
+/** Password sign-in through the emulator's REST API; true when it succeeds. */
+async function canSignInWithPassword(email: string, password: string): Promise<boolean> {
+  const response = await fetch(
+    `http://${EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  );
+  return response.ok;
+}
+
 function runCli(args: string[]) {
   return spawnSync(
     process.execPath,
@@ -77,12 +94,47 @@ describe('seedJudges against the Auth emulator', () => {
     for (const entry of fixture) {
       const user = await auth.getUserByEmail(entry.email);
       expect(user.displayName).toBe(entry.displayName);
+      expect(user.emailVerified).toBe(true);
       if (entry.role === null) {
         expect(user.customClaims?.['role']).toBeUndefined();
       } else {
         expect(user.customClaims?.['role']).toBe(entry.role);
       }
     }
+  });
+
+  it('creates a password-less Google judge without a password provider', async () => {
+    const google = fixture.find((e) => e.password === null)!;
+    await seedJudges(fixture, auth, () => undefined);
+    await seedJudges(fixture, auth, () => undefined);
+
+    const user = await auth.getUserByEmail(google.email);
+    expect(user.emailVerified).toBe(true);
+    expect(user.customClaims?.['role']).toBe(google.role);
+    expect(providerIds(user)).not.toContain('password');
+    expect(user.passwordHash).toBeUndefined();
+  });
+
+  it('keeps an existing password when the judge is re-seeded with password null', async () => {
+    const [judge] = fixture.filter((e) => e.password !== null);
+    await seedJudges([judge], auth, () => undefined);
+    const { uid } = await auth.getUserByEmail(judge.email);
+
+    await seedJudges([{ ...judge, password: null }], auth, () => undefined);
+
+    const user = await auth.getUserByEmail(judge.email);
+    expect(user.uid).toBe(uid);
+    expect(providerIds(user)).toContain('password');
+    expect(await canSignInWithPassword(judge.email, judge.password!)).toBe(true);
+  });
+
+  it('marks an existing unverified account verified on re-seed', async () => {
+    const [judge] = fixture.filter((e) => e.password !== null);
+    await auth.createUser({ email: judge.email, password: judge.password!, emailVerified: false });
+
+    await seedJudges([judge], auth, () => undefined);
+
+    expect((await auth.getUserByEmail(judge.email)).emailVerified).toBe(true);
   });
 
   it('clears the role claim when a judge is re-seeded with role null', async () => {
@@ -102,7 +154,7 @@ describe('seedJudges against the Auth emulator', () => {
       fixture.map((e) => `created ${e.email} role=${e.role ?? 'null'}`),
     );
     expect(lines.at(-1)).toMatch(/signs in again/);
-    expect(lines.join('\n')).not.toContain(fixture[0].password);
+    expect(lines.join('\n')).not.toContain(fixture[0].password!);
   });
 
   it('rejects an invalid role before writing any user', async () => {
@@ -119,7 +171,7 @@ describe('seed-judges CLI', () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('created jo.judge@example.test role=judge');
-    expect(result.stdout).not.toContain(fixture[0].password);
+    expect(result.stdout).not.toContain(fixture[0].password!);
     expect(await listAllUsers()).toHaveLength(fixture.length);
   });
 
@@ -131,7 +183,7 @@ describe('seed-judges CLI', () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toMatch(/role must be one of/);
-    expect(result.stderr).not.toContain(fixture[0].password);
+    expect(result.stderr).not.toContain(fixture[0].password!);
     expect(await listAllUsers()).toHaveLength(0);
   });
 
@@ -167,6 +219,14 @@ describe('validateEntries', () => {
     expect(run).toThrow(/entry 2: duplicate email/);
     expect(run).toThrow(/entry 3: must be an object/);
     expect(run).not.toThrow(new RegExp(secret));
+  });
+
+  it('accepts a null password and rejects other non-string passwords', () => {
+    const base = { email: 'g@example.test', displayName: 'G', role: 'judge' };
+
+    expect(validateEntries([{ ...base, password: null }])).toEqual([{ ...base, password: null }]);
+    expect(() => validateEntries([{ ...base, password: 123456 }])).toThrow(/entry 0: password/);
+    expect(() => validateEntries([{ ...base }])).toThrow(/entry 0: password/);
   });
 
   it('rejects a non-array input', () => {

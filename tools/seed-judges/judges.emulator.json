@@ -22,5 +22,11 @@
     "displayName": "Nora Norole",
     "role": null,
     "password": "test-password-1"
+  },
+  {
+    "email": "gina.google@example.test",
+    "displayName": "Gina Google",
+    "role": "judge",
+    "password": null
   }
 ]

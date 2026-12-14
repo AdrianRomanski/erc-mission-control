@@ -626,17 +626,17 @@ Auth (~50–60 kB gzip) joins the initial bundle because guards need it before t
 
 #### Automated
 
-- [ ] 6.1 Emulator linking findings recorded
-- [ ] 6.2 Seed tests pass including verified emails and password-less Google entries
-- [ ] 6.3 Unit tests pass for Google sign-in result mapping, login button and sign-out copy
-- [ ] 6.4 Google sign-in e2e passes on chromium and mobile-webkit
-- [ ] 6.5 Production build passes within the 400 kB initial warning budget
-- [ ] 6.6 Full CI gate passes locally
+- [x] 6.1 Emulator linking findings recorded
+- [x] 6.2 Seed tests pass including verified emails and password-less Google entries
+- [x] 6.3 Unit tests pass for Google sign-in result mapping, login button and sign-out copy
+- [x] 6.4 Google sign-in e2e passes on chromium and mobile-webkit
+- [x] 6.5 Production build passes within the 400 kB initial warning budget
+- [x] 6.6 Full CI gate passes locally
 
 #### Manual
 
-- [ ] 6.7 OAuth redirect URI for the web.app auth handler added before the redeploy
-- [ ] 6.8 Seeded Google judge signs in with Google on production
-- [ ] 6.9 Uninvited Google account sees the not-invited message on production
-- [ ] 6.10 deploy-plan.md records the Google rollout
-- [ ] 6.11 Production head judge re-seeded with a verified email
+- [x] 6.7 OAuth redirect URI for the web.app auth handler added before the redeploy
+- [x] 6.8 Seeded Google judge signs in with Google on production
+- [x] 6.9 Uninvited Google account sees the not-invited message on production
+- [x] 6.10 deploy-plan.md records the Google rollout
+- [x] 6.11 Production head judge re-seeded with a verified email

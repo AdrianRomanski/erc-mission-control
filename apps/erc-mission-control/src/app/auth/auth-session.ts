@@ -12,7 +12,17 @@ export interface SessionUser {
   role: JudgeRole | null;
 }
 
-export type SignInResult = 'ok' | 'invalidCredentials' | 'offline' | 'tooManyAttempts' | 'unknown';
+export type SignInResult =
+  | 'ok'
+  | 'invalidCredentials'
+  | 'offline'
+  | 'tooManyAttempts'
+  /** Google account with no seeded user while sign-up is disabled. */
+  | 'notInvited'
+  /** The judge closed the Google popup; not an error. */
+  | 'cancelled'
+  | 'popupBlocked'
+  | 'unknown';
 
 const ROLE_KEY_PREFIX = 'erc.role.';
 
@@ -91,13 +101,23 @@ export class AuthSession {
     } while (current !== this.pending);
   }
 
-  async signIn(email: string, password: string): Promise<SignInResult> {
+  signIn(email: string, password: string): Promise<SignInResult> {
+    return this.completeSignIn((gateway) => gateway.signIn(email, password));
+  }
+
+  signInWithGoogle(): Promise<SignInResult> {
+    return this.completeSignIn((gateway) => gateway.signInWithGoogle());
+  }
+
+  private async completeSignIn(
+    signInWith: (gateway: AuthGateway) => Promise<User>,
+  ): Promise<SignInResult> {
     if (!this.gateway) {
       return 'unknown';
     }
     let user: User;
     try {
-      user = await this.gateway.signIn(email, password);
+      user = await signInWith(this.gateway);
     } catch (error) {
       return mapSignInError(error);
     }
@@ -213,6 +233,13 @@ function mapSignInError(error: unknown): SignInResult {
       return 'offline';
     case 'auth/too-many-requests':
       return 'tooManyAttempts';
+    case 'auth/admin-restricted-operation':
+      return 'notInvited';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'cancelled';
+    case 'auth/popup-blocked':
+      return 'popupBlocked';
     default:
       return 'unknown';
   }

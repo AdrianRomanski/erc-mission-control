@@ -35,11 +35,13 @@ const INVALID_CREDENTIAL_CODES = new Set([
   'auth/invalid-email',
 ]);
 
-type RoleLookup = { kind: 'role'; role: JudgeRole | null } | { kind: 'needsConnection' };
+type RoleLookup =
+  | { kind: 'role'; role: JudgeRole | null; verified?: true }
+  | { kind: 'needsConnection' };
 
 /**
- * The single place the UI reads auth state from. Without a Firebase client config (the
- * production build until Auth is configured) it reports `signedOut` and never touches Auth.
+ * The single place the UI reads auth state from. Without a Firebase client config (specs,
+ * or a build that ships without one) it reports `signedOut` and never touches Auth.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthSession {
@@ -54,7 +56,7 @@ export class AuthSession {
   readonly status: Signal<AuthStatus> = this.statusState.asReadonly();
   readonly user: Signal<SessionUser | null> = this.userState.asReadonly();
 
-  /** Latest Firebase user seen, kept for the `online` retry. */
+  /** Latest Firebase user seen, kept for the `needsConnection` retry. */
   private firebaseUser: User | null = null;
   /** Bumped on every user change so a slow role lookup never overwrites a newer one. */
   private generation = 0;
@@ -74,16 +76,23 @@ export class AuthSession {
       this.apply(user).then(markFirstEmission, markFirstEmission);
     });
 
-    const onOnline = () => {
+    // Retry when the browser reports online, and whenever the judge returns to the page:
+    // `online` never fires behind a captive portal, and one failed retry would otherwise be final.
+    const retryRole = () => {
+      if (this.window?.document.visibilityState === 'hidden') {
+        return;
+      }
       if (this.statusState() === 'needsConnection' && this.firebaseUser) {
         void this.apply(this.firebaseUser);
       }
     };
-    this.window?.addEventListener('online', onOnline);
+    this.window?.addEventListener('online', retryRole);
+    this.window?.document.addEventListener('visibilitychange', retryRole);
 
     inject(DestroyRef).onDestroy(() => {
       unsubscribe();
-      this.window?.removeEventListener('online', onOnline);
+      this.window?.removeEventListener('online', retryRole);
+      this.window?.document.removeEventListener('visibilitychange', retryRole);
     });
   }
 
@@ -157,6 +166,9 @@ export class AuthSession {
     if (generation !== this.generation) {
       return;
     }
+    if (lookup.kind === 'role' && lookup.verified) {
+      this.storeRole(user.uid, lookup.role);
+    }
     const role = lookup.kind === 'role' ? lookup.role : null;
     this.userState.set({
       uid: user.uid,
@@ -172,13 +184,17 @@ export class AuthSession {
       const result = await this.gateway!.getIdTokenResult(user);
       const claim: unknown = result.claims['role'];
       const role = isJudgeRole(claim) ? claim : null;
-      this.storeRole(user.uid, role);
-      return { kind: 'role', role };
+      // Stored by resolve() only once this lookup is still current, so a lookup
+      // that finishes after sign-out cannot write the role back.
+      return { kind: 'role', role, verified: true };
     } catch (error) {
       if (errorCode(error) !== 'auth/network-request-failed') {
+        console.error('AuthSession role lookup failed', error);
         return { kind: 'role', role: null };
       }
       // Offline with a token close to expiry: fall back to the role verified last time.
+      // The cached role is a UI hint only: rules must authorize on the token claim
+      // (context/foundation/lessons.md, "Cached role is a UI hint, never authorization").
       const stored = this.readStoredRole(user.uid);
       return stored ? { kind: 'role', role: stored } : { kind: 'needsConnection' };
     }

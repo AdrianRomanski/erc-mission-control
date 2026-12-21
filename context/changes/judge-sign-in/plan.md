@@ -22,7 +22,7 @@ It also closes the roadmap unknown carried over from F-01: the Firebase SDK in t
 - After sign-in, `/` shows the home shell: the judge's display name, their role label, a placeholder section for that role, and a **Sign out** action behind a confirm dialog.
 - A signed-in user with no valid `role` claim is routed to `/no-access` ("No role assigned — contact the head judge") with sign-out, and sees no other app content.
 - The session survives a reload, a browser restart, and a reload while the network is offline, because Auth persists in IndexedDB.
-- `npx nx run seed-judges:seed --file=<json> [--emulator]` creates or updates Auth users and sets their `role` claim. It is idempotent.
+- `npx nx run seed-judges:seed -- --file=<json> [--emulator]` creates or updates Auth users and sets their `role` claim. It is idempotent.
 - A judge who has signed in online once keeps their role offline: a reload with no network after the ID token expires still lands on their role's home.
 - The production initial bundle contains no `firebase/firestore`, and the `initial` warning budget sits below the error budget.
 - Production: Email/Password provider enabled, web config committed, one head-judge account seeded, and Hosting deployed. Signing in on `https://erc-mission-control.web.app` reaches the head-judge home.
@@ -165,7 +165,7 @@ Fix the role contract shared by the client, rules and seeding. Add an idempotent
 - `judges.emulator.json` is committed with fake `@example.test` accounts: one per role plus one with `role: null`. `tools/seed-judges/*.local.json` is gitignored, because real names and emails are personal data under GDPR.
 - It runs with Node 24's built-in type stripping (`node tools/seed-judges/seed-judges.ts`). Node ignores tsconfig path aliases and needs explicit extensions, so it imports roles as `../../libs/data-access/src/lib/roles.ts` (with `.ts`), never `@erc-mission-control/data-access`. `tools/seed-judges/tsconfig.json` extends the base with `allowImportingTsExtensions: true` and `noEmit: true`, so it can be type-checked.
 - Nx project `seed-judges` (`tools/seed-judges/project.json`, tag `type:tool`) has two targets:
-  - `seed`: `nx:run-commands`, `node tools/seed-judges/seed-judges.ts {args}`.
+  - `seed`: `nx:run-commands`, `node tools/seed-judges/seed-judges.ts`; flags are passed after `--` (`npx nx run seed-judges:seed -- --file=…`), because Nx takes a bare `--project` itself (as implemented).
   - `test`: `nx:run-commands`, `npx firebase emulators:exec --only auth --project demo-erc-mission-control --config firebase.seed-test.json "npx vitest run --config tools/seed-judges/vitest.config.mts"`. It is cacheable, with inputs from the project folder, `roles.ts` and `firebase.seed-test.json`.
 - `firebase.seed-test.json` pins its own emulator ports (auth 9299, hub 4430, logging 4530, UI off, `singleProjectMode`). This follows the per-config pinning from `ac832a3`, so the parallel `run-many -t test` never collides with `firestore-rules-tests` or `functions` on hub/logging.
 
@@ -197,7 +197,7 @@ Fix the role contract shared by the client, rules and seeding. Add an idempotent
 
 #### Manual Verification:
 
-- `npx firebase emulators:start --only auth` plus `npx nx run seed-judges:seed --file=tools/seed-judges/judges.emulator.json --emulator` shows the four users with the expected claims in the Emulator UI
+- `npx firebase emulators:start --only auth` plus `npx nx run seed-judges:seed -- --file=tools/seed-judges/judges.emulator.json --emulator` shows the four users with the expected claims in the Emulator UI
 
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for manual confirmation from the human before proceeding to the next phase.
 
@@ -358,7 +358,7 @@ Turn on Auth in production, commit the public web config, seed the first real ac
 
 **Intent**: one real head-judge account so the owner can sign in.
 
-**Contract**: `gcloud auth application-default login`, then `npx nx run seed-judges:seed --file=tools/seed-judges/judges.prod.local.json --project=erc-mission-control`. The password is set by the owner locally and never committed or logged.
+**Contract**: `gcloud auth application-default login`, then `npx nx run seed-judges:seed -- --file=tools/seed-judges/judges.prod.local.json --project=erc-mission-control`. The password is set by the owner locally and never committed or logged.
 
 #### 4. Deploy + record
 

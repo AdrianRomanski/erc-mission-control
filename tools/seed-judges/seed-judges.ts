@@ -161,7 +161,13 @@ export async function seedJudges(
     const user = existing
       ? await auth.updateUser(existing.uid, { displayName, emailVerified: true, ...passwordField })
       : await auth.createUser({ email, displayName, emailVerified: true, ...passwordField });
-    await auth.setCustomUserClaims(user.uid, role ? { role } : {});
+    // Merge, so claims added by other slices survive a re-seed; only `role` is owned here.
+    const claims: Record<string, unknown> = { ...existing?.customClaims };
+    delete claims['role'];
+    if (role) {
+      claims['role'] = role;
+    }
+    await auth.setCustomUserClaims(user.uid, claims);
 
     const action = existing ? 'updated' : 'created';
     results.push({ email, uid: user.uid, action, role });

@@ -160,6 +160,21 @@ describe('AuthSession', () => {
       expect(localStorage.getItem('erc.role.u1')).toBe('judge');
     });
 
+    it('retries when the page becomes visible again, even without an online event', async () => {
+      gateway.getIdTokenResult.mockRejectedValueOnce(authError('auth/network-request-failed'));
+      const session = createSession();
+      gateway.emit(judgeUser);
+      await session.ready();
+      expect(session.status()).toBe('needsConnection');
+
+      gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await session.ready();
+
+      expect(session.status()).toBe('signedIn');
+      expect(session.user()?.role).toBe('judge');
+    });
+
     it('ignores a stored value that is not a valid role', async () => {
       localStorage.setItem('erc.role.u1', 'admin');
       gateway.getIdTokenResult.mockRejectedValue(authError('auth/network-request-failed'));
@@ -172,8 +187,10 @@ describe('AuthSession', () => {
     });
 
     it('drops the role on any other token error', async () => {
+      const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       localStorage.setItem('erc.role.u1', 'judge');
-      gateway.getIdTokenResult.mockRejectedValue(authError('auth/user-token-expired'));
+      const error = authError('auth/user-token-expired');
+      gateway.getIdTokenResult.mockRejectedValue(error);
       const session = createSession();
       gateway.emit(judgeUser);
 
@@ -181,6 +198,8 @@ describe('AuthSession', () => {
 
       expect(session.status()).toBe('signedIn');
       expect(session.user()?.role).toBeNull();
+      expect(logError).toHaveBeenCalledWith('AuthSession role lookup failed', error);
+      logError.mockRestore();
     });
 
     it('behaves as "no stored role" when storage is unavailable', async () => {
@@ -292,5 +311,25 @@ describe('AuthSession', () => {
     expect(localStorage.getItem('erc.role.u1')).toBeNull();
     expect(session.status()).toBe('signedOut');
     expect(session.user()).toBeNull();
+  });
+
+  it('does not restore the stored role when a token lookup finishes after signOut', async () => {
+    gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
+    const session = createSession();
+    gateway.emit(judgeUser);
+    await session.ready();
+
+    let finishLookup: (token: IdTokenResult) => void = () => undefined;
+    gateway.getIdTokenResult.mockImplementationOnce(
+      () => new Promise<IdTokenResult>((resolve) => (finishLookup = resolve)),
+    );
+    gateway.emit(judgeUser);
+
+    await session.signOut();
+    finishLookup(tokenWithRole('judge'));
+    await session.ready();
+
+    expect(localStorage.getItem('erc.role.u1')).toBeNull();
+    expect(session.status()).toBe('signedOut');
   });
 });

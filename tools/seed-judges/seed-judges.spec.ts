@@ -146,6 +146,19 @@ describe('seedJudges against the Auth emulator', () => {
     expect(user.customClaims?.['role']).toBeUndefined();
   });
 
+  it('keeps claims it does not own when re-seeding, with or without a role', async () => {
+    const [judge] = fixture.filter((e) => e.role !== null);
+    await seedJudges([judge], auth, () => undefined);
+    const { uid } = await auth.getUserByEmail(judge.email);
+    await auth.setCustomUserClaims(uid, { role: judge.role, task: 't1' });
+
+    await seedJudges([judge], auth, () => undefined);
+    expect((await auth.getUser(uid)).customClaims).toEqual({ role: judge.role, task: 't1' });
+
+    await seedJudges([{ ...judge, role: null }], auth, () => undefined);
+    expect((await auth.getUser(uid)).customClaims).toEqual({ task: 't1' });
+  });
+
   it('prints one line per user and the sign-in-again reminder, never the password', async () => {
     const lines: string[] = [];
     await seedJudges(fixture, auth, (line) => lines.push(line));

@@ -20,7 +20,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 
 ## Build, Test, and Development Commands
 
-- `npx nx serve erc-mission-control` — dev server on port 4200.
+- `npx nx serve erc-mission-control` — dev server on port 4200. The development build talks to local emulators (Auth 9099, Firestore 8080): start them with `npx firebase emulators:start --only auth,firestore --project demo-erc-mission-control`, then seed test judges with `npx nx run seed-judges:seed -- --file=tools/seed-judges/judges.emulator.json --emulator`.
 - `npx nx test erc-mission-control` — unit tests (Angular `unit-test` builder on Vitest, non-watch).
 - `npx nx lint erc-mission-control` — oxlint (inferred target).
 - `npx nx build erc-mission-control` — production build to `dist/apps/erc-mission-control`.
@@ -28,7 +28,10 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `npx nx test firestore-rules-tests` — Firestore security-rules suite; runs Vitest inside a short-lived Firestore emulator (`firebase emulators:exec`). Needs Java 21+ (`java -version`).
 - `npx nx build functions` — esbuild bundle plus generated `package.json` in `dist/apps/functions`.
 - `npx nx test functions` — unit tests, then an emulator smoke test of the built bundle (Functions emulator on port 5101, @firebase.functions-test.json). Needs Java 21+.
+- `npx nx test seed-judges` — seed script tests inside a short-lived Auth emulator (port 9299, @firebase.seed-test.json). The offline e2e uses Auth 9190 / Firestore 8180 (@firebase.e2e.json); each emulator config pins its own hub/logging ports so suites can run in parallel.
+- `npx nx run seed-judges:seed -- --file=<file> [--emulator | --project=erc-mission-control]` — create/update judge accounts and their `role` claim (`judge` | `taskMainJudge` | `headJudge`). Flags go after `--` (a bare `--project` is taken by Nx). Production needs ADC with quota project `erc-mission-control`; real seed files are `tools/seed-judges/*.local.json` (gitignored, GDPR) and production sign-up is disabled, so this is the only way to create accounts until S-10.
 - `npx firebase deploy --only functions --project erc-mission-control --non-interactive` — production deploy of Cloud Functions. Manual and requires explicit owner approval; record each deploy in @context/deployment/deploy-plan.md.
+- `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive` — production deploy of the app (predeploy builds it) and the rules. Same approval and record-keeping rule as Functions.
 - `npx nx run-many -t lint test build e2e` — the exact CI gate (@.github/workflows/ci.yml, Node 24).
 
 ## Coding Style & Naming

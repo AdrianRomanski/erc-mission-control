@@ -7,6 +7,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
+import { JUDGE_ROLES } from '../../../libs/data-access/src/lib/roles';
 
 const PROJECT_ID = 'demo-erc-mission-control';
 const RULES_PATH = resolve(import.meta.dirname, '../../../firestore.rules');
@@ -66,6 +67,28 @@ describe('production firestore.rules (deny-all)', () => {
     });
 
     const db = testEnv.authenticatedContext('judge-1').firestore();
+    await assertFails(getDoc(doc(db, 'scores/seeded-1')));
+  });
+});
+
+describe('production firestore.rules (deny-all) with role claims', () => {
+  // Claims alone open nothing until data slices add role-scoped rules.
+  it.each(JUDGE_ROLES)('denies a read on an arbitrary collection for role %s', async (role) => {
+    const db = testEnv.authenticatedContext(`${role}-1`, { role }).firestore();
+    await assertFails(getDoc(doc(db, 'anything/doc-1')));
+  });
+
+  it.each(JUDGE_ROLES)('denies a write on an arbitrary collection for role %s', async (role) => {
+    const db = testEnv.authenticatedContext(`${role}-1`, { role }).firestore();
+    await assertFails(setDoc(doc(db, 'anything/doc-1'), { value: 1 }));
+  });
+
+  it.each(JUDGE_ROLES)('keeps a seeded doc unreadable for role %s', async (role) => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'scores/seeded-1'), { points: 42 });
+    });
+
+    const db = testEnv.authenticatedContext(`${role}-1`, { role }).firestore();
     await assertFails(getDoc(doc(db, 'scores/seeded-1')));
   });
 });

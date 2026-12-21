@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { FIRESTORE } from '@erc-mission-control/data-access';
+import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
 import { deleteApp, initializeApp } from 'firebase/app';
 import {
   Firestore,

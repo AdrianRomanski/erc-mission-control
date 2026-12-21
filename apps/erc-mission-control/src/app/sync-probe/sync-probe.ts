@@ -1,5 +1,5 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { FIRESTORE } from '@erc-mission-control/data-access';
+import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 
 export interface ProbeRow {

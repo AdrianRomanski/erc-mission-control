@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-test('has title', async ({ page }) => {
+test('signed-out visitor lands on the login screen', async ({ page }) => {
   await page.goto('/');
 
-  // Expect the app shell to render.
-  await expect(page).toHaveTitle('erc-mission-control');
-  await expect(page.locator('app-root router-outlet')).toBeAttached();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId('login-email')).toBeVisible();
 });

@@ -1,0 +1,33 @@
+{
+  "name": "seed-judges",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "tools/seed-judges",
+  "tags": ["type:tool"],
+  "targets": {
+    "seed": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/seed-judges/seed-judges.ts"
+      },
+      "metadata": {
+        "description": "Creates or updates judge accounts and their role claim. Pass script flags after --, e.g. npx nx run seed-judges:seed -- --file=tools/seed-judges/judges.emulator.json --emulator. Production: -- --file=<local.json> --project=erc-mission-control with Application Default Credentials (quota project erc-mission-control); a bare --project is taken by Nx itself."
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "{workspaceRoot}/libs/data-access/src/lib/roles.ts",
+        "{workspaceRoot}/firebase.seed-test.json"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx firebase emulators:exec --only auth --project demo-erc-mission-control --config firebase.seed-test.json \"npx vitest run --config tools/seed-judges/vitest.config.mts\""
+      }
+    }
+  }
+}

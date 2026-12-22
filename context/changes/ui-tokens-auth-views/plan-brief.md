@@ -121,3 +121,8 @@ Changes made during implementation that the plan's phase blocks don't describe. 
   - Skips SCSS selectors, comments, `@extend` and `&#` entities.
   - Exits with code 2 on a usage error (reviews F2, F4).
 - **AGENTS.md:** a sixth UI rule on the screenshot gate.
+- **Font** (decided 2026-12-22, after the PR's first CI run):
+  - Noto Sans is bundled in `src/fonts/` (SIL OFL 1.1) and is now the first entry in `--font-sans`.
+  - **Why:** `system-ui` resolved to a different font on the GitHub runner, so all 10 screenshots differed by a few pixels in size.
+  - **Effect:** judges' devices now share one typeface too.
+  - **Gate:** the visual spec fails if text is not rendered in Noto Sans.

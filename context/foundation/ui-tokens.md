@@ -30,6 +30,6 @@ Targets: text ≥ 4.5:1, non-text UI (borders, focus ring) ≥ 3:1.
 | `--focus-ring-width` / `--focus-ring-offset` | `3px` / `2px` | new |
 | `--space-1` … `--space-6` | `0.25` / `0.5` / `0.75` / `1` / `1.5` / `2rem` | the steps the three views already used (`login.scss`, `home.scss`, `no-access.scss`) |
 | `--radius-sm` / `--radius-md` | `0.375rem` / `0.5rem` | `login.scss:38,55` / `home.scss:34` |
-| `--font-sans` | `system-ui, sans-serif` | `login.scss:9`, `home.scss:9`, `no-access.scss:9` |
+| `--font-sans` | `'Noto Sans', system-ui, sans-serif` | was `system-ui, sans-serif` (`login.scss:9`, `home.scss:9`, `no-access.scss:9`). Noto Sans is bundled in `src/fonts/` (SIL OFL 1.1, `@fontsource-variable/noto-sans` 5.3.1), decided 2026-12-22: `system-ui` resolved to a different font on each OS, so judges' devices differed and the CI screenshot gate failed on the GitHub runner. |
 | `--text-sm` / `--text-md` / `--text-lg` / `--text-xl` | `0.875` / `1` / `1.25` / `1.5rem` | `home.scss:22`, `no-access.scss:14` (lg), `login.scss:14` (xl) |
 | `--control-min-height` | `2.75rem` (44 px) | new: minimum touch target for phone use at the Mars Yard |

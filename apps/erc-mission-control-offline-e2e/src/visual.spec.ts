@@ -22,6 +22,15 @@ async function open(page: Page, path: string, anchorTestId: string): Promise<voi
   await page.goto(path);
   await expect(page.locator('.app-loader--boot')).toHaveCount(0);
   await expect(page.getByTestId(anchorTestId)).toBeVisible();
+  // Text must be in the bundled Noto Sans, never a system fallback: system fonts differ between
+  // this machine and the CI runner, which is what broke the first baselines.
+  const notoLoaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some(
+      (face) => face.family.replace(/["']/g, '') === 'Noto Sans' && face.status === 'loaded',
+    );
+  });
+  expect(notoLoaded).toBe(true);
 }
 
 test.describe('visual gate', () => {

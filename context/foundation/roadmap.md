@@ -48,7 +48,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
 | S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
-| S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | in-progress |
+| S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | done |
 | S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | proposed |
 | S-10 | judge-invites-and-access-reset         | head judge can invite judges by email and create or reset access on site             | S-01, F-02    | FR-003                      | proposed |
 | S-11 | task-main-judge-approval               | task main judge can review, correct, bulk-approve and see missing submissions        | S-03, F-02    | FR-012, FR-014              | proposed |
@@ -209,7 +209,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Replaces the fixtures used by S-02, S-04, S-05 and S-07. The template must match the data shape S-02 establishes, so plan it after S-02's plan exists. Also covers the NFR that past editions remain available.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-09: Competition editing
 

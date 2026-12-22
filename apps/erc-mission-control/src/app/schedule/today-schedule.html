@@ -1,0 +1,85 @@
+@switch (state().kind) { @case ('loading') {
+<p class="today__status" role="status" data-testid="schedule-loading">
+  @if (waitingForConnection()) { Waiting for a connection to load today's schedule… } @else {
+  Loading today's schedule… }
+</p>
+} @case ('error') {
+<div class="today__error" role="alert" data-testid="schedule-error">
+  <p>Today's schedule couldn't be loaded.</p>
+  <button
+    appButton
+    variant="secondary"
+    type="button"
+    data-testid="schedule-retry"
+    (click)="retry()"
+  >
+    Try again
+  </button>
+</div>
+} @case ('ready') {
+<section class="today__next" aria-labelledby="next-team-heading" data-testid="next-team">
+  <h2 id="next-team-heading">Your next team</h2>
+  @if (next(); as next) {
+  <p
+    class="today__countdown"
+    [class.today__countdown--now]="next.inProgress"
+    data-testid="next-team-countdown"
+  >
+    @if (next.inProgress) { In progress, until {{ next.slot.endsAt | date: 'HH:mm' }} } @else {
+    Starts {{ next.countdown }} }
+  </p>
+  <p class="today__team" data-testid="next-team-name">{{ next.slot.teamName }}</p>
+  <p class="today__origin" data-testid="next-team-origin">{{ next.slot.teamOrigin }}</p>
+  <dl class="today__facts">
+    <div>
+      <dt>Task</dt>
+      <dd data-testid="next-team-task">{{ next.slot.taskName }}</dd>
+    </div>
+    <div>
+      <dt>Time</dt>
+      <dd>{{ next.slot.startsAt | date: 'HH:mm' }}–{{ next.slot.endsAt | date: 'HH:mm' }}</dd>
+    </div>
+    <div>
+      <dt>With</dt>
+      <dd data-testid="next-team-other-judge">{{ next.with || 'No other judge' }}</dd>
+    </div>
+  </dl>
+  } @else {
+  <p class="today__empty" data-testid="next-team-none">
+    @if (hasOwnRuns()) { You have no more runs today. } @else { You have no runs today. }
+  </p>
+  }
+</section>
+
+<section aria-labelledby="day-schedule-heading" data-testid="day-schedule">
+  <h2 id="day-schedule-heading">Today's schedule</h2>
+  @if (fromCache()) {
+  <p class="today__status" role="status" data-testid="schedule-offline">
+    Offline: showing the schedule saved on this device.
+  </p>
+  } @if (rows().length === 0) {
+  <p class="today__empty" data-testid="day-schedule-empty">No runs are scheduled today.</p>
+  } @else {
+  <ol class="today__list">
+    @for (row of rows(); track row.slot.id) {
+    <li
+      class="today__slot"
+      [class.today__slot--mine]="row.mine"
+      [class.today__slot--ended]="row.ended"
+      data-testid="schedule-slot"
+    >
+      <span class="today__time">
+        {{ row.slot.startsAt | date: 'HH:mm' }}–{{ row.slot.endsAt | date: 'HH:mm' }}
+      </span>
+      <span class="today__slot-team" data-testid="schedule-slot-team">
+        {{ row.slot.teamName }}
+        <span class="today__slot-origin">{{ row.slot.teamOrigin }}</span>
+      </span>
+      <span class="today__slot-task">{{ row.slot.taskName }}</span>
+      <span class="today__slot-judges" data-testid="schedule-slot-judges">{{ row.judges }}</span>
+    </li>
+    }
+  </ol>
+  }
+</section>
+} }

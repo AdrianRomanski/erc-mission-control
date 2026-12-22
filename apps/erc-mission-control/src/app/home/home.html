@@ -16,13 +16,12 @@
     </button>
   </header>
 
+  <app-today-schedule class="home__today" [email]="user()?.email ?? ''" />
+
   @switch (role()) { @case ('judge') {
   <section class="home__section" data-testid="home-section-judge">
     <h2>Scoring</h2>
-    <p>
-      Your next team, the day schedule and task scoring will appear here (next team and schedule,
-      Probing and the other task scoring screens).
-    </p>
+    <p>Task scoring will appear here (Probing first, then the other task scoring screens).</p>
   </section>
   } @case ('taskMainJudge') {
   <section class="home__section" data-testid="home-section-taskMainJudge">

@@ -1,0 +1,94 @@
+import { Injectable, inject } from '@angular/core';
+import {
+  SCHEDULE_COLLECTION,
+  type ScheduleJudge,
+  type ScheduleSlot,
+} from '@erc-mission-control/data-access';
+import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
+import {
+  type DocumentData,
+  Timestamp,
+  collection,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from 'firebase/firestore';
+
+export interface ScheduleSnapshot {
+  slots: ScheduleSlot[];
+  /** True while the slots come from this device's offline cache, not yet confirmed by the server. */
+  fromCache: boolean;
+}
+
+/**
+ * Thin seam over the Firestore listener the schedule view uses, so the view can be unit-tested
+ * against a fake. Injecting it creates the app's Firestore instance, so only inject it when a
+ * Firebase client config is provided.
+ */
+@Injectable({ providedIn: 'root' })
+export class ScheduleGateway {
+  private readonly firestore = inject(FIRESTORE);
+
+  /**
+   * Listens to every slot that starts in `[start, end)`, ordered by start. A range on one field
+   * needs no composite index. Returns the unsubscribe function.
+   */
+  watchRange(
+    start: Date,
+    end: Date,
+    next: (snapshot: ScheduleSnapshot) => void,
+    error: (code: string) => void,
+  ): () => void {
+    const slots = query(
+      collection(this.firestore, SCHEDULE_COLLECTION),
+      where('startsAt', '>=', Timestamp.fromDate(start)),
+      where('startsAt', '<', Timestamp.fromDate(end)),
+      orderBy('startsAt'),
+    );
+    return onSnapshot(
+      slots,
+      { includeMetadataChanges: true },
+      (snapshot) =>
+        next({
+          slots: snapshot.docs.flatMap((d) => toSlot(d.id, d.data()) ?? []),
+          fromCache: snapshot.metadata.fromCache,
+        }),
+      (err) => error(err.code),
+    );
+  }
+}
+
+/** Converts a stored slot; a malformed document is skipped (and logged) rather than breaking the day. */
+export function toSlot(id: string, data: DocumentData): ScheduleSlot | null {
+  const { startsAt, endsAt, taskName, teamName, teamOrigin, judges } = data;
+  const valid =
+    startsAt instanceof Timestamp &&
+    endsAt instanceof Timestamp &&
+    typeof taskName === 'string' &&
+    typeof teamName === 'string' &&
+    typeof teamOrigin === 'string' &&
+    Array.isArray(judges) &&
+    judges.every(isScheduleJudge);
+  if (!valid) {
+    console.error(`schedule/${id} is malformed and was skipped`);
+    return null;
+  }
+  return {
+    id,
+    startsAt: startsAt.toDate(),
+    endsAt: endsAt.toDate(),
+    taskName,
+    teamName,
+    teamOrigin,
+    judges: judges.map(({ email, name }: ScheduleJudge) => ({ email, name })),
+  };
+}
+
+function isScheduleJudge(value: unknown): value is ScheduleJudge {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { email, name } = value as Record<string, unknown>;
+  return typeof email === 'string' && typeof name === 'string';
+}

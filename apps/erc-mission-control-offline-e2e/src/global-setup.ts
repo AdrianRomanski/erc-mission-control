@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { workspaceRoot } from '@nx/devkit';
+import { seedSchedule } from './schedule-fixture';
 
 // Must match firebase.e2e.json and environment.emulator.ts.
 const AUTH_EMULATOR_HOST = '127.0.0.1:9190';
@@ -13,13 +14,14 @@ const POLL_INTERVAL_MS = 500;
 
 /**
  * Runs after Playwright's `webServer` entries are up: waits for the Auth emulator, wipes its
- * accounts and seeds the judges from `judges.emulator.json`, so every run starts from the same
- * known accounts.
+ * accounts and seeds the judges from `judges.emulator.json`, then replaces the schedule with the
+ * day from `schedule-fixture.ts`, so every run starts from the same known accounts and runs.
  */
 export default async function globalSetup(): Promise<void> {
   await waitForAuthEmulator();
   await clearAccounts();
   seedJudges();
+  await seedSchedule();
 }
 
 async function waitForAuthEmulator(): Promise<void> {

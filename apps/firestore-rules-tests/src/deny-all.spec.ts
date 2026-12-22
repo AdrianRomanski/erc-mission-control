@@ -30,7 +30,7 @@ afterAll(async () => {
   await testEnv.cleanup();
 });
 
-describe('production firestore.rules (deny-all)', () => {
+describe('production firestore.rules (deny-all outside the opened collections)', () => {
   it('denies a signed-out read on an arbitrary collection', async () => {
     const db = testEnv.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(db, 'anything/doc-1')));
@@ -71,7 +71,7 @@ describe('production firestore.rules (deny-all)', () => {
   });
 });
 
-describe('production firestore.rules (deny-all) with role claims', () => {
+describe('production firestore.rules (deny-all outside the opened collections) with role claims', () => {
   // Claims alone open nothing until data slices add role-scoped rules.
   it.each(JUDGE_ROLES)('denies a read on an arbitrary collection for role %s', async (role) => {
     const db = testEnv.authenticatedContext(`${role}-1`, { role }).firestore();

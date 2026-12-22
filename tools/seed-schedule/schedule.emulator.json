@@ -1,0 +1,68 @@
+[
+  {
+    "start": "08:00",
+    "end": "08:30",
+    "task": "Probing",
+    "team": "Rover Team Alpha",
+    "origin": "Poland, Wrocław",
+    "judges": [
+      { "email": "jo.judge@example.test", "name": "Jo Judge" },
+      { "email": "tom.taskmain@example.test", "name": "Tom Taskmain" }
+    ]
+  },
+  {
+    "start": "10:00",
+    "end": "10:30",
+    "task": "Probing",
+    "team": "Mars Explorers",
+    "origin": "Germany, Munich",
+    "judges": [
+      { "email": "jo.judge@example.test", "name": "Jo Judge" },
+      { "email": "tom.taskmain@example.test", "name": "Tom Taskmain" }
+    ]
+  },
+  {
+    "start": "11:00",
+    "end": "11:45",
+    "task": "Presentation",
+    "team": "Red Planet Robotics",
+    "origin": "Spain, Madrid",
+    "judges": [
+      { "email": "gina.google@example.test", "name": "Gina Google" },
+      { "email": "hanna.head@example.test", "name": "Hanna Head" }
+    ]
+  },
+  {
+    "start": "13:00",
+    "end": "13:30",
+    "task": "Probing",
+    "team": "Dust Devils",
+    "origin": "Italy, Turin",
+    "judges": [
+      { "email": "jo.judge@example.test", "name": "Jo Judge" },
+      { "email": "tom.taskmain@example.test", "name": "Tom Taskmain" }
+    ]
+  },
+  {
+    "start": "15:00",
+    "end": "15:30",
+    "task": "Maintenance",
+    "team": "Olympus Mons Crew",
+    "origin": "India, Bengaluru",
+    "judges": [
+      { "email": "jo.judge@example.test", "name": "Jo Judge" },
+      { "email": "gina.google@example.test", "name": "Gina Google" }
+    ]
+  },
+  {
+    "start": "17:30",
+    "end": "18:00",
+    "task": "Maintenance",
+    "team": "Phobos Pioneers",
+    "origin": "Canada, Toronto",
+    "judges": [
+      { "email": "jo.judge@example.test", "name": "Jo Judge" },
+      { "email": "gina.google@example.test", "name": "Gina Google" }
+    ]
+  }
+]

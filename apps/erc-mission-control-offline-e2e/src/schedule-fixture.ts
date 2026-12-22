@@ -1,6 +1,10 @@
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { Timestamp, getFirestore, type Firestore } from 'firebase-admin/firestore';
-import { SCHEDULE_COLLECTION } from '../../../libs/data-access/src/lib/schedule';
+import {
+  CURRENT_EDITION_PATH,
+  EDITIONS_COLLECTION,
+} from '../../../libs/data-access/src/lib/competition';
+import { SCHEDULE_SUBCOLLECTION } from '../../../libs/data-access/src/lib/schedule';
 
 // Must match firebase.e2e.json and environment.emulator.ts.
 const FIRESTORE_EMULATOR_HOST = '127.0.0.1:8180';
@@ -41,9 +45,15 @@ export async function withFirestore<T>(use: (firestore: Firestore) => Promise<T>
   }
 }
 
-export async function clearSchedule(firestore: Firestore): Promise<void> {
-  const snapshot = await firestore.collection(SCHEDULE_COLLECTION).get();
-  await Promise.all(snapshot.docs.map((d) => d.ref.delete()));
+/** The edition every spec reads, except the import spec, which adds its own. */
+export const E2E_EDITION = { id: 'e2e', name: 'E2E edition' } as const;
+
+/** Deletes every edition and starts again with an empty, current E2E_EDITION. */
+export async function resetEditions(firestore: Firestore): Promise<void> {
+  await firestore.recursiveDelete(firestore.collection(EDITIONS_COLLECTION));
+  const { id: editionId, name } = E2E_EDITION;
+  await firestore.collection(EDITIONS_COLLECTION).doc(editionId).set({ name });
+  await firestore.doc(CURRENT_EDITION_PATH).set({ editionId, name });
 }
 
 /** Writes (or overwrites) one slot, its times relative to now. */
@@ -77,7 +87,9 @@ export async function writeSlotAt(
   slot: FixedSlot,
 ): Promise<void> {
   await firestore
-    .collection(SCHEDULE_COLLECTION)
+    .collection(EDITIONS_COLLECTION)
+    .doc(E2E_EDITION.id)
+    .collection(SCHEDULE_SUBCOLLECTION)
     .doc(id)
     .set({
       startsAt: Timestamp.fromDate(slot.startsAt),
@@ -145,7 +157,7 @@ export async function seedVisualDay(): Promise<void> {
  */
 export async function seedSchedule(): Promise<void> {
   await withFirestore(async (firestore) => {
-    await clearSchedule(firestore);
+    await resetEditions(firestore);
     await writeSlot(firestore, 'e2e-jo-done', {
       startsInMinutes: -90,
       durationMinutes: 30,

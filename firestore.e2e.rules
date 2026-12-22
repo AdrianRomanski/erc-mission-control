@@ -11,14 +11,60 @@ service cloud.firestore {
         && request.auth.token.role in ['judge', 'taskMainJudge', 'headJudge'];
     }
 
-    match /schedule/{slotId} {
+    function isHeadJudge() {
+      return request.auth != null && request.auth.token.role == 'headJudge';
+    }
+
+    function editionPath(editionId) {
+      return /databases/$(database)/documents/editions/$(editionId);
+    }
+
+    // Which edition judges work with. Moves only to an edition that exists.
+    match /config/currentEdition {
       allow read: if hasJudgeRole();
-      allow write: if false;
+      allow create, update: if isHeadJudge()
+        && request.resource.data.keys().hasOnly(['editionId', 'name'])
+        && request.resource.data.name is string
+        && existsAfter(editionPath(request.resource.data.editionId));
+    }
+
+    // Competition editions (S-08, FR-001). Every jury member reads teams, tasks with their rules,
+    // and the schedule with its pairings (FR-005, FR-006). An import creates an edition with all
+    // its content in one transaction; after that nothing here changes, so a later import can never
+    // overwrite a past edition. Editing opens with S-09.
+    match /editions/{editionId} {
+      function createdWithEdition() {
+        return isHeadJudge()
+          && !exists(editionPath(editionId))
+          && existsAfter(editionPath(editionId));
+      }
+
+      allow read: if hasJudgeRole();
+      allow create: if isHeadJudge()
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'createdBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+
+      match /teams/{teamId} {
+        allow read: if hasJudgeRole();
+        allow create: if createdWithEdition();
+      }
+      match /tasks/{taskId} {
+        allow read: if hasJudgeRole();
+        allow create: if createdWithEdition();
+      }
+      match /schedule/{runId} {
+        allow read: if hasJudgeRole();
+        allow create: if createdWithEdition();
+      }
     }
 
     match /syncProbe/{id} {
       allow read, write: if true;
     }
+
     match /{document=**} {
       allow read, write: if false;
     }

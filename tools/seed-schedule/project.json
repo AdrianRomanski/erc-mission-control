@@ -22,6 +22,7 @@
       "inputs": [
         "{projectRoot}/**/*",
         "{workspaceRoot}/libs/data-access/src/lib/schedule.ts",
+        "{workspaceRoot}/libs/data-access/src/lib/competition.ts",
         "{workspaceRoot}/firebase.seed-schedule-test.json"
       ],
       "options": {

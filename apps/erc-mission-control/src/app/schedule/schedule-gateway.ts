@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import {
-  SCHEDULE_COLLECTION,
+  CURRENT_EDITION_PATH,
+  EDITIONS_COLLECTION,
+  SCHEDULE_SUBCOLLECTION,
   type ScheduleJudge,
   type ScheduleSlot,
 } from '@erc-mission-control/data-access';
@@ -9,6 +11,7 @@ import {
   type DocumentData,
   Timestamp,
   collection,
+  doc,
   onSnapshot,
   orderBy,
   query,
@@ -31,8 +34,9 @@ export class ScheduleGateway {
   private readonly firestore = inject(FIRESTORE);
 
   /**
-   * Listens to every slot that starts in `[start, end)`, ordered by start. A range on one field
-   * needs no composite index. Returns the unsubscribe function.
+   * Listens to every slot of the current edition that starts in `[start, end)`, ordered by start,
+   * and follows a newly imported edition without a reload. A range on one field needs no composite
+   * index. Returns the unsubscribe function.
    */
   watchRange(
     start: Date,
@@ -40,8 +44,46 @@ export class ScheduleGateway {
     next: (snapshot: ScheduleSnapshot) => void,
     error: (code: string) => void,
   ): () => void {
+    let editionId: string | null = null;
+    let stopSlots: () => void = () => undefined;
+    const stopEdition = onSnapshot(
+      doc(this.firestore, CURRENT_EDITION_PATH),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const current: unknown = snapshot.data()?.['editionId'];
+        if (typeof current !== 'string') {
+          stopSlots();
+          editionId = null;
+          // Nothing imported yet, or (from an empty cache) not known yet.
+          next({ slots: [], fromCache: snapshot.metadata.fromCache });
+          return;
+        }
+        if (current !== editionId) {
+          stopSlots();
+          editionId = current;
+          stopSlots = this.watchSlots(current, start, end, next, error);
+        }
+      },
+      (err) => {
+        stopSlots();
+        error(err.code);
+      },
+    );
+    return () => {
+      stopEdition();
+      stopSlots();
+    };
+  }
+
+  private watchSlots(
+    editionId: string,
+    start: Date,
+    end: Date,
+    next: (snapshot: ScheduleSnapshot) => void,
+    error: (code: string) => void,
+  ): () => void {
     const slots = query(
-      collection(this.firestore, SCHEDULE_COLLECTION),
+      collection(this.firestore, EDITIONS_COLLECTION, editionId, SCHEDULE_SUBCOLLECTION),
       where('startsAt', '>=', Timestamp.fromDate(start)),
       where('startsAt', '<', Timestamp.fromDate(end)),
       orderBy('startsAt'),

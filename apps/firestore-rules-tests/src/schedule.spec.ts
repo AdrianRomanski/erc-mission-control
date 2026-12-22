@@ -21,12 +21,12 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { JUDGE_ROLES } from '../../../libs/data-access/src/lib/roles';
-import { SCHEDULE_COLLECTION } from '../../../libs/data-access/src/lib/schedule';
 
 const PROJECT_ID = 'demo-erc-mission-control';
 const RULES_PATH = resolve(import.meta.dirname, '../../../firestore.rules');
 const E2E_RULES_PATH = resolve(import.meta.dirname, '../../../firestore.e2e.rules');
-const SLOT_PATH = `${SCHEDULE_COLLECTION}/slot-1`;
+const SCHEDULE_PATH = 'editions/edition-1/schedule';
+const SLOT_PATH = `${SCHEDULE_PATH}/slot-1`;
 
 const SLOT = {
   startsAt: Timestamp.fromDate(new Date(2027, 8, 10, 9, 0)),
@@ -62,7 +62,7 @@ function dayQuery(
   db: ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>,
 ) {
   return query(
-    collection(db, SCHEDULE_COLLECTION),
+    collection(db, SCHEDULE_PATH),
     where('startsAt', '>=', Timestamp.fromDate(new Date(2027, 8, 10))),
     where('startsAt', '<', Timestamp.fromDate(new Date(2027, 8, 11))),
     orderBy('startsAt'),
@@ -97,24 +97,25 @@ describe('schedule rules', () => {
   it.each(JUDGE_ROLES)('denies create, update and delete for role %s', async (role) => {
     const db = testEnv.authenticatedContext(`${role}-1`, { role }).firestore();
 
-    await assertFails(setDoc(doc(db, `${SCHEDULE_COLLECTION}/slot-2`), SLOT));
+    await assertFails(setDoc(doc(db, `${SCHEDULE_PATH}/slot-2`), SLOT));
     await assertFails(updateDoc(doc(db, SLOT_PATH), { teamName: 'Changed' }));
     await assertFails(deleteDoc(doc(db, SLOT_PATH)));
   });
 });
 
 describe('firestore.e2e.rules', () => {
-  /** The `match /schedule/...` block, whitespace-normalised. */
-  function scheduleBlock(path: string): string {
-    const rules = readFileSync(path, 'utf8');
-    const block = /match \/schedule\/\{slotId\} \{[^}]*\}/.exec(rules)?.[0];
-    if (!block) {
-      throw new Error(`No schedule block in ${path}`);
-    }
-    return block.replace(/\s+/g, ' ');
+  /** The rules without comments and whitespace differences. */
+  function normalised(path: string): string {
+    return readFileSync(path, 'utf8')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/\s+/g, ' ');
   }
 
-  it('copies the production schedule rule unchanged', () => {
-    expect(scheduleBlock(E2E_RULES_PATH)).toBe(scheduleBlock(RULES_PATH));
+  it('is the production rules plus the syncProbe collection, and nothing else', () => {
+    const probe = 'match /syncProbe/{id} { allow read, write: if true; } ';
+    const e2e = normalised(E2E_RULES_PATH);
+
+    expect(e2e).toContain(probe);
+    expect(e2e.replace(probe, '')).toBe(normalised(RULES_PATH));
   });
 });

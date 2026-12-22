@@ -1,4 +1,6 @@
-// Seeds one day of the judging schedule into Firestore, until competition import (S-08) lands.
+// Seeds one day of the judging schedule, for local data and tests. A real competition comes from the
+// head judge's import (S-08). Writes into the current edition, or into a new "seed" edition when
+// there is none yet.
 //
 //   node tools/seed-schedule/seed-schedule.ts --file <path> --emulator [--date YYYY-MM-DD]
 //   node tools/seed-schedule/seed-schedule.ts --file <path> --project erc-mission-control --date YYYY-MM-DD
@@ -17,10 +19,15 @@ import { parseArgs } from 'node:util';
 import { applicationDefault, deleteApp, initializeApp } from 'firebase-admin/app';
 import { Timestamp, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import {
-  SCHEDULE_COLLECTION,
+  CURRENT_EDITION_PATH,
+  EDITIONS_COLLECTION,
+} from '../../libs/data-access/src/lib/competition.ts';
+import {
+  SCHEDULE_SUBCOLLECTION,
   localDayKey,
   localDayRange,
   type ScheduleJudge,
+  type StoredSlot,
 } from '../../libs/data-access/src/lib/schedule.ts';
 
 export const DEMO_PROJECT_ID = 'demo-erc-mission-control';
@@ -54,6 +61,7 @@ export interface SeedResult {
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MAX_JUDGES_PER_SLOT = 2;
+export const SEED_EDITION_ID = 'seed';
 
 /**
  * Parses CLI flags. Without `--emulator` it refuses to run unless `--project erc-mission-control`
@@ -148,6 +156,15 @@ export function validateEntries(input: unknown): SlotSeedEntry[] {
     });
   });
 
+  const runs = new Set<string>();
+  for (const { start, task, team } of entries) {
+    const run = `${start} ${slug(task)} ${slug(team)}`;
+    if (runs.has(run)) {
+      errors.push(`${team} has ${task} at ${start} twice`);
+    }
+    runs.add(run);
+  }
+
   if (errors.length > 0) {
     throw new Error(`Invalid seed input, nothing was written:\n  ${errors.join('\n  ')}`);
   }
@@ -202,6 +219,14 @@ function atTime(day: Date, time: string): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
 }
 
+/** "Rover Team Alpha" → "rover-team-alpha"; keeps letters such as ł, so names stay distinct. */
+function slug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-|-$/g, '');
+}
+
 /**
  * Replaces the schedule of `date` with `input`: deletes every slot that starts on that day,
  * then writes the new ones, in one batch. Idempotent for the same input.
@@ -218,7 +243,11 @@ export async function seedSchedule(
     throw new Error(`Invalid date ${date}; expected YYYY-MM-DD.`);
   }
   const { start, end } = localDayRange(day);
-  const slots = firestore.collection(SCHEDULE_COLLECTION);
+  const current = firestore.doc(CURRENT_EDITION_PATH);
+  const currentId: unknown = (await current.get()).data()?.['editionId'];
+  const editionId = typeof currentId === 'string' ? currentId : SEED_EDITION_ID;
+  const edition = firestore.collection(EDITIONS_COLLECTION).doc(editionId);
+  const slots = edition.collection(SCHEDULE_SUBCOLLECTION);
 
   const existing = await slots
     .where('startsAt', '>=', Timestamp.fromDate(start))
@@ -227,16 +256,28 @@ export async function seedSchedule(
 
   // One batch holds 500 writes: far above one day of runs.
   const batch = firestore.batch();
+  if (typeof currentId !== 'string') {
+    const name = 'Seeded schedule';
+    batch.set(edition, { name, createdAt: Timestamp.now(), createdBy: 'seed-schedule' });
+    batch.set(current, { editionId, name });
+  }
   existing.docs.forEach((d) => batch.delete(d.ref));
   for (const entry of entries) {
-    batch.set(slots.doc(), {
+    const taskId = slug(entry.task);
+    const teamId = slug(entry.team);
+    const slot: StoredSlot<Timestamp> = {
       startsAt: Timestamp.fromDate(atTime(day, entry.start)),
       endsAt: Timestamp.fromDate(atTime(day, entry.end)),
+      taskId,
       taskName: entry.task,
+      teamId,
       teamName: entry.team,
       teamOrigin: entry.origin,
       judges: entry.judges,
-    });
+      judgeEmails: entry.judges.map((judge) => judge.email),
+    };
+    // The same run keeps its id across re-seeds, as in an import.
+    batch.set(slots.doc(`${date}-${entry.start.replace(':', '')}-${taskId}-${teamId}`), slot);
   }
   await batch.commit();
 

@@ -193,7 +193,7 @@ The flat `schedule` collection is no longer read. Nothing is recorded as seeded 
 
 #### Automated
 
-- [ ] 4.1 Full CI gate passes
+- [x] 4.1 Full CI gate passes — 3081ff0
 
 #### Manual
 

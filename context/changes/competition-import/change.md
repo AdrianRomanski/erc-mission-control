@@ -1,7 +1,7 @@
 ---
 change_id: competition-import
 title: Import a competition edition from an Excel template
-status: implementing
+status: implemented
 created: 2026-12-22
 updated: 2026-12-22
 archived_at: null

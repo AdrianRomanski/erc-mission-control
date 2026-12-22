@@ -664,11 +664,11 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Automated
 
-- [x] 6.1 Tool tests pass: `npx nx test ui-literals`
-- [x] 6.2 Check passes on the cleaned app: `npx nx run ui-literals:check`
-- [x] 6.3 Lint runs `ui-literals:check` first
-- [x] 6.4 A temporary literal colour in `home.scss` fails lint with its file and line
-- [x] 6.5 Full CI gate passes: `npx nx run-many -t lint test build e2e`
+- [x] 6.1 Tool tests pass: `npx nx test ui-literals` — eed5362
+- [x] 6.2 Check passes on the cleaned app: `npx nx run ui-literals:check` — eed5362
+- [x] 6.3 Lint runs `ui-literals:check` first — eed5362
+- [x] 6.4 A temporary literal colour in `home.scss` fails lint with its file and line — eed5362
+- [x] 6.5 Full CI gate passes: `npx nx run-many -t lint test build e2e` — eed5362
 
 #### Manual
 

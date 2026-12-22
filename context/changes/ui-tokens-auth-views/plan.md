@@ -672,4 +672,4 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Manual
 
-- [ ] 6.6 The `AGENTS.md` UI section shows in a fresh Claude Code session's loaded memory
+- [x] 6.6 The `AGENTS.md` UI section shows in a fresh Claude Code session's loaded memory — eed5362

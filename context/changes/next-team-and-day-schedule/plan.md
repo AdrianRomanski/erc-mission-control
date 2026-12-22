@@ -365,9 +365,9 @@ warning).
 
 #### Automated
 
-- [x] 5.1 Unit tests pass
-- [x] 5.2 Visual gate passes with the updated baselines
-- [x] 5.3 Full CI gate passes
+- [x] 5.1 Unit tests pass — 82254d4
+- [x] 5.2 Visual gate passes with the updated baselines — 82254d4
+- [x] 5.3 Full CI gate passes — 82254d4
 
 #### Manual
 

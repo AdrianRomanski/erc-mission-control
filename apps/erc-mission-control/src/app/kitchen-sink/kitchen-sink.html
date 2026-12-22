@@ -9,6 +9,10 @@
       <li>Focus-visible: the first button (<code>ks-button-primary</code>), via keyboard Tab.</li>
       <li>Focus-visible on an input: <code>ks-input-default</code>, via keyboard Tab.</li>
     </ul>
+    <p>
+      Day schedule states use a fake listener and a fixed clock (10:48). "Waiting for a connection"
+      and "Offline" appear after the 3 s offline delay.
+    </p>
   </div>
 
   <div class="ks__row" data-testid="ks-buttons">
@@ -63,5 +67,13 @@
   <div class="ks__row" data-testid="ks-form-error">
     <h2>Form error</h2>
     <p class="ks__error" role="alert">Incorrect email or password.</p>
+  </div>
+
+  <div class="ks__row" data-testid="ks-schedule">
+    <h2>Day schedule (home)</h2>
+    @for (state of scheduleStates; track state.name) {
+    <h3>{{ state.label }}</h3>
+    <app-ks-schedule-state [state]="state.name" [attr.data-testid]="'ks-schedule-' + state.name" />
+    }
   </div>
 </main>

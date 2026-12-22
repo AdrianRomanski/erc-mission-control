@@ -16,7 +16,11 @@
     Try again
   </button>
 </div>
-} @case ('ready') {
+} @case ('ready') { @if (fromCache()) {
+<p class="today__status" role="status" data-testid="schedule-offline">
+  Offline: showing the schedule saved on this device.
+</p>
+}
 <section class="today__next" aria-labelledby="next-team-heading" data-testid="next-team">
   <h2 id="next-team-heading">Your next team</h2>
   @if (next(); as next) {
@@ -53,11 +57,7 @@
 
 <section aria-labelledby="day-schedule-heading" data-testid="day-schedule">
   <h2 id="day-schedule-heading">Today's schedule</h2>
-  @if (fromCache()) {
-  <p class="today__status" role="status" data-testid="schedule-offline">
-    Offline: showing the schedule saved on this device.
-  </p>
-  } @if (rows().length === 0) {
+  @if (rows().length === 0) {
   <p class="today__empty" data-testid="day-schedule-empty">No runs are scheduled today.</p>
   } @else {
   <ol class="today__list">
@@ -69,7 +69,10 @@
       data-testid="schedule-slot"
     >
       <span class="today__time">
-        {{ row.slot.startsAt | date: 'HH:mm' }}–{{ row.slot.endsAt | date: 'HH:mm' }}
+        {{ row.slot.startsAt | date: 'HH:mm' }}–{{ row.slot.endsAt | date: 'HH:mm' }} @if
+        (row.status) {
+        <span class="today__slot-status" data-testid="schedule-slot-status">{{ row.status }}</span>
+        }
       </span>
       <span class="today__slot-team" data-testid="schedule-slot-team">
         {{ row.slot.teamName }}

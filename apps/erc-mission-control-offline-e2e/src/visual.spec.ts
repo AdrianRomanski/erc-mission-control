@@ -38,6 +38,13 @@ async function open(page: Page, path: string, anchorTestId: string): Promise<voi
 test.describe('visual gate', () => {
   test('kitchen sink', async ({ page }) => {
     await open(page, '/__kitchen-sink', 'ks-legend');
+    // The two offline schedule states appear after the view's 3 s offline delay.
+    await expect(
+      page.getByTestId('ks-schedule-offline').getByTestId('schedule-offline'),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('ks-schedule-waiting').getByTestId('schedule-loading'),
+    ).toHaveText(/Waiting for a connection/);
 
     await expect(page).toHaveScreenshot('kitchen-sink.png', { ...SCREENSHOT, fullPage: true });
   });

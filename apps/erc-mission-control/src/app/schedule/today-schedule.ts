@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import {
   type ScheduleSlot,
   formatCountdown,
@@ -30,6 +30,8 @@ interface SlotRow {
   slot: ScheduleSlot;
   mine: boolean;
   ended: boolean;
+  /** Said in words, not by colour alone. */
+  status: 'Finished' | 'In progress' | null;
   /** "You and Tom Taskmain" on the judge's own runs, both names on everyone else's. */
   judges: string;
 }
@@ -109,10 +111,13 @@ export class TodaySchedule {
     return this.slots().map((slot) => {
       const mine = isAssigned(slot, this.email());
       const others = otherJudges(slot, this.email()).map((judge) => judge.name);
+      const ended = slot.endsAt.getTime() <= now;
+      const started = slot.startsAt.getTime() <= now;
       return {
         slot,
         mine,
-        ended: slot.endsAt.getTime() <= now,
+        ended,
+        status: ended ? 'Finished' : started ? 'In progress' : null,
         judges: mine ? ['You', ...others].join(' and ') : others.join(' and '),
       };
     });
@@ -122,17 +127,24 @@ export class TodaySchedule {
     effect((onCleanup) => {
       this.attempt();
       const { start, end } = localDayRange(new Date(`${this.dayKey()}T00:00`));
-      this.state.set({ kind: 'loading', offline: false });
+      // A new day keeps showing the loaded schedule until its own listener answers, so a judge
+      // offline at midnight isn't sent back to "Loading". Only a first load or a retry resets.
+      if (untracked(this.state).kind !== 'ready') {
+        this.state.set({ kind: 'loading', offline: false });
+      }
+      /** Whether this listener has had an answer from the server yet. */
+      let serverAnswered = false;
       const unsubscribe = this.gateway.watchRange(
         start,
         end,
         ({ slots, fromCache }) => {
           // A slipped slot must show exact minutes now, not at the next tick.
           this.clock.refresh();
-          // An empty first snapshot from an empty offline cache means "not loaded yet", not
-          // "no runs today".
+          serverAnswered ||= !fromCache;
+          // Before any server answer, an empty cache means "not loaded yet", not "no runs
+          // today". After one, an empty cached snapshot is the confirmed day, now offline.
           this.state.set(
-            fromCache && slots.length === 0
+            fromCache && slots.length === 0 && !serverAnswered
               ? { kind: 'loading', offline: true }
               : { kind: 'ready', slots, fromCache },
           );

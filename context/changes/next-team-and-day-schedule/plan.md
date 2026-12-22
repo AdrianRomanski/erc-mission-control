@@ -60,7 +60,9 @@ step-by-step runbook to put S-07 live.
 - No answer to PRD Open Question 1 (one task or several). "Next team" already works across
   tasks.
 - No shared `ui/` component. The schedule stays view-scoped until a second view needs the same
-  pieces (to be revisited by the UI review).
+  pieces (UI charge 4, deferred to S-02).
+- No runs that cross midnight. The query keys on `startsAt` within the local day; ERC runs are
+  daytime. S-08's import should reject a slot whose end is on the next day.
 
 ## Implementation Approach
 
@@ -224,6 +226,52 @@ commands).
 
 ---
 
+## Phase 5: Code review and UI audit fixes
+
+### Overview
+
+Added after `/code-review high` and `/10x-ui home` ran on the branch. Charges are in
+`research.md` § Charges.
+
+### Changes Required:
+
+#### 1. Review findings
+
+**File**: `apps/erc-mission-control/src/app/schedule/today-schedule.ts`
+
+**Intent**: An empty cached snapshot means "not loaded" only until the listener's first server
+answer, so a confirmed empty day survives a Wi-Fi drop. A day change keeps the loaded schedule
+until the new day answers, instead of resetting to "Loading".
+
+**Contract**: unchanged inputs and outputs. Runs that cross midnight are deferred (see What
+We're NOT Doing).
+
+#### 2. UI charges 1–3
+
+**File**: `today-schedule.{ts,html,scss}`, `kitchen-sink/schedule-state.ts`, `kitchen-sink.*`,
+`visual.spec.ts`, `AGENTS.md`
+
+**Intent**: Status words ("Finished", "In progress") in each row; a content-sized facts grid
+instead of `min-width: 3rem`; the offline note above the next-team card; every schedule state
+rendered in the kitchen sink through a fake listener and a fixed clock; an `AGENTS.md` rule.
+
+**Contract**: kitchen-sink rows `ks-schedule-<state>`; updated baselines `home-*` and
+`kitchen-sink-*`.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Unit tests pass: `npx nx test erc-mission-control`
+- Visual gate passes with the updated baselines: `npx nx e2e erc-mission-control-offline-e2e -- src/visual.spec.ts`
+- Full CI gate passes: `npx nx run-many -t lint test build e2e`
+
+#### Manual Verification:
+
+- Updated kitchen-sink and home baselines reviewed
+
+---
+
 ## Testing Strategy
 
 ### Unit Tests:
@@ -312,3 +360,15 @@ warning).
 
 - [ ] 4.2 Owner runs the deploy and seed from the runbook and records the release ids
 - [ ] 4.3 Owner confirms on a phone that a seeded judge sees their next team in production
+
+### Phase 5: Code review and UI audit fixes
+
+#### Automated
+
+- [x] 5.1 Unit tests pass
+- [x] 5.2 Visual gate passes with the updated baselines
+- [x] 5.3 Full CI gate passes
+
+#### Manual
+
+- [ ] 5.4 Updated kitchen-sink and home baselines reviewed

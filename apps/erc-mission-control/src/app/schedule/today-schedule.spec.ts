@@ -154,6 +154,21 @@ describe('TodaySchedule', () => {
     expect(rows[0].textContent).toContain('09:00–09:30');
   });
 
+  it('says in words which runs are finished or in progress', async () => {
+    now.set(at('10:10'));
+    await render();
+    await push([
+      slot('a', '09:00', '09:30'),
+      slot('b', '10:00', '10:30', [ANA, TOM]),
+      slot('c', '11:00', '11:30'),
+    ]);
+
+    const rows = [...el.querySelectorAll('[data-testid="schedule-slot"]')];
+    expect(
+      rows.map((r) => r.querySelector('[data-testid="schedule-slot-status"]')?.textContent?.trim()),
+    ).toEqual(['Finished', 'In progress', undefined]);
+  });
+
   it('marks ended runs', async () => {
     now.set(at('09:45'));
     await render();
@@ -288,6 +303,31 @@ describe('TodaySchedule', () => {
     expect(gateway.calls).toHaveLength(2);
     expect(gateway.calls[0].unsubscribe).toHaveBeenCalled();
     expect(gateway.last.start).toEqual(new Date(2027, 8, 11));
+  });
+
+  it('keeps a server-confirmed empty day when the connection drops', async () => {
+    await render();
+    await push([]);
+
+    await push([], true);
+
+    expect(text('day-schedule-empty')).toBe('No runs are scheduled today.');
+  });
+
+  it('keeps the loaded schedule at midnight until the new day answers', async () => {
+    now.set(at('23:59'));
+    await render();
+    await push([slot('a', '23:00', '23:30')]);
+
+    now.set(at('00:01', 11));
+    await fixture.whenStable();
+
+    expect(gateway.calls).toHaveLength(2);
+    expect(el.querySelector('[data-testid="schedule-loading"]')).toBeNull();
+    await push([
+      { ...slot('b', '09:00', '09:30'), startsAt: at('09:00', 11), endsAt: at('09:30', 11) },
+    ]);
+    expect(text('next-team-name')).toBe('Team b');
   });
 
   it('stops listening when destroyed', async () => {

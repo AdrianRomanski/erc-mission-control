@@ -432,9 +432,9 @@ this change can be edited.
 
 #### Automated
 
-- [ ] 3.1 App unit tests and lint pass
-- [ ] 3.2 Production build stays within budgets
-- [ ] 3.3 Emulator e2e passes with login and import preview pictures unchanged
+- [x] 3.1 App unit tests and lint pass — 40ba3b6
+- [x] 3.2 Production build stays within budgets — 40ba3b6
+- [x] 3.3 Emulator e2e passes with login and import preview pictures unchanged — 40ba3b6
 
 #### Manual
 

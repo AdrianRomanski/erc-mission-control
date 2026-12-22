@@ -178,5 +178,5 @@ Roles:
 4. **What are `target_scale.qps` and `target_scale.data_volume`?** — Not discussed during shaping; only the user count (around 20 judges plus task main judges and head judge per edition) was captured. Owner: user.
 5. **What are the acceptance criteria for US-01?** — The story has Given/When/Then but no measurable acceptance criteria. Owner: user.
 6. ~~Which team totals and rankings can a normal judge see (FR-016)?~~ **Resolved 2026-12-13:** a normal judge sees totals and rankings only for the tasks they are judging. Owner: user.
-7. ~~What happens to already-submitted or approved scores when the head judge changes a rule mid-event (FR-002)?~~ **Resolved 2026-12-13:** the head judge decides. Still to confirm: one decision per rule change or per affected score. Owner: user.
+7. ~~What happens to already-submitted or approved scores when the head judge changes a rule mid-event (FR-002)?~~ **Resolved 2026-12-13:** the head judge decides. **2026-12-22:** one decision per rule change, for all affected scores. Owner: user.
 8. **What does the product understand that a generic scoring tool doesn't?** — The stated insight is that an application was never built for lack of time; no differentiating insight beyond that was captured. Owner: user. Block: no.

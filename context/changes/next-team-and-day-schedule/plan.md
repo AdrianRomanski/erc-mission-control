@@ -295,8 +295,8 @@ warning).
 
 #### Automated
 
-- [x] 3.1 Visual gate passes twice in a row with the same baselines
-- [x] 3.2 Full emulator e2e still passes
+- [x] 3.1 Visual gate passes twice in a row with the same baselines — 0b3eb2a
+- [x] 3.2 Full emulator e2e still passes — 0b3eb2a
 
 #### Manual
 
@@ -306,7 +306,7 @@ warning).
 
 #### Automated
 
-- [ ] 4.1 Format check passes on the changed docs
+- [x] 4.1 Format check passes on the changed docs
 
 #### Manual
 

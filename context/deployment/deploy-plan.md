@@ -163,3 +163,43 @@ Change `judge-sign-in`, Phase 5. Owner-approved; console steps by the owner, CLI
 3. `npx firebase deploy --only hosting --project erc-mission-control --non-interactive` → release `143fae22f90160ff` (the first attempt hit a transient Hosting API error; the retry succeeded).
 4. Verified: `/__/auth/handler` → 200; seeded Google account signed in on the owner's phone onto the same uid with role `judge` intact (`google.com` linked, verified password kept); no uninvited account created. Details in `context/changes/judge-sign-in/spike-google-linking.md`.
 5. Rollback: `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 4ea21c135a6bbf55` (email-only build). Google linking already done stays linked; that is harmless.
+
+## Day schedule rollout (S-07) — prepared, not yet run
+
+Change `next-team-and-day-schedule` (PR #9). Owner runs every step; nothing below has been
+executed against production yet. Record release ids and outcomes here when it runs.
+
+### What goes live
+
+- `firestore.rules`: `schedule/{slotId}` readable by any signed-in user whose ID token carries a
+  `role` claim (`judge`, `taskMainJudge`, `headJudge`); no client writes. Everything else stays
+  deny-all.
+- Hosting: home shows the judge's next team (countdown) and the day schedule.
+- No index: the app queries one field (`startsAt` range + `orderBy('startsAt')`).
+
+### Steps
+
+1. Deploy app and rules (predeploy builds the app):
+   `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive`
+2. Write the day to a gitignored file, e.g. `tools/seed-schedule/day-1.local.json`, in the format of
+   `tools/seed-schedule/schedule.emulator.json` (judge emails must match the seeded accounts,
+   lowercase).
+3. Seed it with venue times (ADC with quota project `erc-mission-control`, as for `seed-judges`):
+   `TZ=Europe/Warsaw npx nx run seed-schedule:seed -- --file=tools/seed-schedule/day-1.local.json --project=erc-mission-control --date=YYYY-MM-DD`
+   The run replaces every slot that starts on that date; re-running the same file is a no-op.
+
+### Verification
+
+- Unauthenticated REST read is refused:
+  `curl -s -o /dev/null -w '%{http_code}\n' 'https://firestore.googleapis.com/v1/projects/erc-mission-control/databases/(default)/documents/schedule'` → `403`.
+- A seeded judge signs in on a phone and sees their next team with the right minutes and the
+  other judge; a judge without runs that day sees "You have no runs today."
+- `npx firebase firestore:indexes --project erc-mission-control` still lists no composite index.
+
+### Rollback
+
+- Hosting: `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 143fae22f90160ff`
+- Rules: restore the deny-all rules from the commit before PR #9
+  (`git show 409ace9:firestore.rules > firestore.rules`), then
+  `npx firebase deploy --only firestore:rules --project erc-mission-control`.
+- Data: re-seed the date with an empty array (`[]`) to delete that day's slots.

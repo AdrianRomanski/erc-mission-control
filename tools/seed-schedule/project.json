@@ -1,0 +1,33 @@
+{
+  "name": "seed-schedule",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "tools/seed-schedule",
+  "tags": ["type:tool"],
+  "targets": {
+    "seed": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/seed-schedule/seed-schedule.ts"
+      },
+      "metadata": {
+        "description": "Replaces one day of the judging schedule (until competition import, S-08). Pass script flags after --, e.g. npx nx run seed-schedule:seed -- --file=tools/seed-schedule/schedule.emulator.json --emulator (today). Production: -- --file=<local.json> --project=erc-mission-control --date=YYYY-MM-DD with Application Default Credentials; times are local to the machine, or to TZ."
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "{workspaceRoot}/libs/data-access/src/lib/schedule.ts",
+        "{workspaceRoot}/firebase.seed-schedule-test.json"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx firebase emulators:exec --only firestore --project demo-erc-mission-control --config firebase.seed-schedule-test.json \"npx vitest run --config tools/seed-schedule/vitest.config.mts\""
+      }
+    }
+  }
+}

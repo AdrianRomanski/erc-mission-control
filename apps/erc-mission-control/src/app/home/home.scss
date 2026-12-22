@@ -25,6 +25,10 @@ h1 {
   flex-shrink: 0;
 }
 
+.home__today {
+  margin-bottom: var(--space-5);
+}
+
 .home__section {
   padding: var(--space-4);
   border: 1px dashed var(--color-border);

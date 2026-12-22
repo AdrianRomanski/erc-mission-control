@@ -47,7 +47,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
-| S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | proposed |
+| S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
 | S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | proposed |
 | S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | proposed |
 | S-10 | judge-invites-and-access-reset         | head judge can invite judges by email and create or reset access on site             | S-01, F-02    | FR-003                      | proposed |
@@ -197,7 +197,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Do judges judge one task or several (PRD Open Question 1)? This shapes "next team" across tasks. — Owner: user. Block: no.
 - **Risk:** Uses a seeded schedule until S-08 lands. Low-risk, read-only slice that can run fully in parallel with scoring. Schedules slip on site, so the countdown must read live data.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-08: Competition import
 

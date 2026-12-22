@@ -69,6 +69,21 @@ describe('KitchenSink', () => {
     expect(loader?.textContent).toContain('Loading…');
   });
 
+  it.each([
+    ['in-progress', 'next-team-countdown', 'In progress, until 11:10'],
+    ['no-runs', 'next-team-none', 'You have no runs today.'],
+    ['empty', 'day-schedule-empty', 'No runs are scheduled today.'],
+    ['loading', 'schedule-loading', "Loading today's schedule…"],
+    ['error', 'schedule-error', "Today's schedule couldn't be loaded. Try again"],
+  ])('shows the day schedule in the %s state', async (state, testId, text) => {
+    const el = await render();
+
+    const row = el.querySelector(`[data-testid="ks-schedule-${state}"]`);
+    expect(
+      row?.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe(text);
+  });
+
   it('names the gate-driven hover and focus targets in the legend', async () => {
     const el = await render();
 

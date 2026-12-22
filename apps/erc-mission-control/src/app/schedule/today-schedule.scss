@@ -1,0 +1,144 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+p {
+  margin: 0;
+}
+
+.today__status,
+.today__empty {
+  color: var(--color-text-muted);
+}
+
+.today__error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  color: var(--color-danger);
+}
+
+.today__next {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.today__countdown {
+  margin-bottom: var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.today__countdown--now {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-md);
+}
+
+.today__team {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.today__origin {
+  color: var(--color-text-muted);
+}
+
+.today__facts {
+  display: grid;
+  // Labels size the first column, so a longer label never breaks the alignment.
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+
+  div {
+    display: contents;
+  }
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.today__list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today__slot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  border-top: 1px solid var(--color-border);
+  // Reserves the own-run marker's width on every row, so all rows line up.
+  border-left: var(--space-1) solid transparent;
+
+  &:last-child {
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+.today__slot--mine {
+  border-left-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+
+.today__slot--ended {
+  color: var(--color-text-muted);
+}
+
+.today__time {
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / span 3;
+  font-variant-numeric: tabular-nums;
+}
+
+.today__slot-status {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.today__slot-team {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.today__slot-origin {
+  font-weight: 400;
+  color: var(--color-text-muted);
+
+  &::before {
+    content: '· ';
+  }
+}
+
+.today__slot-task,
+.today__slot-judges {
+  font-size: var(--text-sm);
+}
+
+.today__slot-judges {
+  color: var(--color-text-muted);
+}

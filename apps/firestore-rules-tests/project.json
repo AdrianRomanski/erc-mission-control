@@ -11,7 +11,10 @@
       "inputs": [
         "{projectRoot}/**/*",
         "{workspaceRoot}/firestore.rules",
-        "{workspaceRoot}/firebase.json"
+        "{workspaceRoot}/firebase.json",
+        "{workspaceRoot}/firestore.e2e.rules",
+        "{workspaceRoot}/libs/data-access/src/lib/schedule.ts",
+        "{workspaceRoot}/libs/data-access/src/lib/roles.ts"
       ],
       "options": {
         "cwd": "{workspaceRoot}",

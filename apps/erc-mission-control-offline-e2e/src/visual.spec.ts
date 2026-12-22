@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { JUDGES, VISUAL_NOW, VISUAL_TIMEZONE, seedVisualDay } from './schedule-fixture';
 
 /**
  * Screenshot gate for the design-system contract (context/changes/ui-tokens-auth-views/states.md):
  * the kitchen sink, with the hover and focus-visible states it can't show statically, and the
- * real login view. Baselines live in visual.spec.ts-snapshots/, one per project and platform.
- * These pages have no dates, avatars or counters, so nothing is masked.
+ * real login view and home. Baselines live in visual.spec.ts-snapshots/, one per project and
+ * platform. Nothing is masked: home's times and countdown come from a frozen day and a frozen
+ * browser clock (schedule-fixture.ts, seedVisualDay).
  *
  * `threshold` is the per-pixel colour tolerance (Playwright's default 0.2). At 0.2, swapping
  * --color-primary from indigo #1a237e to green #1b5e20 still passed: two dark colours of similar
@@ -36,6 +38,13 @@ async function open(page: Page, path: string, anchorTestId: string): Promise<voi
 test.describe('visual gate', () => {
   test('kitchen sink', async ({ page }) => {
     await open(page, '/__kitchen-sink', 'ks-legend');
+    // The two offline schedule states appear after the view's 3 s offline delay.
+    await expect(
+      page.getByTestId('ks-schedule-offline').getByTestId('schedule-offline'),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('ks-schedule-waiting').getByTestId('schedule-loading'),
+    ).toHaveText(/Waiting for a connection/);
 
     await expect(page).toHaveScreenshot('kitchen-sink.png', { ...SCREENSHOT, fullPage: true });
   });
@@ -80,5 +89,26 @@ test.describe('visual gate', () => {
     await page.mouse.move(0, 0);
 
     await expect(page).toHaveScreenshot('login-errors.png', { ...SCREENSHOT, fullPage: true });
+  });
+});
+
+test.describe('visual gate: home', () => {
+  test.use({ timezoneId: VISUAL_TIMEZONE });
+
+  test('home with the next team and the day schedule', async ({ page }) => {
+    await seedVisualDay();
+    // Freezes Date only; timers keep running, so Auth and Firestore behave normally.
+    await page.clock.setFixedTime(VISUAL_NOW);
+
+    await open(page, '/login', 'login-email');
+    await page.getByTestId('login-email').fill(JUDGES.jo.email);
+    await page.getByTestId('login-password').fill('test-password-1');
+    await page.getByTestId('login-submit').click();
+    await expect(page.getByTestId('next-team-countdown')).toHaveText(/Starts in 12 min/);
+    await expect(page.getByTestId('schedule-slot')).toHaveCount(4);
+    // Move the pointer off whatever sits where the submit button was.
+    await page.mouse.move(0, 0);
+
+    await expect(page).toHaveScreenshot('home.png', { ...SCREENSHOT, fullPage: true });
   });
 });

@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { JudgeRole } from '@erc-mission-control/data-access';
 import { AuthSession, SessionUser } from '../auth/auth-session';
 import { CONFIRM } from '../auth/sign-out';
+import { ScheduleGateway } from '../schedule/schedule-gateway';
 import { Home } from './home';
 
 describe('Home', () => {
@@ -25,6 +26,8 @@ describe('Home', () => {
         provideRouter([]),
         { provide: AuthSession, useValue: { user, signOut } },
         { provide: CONFIRM, useValue: () => false },
+        // The day schedule has its own spec; here it only needs a listener that never answers.
+        { provide: ScheduleGateway, useValue: { watchRange: () => () => undefined } },
       ],
     }).compileComponents();
   });
@@ -37,8 +40,23 @@ describe('Home', () => {
     const el = await render(role);
 
     expect(el.querySelector('[data-testid="home-role"]')?.textContent?.trim()).toBe(label);
-    expect(el.querySelectorAll('section')).toHaveLength(1);
+    expect(el.querySelectorAll('section.home__section')).toHaveLength(1);
     expect(el.querySelector(`[data-testid="home-section-${role}"]`)).not.toBeNull();
+  });
+
+  it.each(['judge', 'taskMainJudge', 'headJudge'] as const)(
+    'shows the day schedule for the %s role',
+    async (role) => {
+      const el = await render(role);
+
+      expect(el.querySelector('app-today-schedule')).not.toBeNull();
+    },
+  );
+
+  it('passes the signed-in email to the day schedule', async () => {
+    const el = await render('judge');
+
+    expect(el.querySelector('[data-testid="schedule-loading"]')).not.toBeNull();
   });
 
   it('shows the display name', async () => {

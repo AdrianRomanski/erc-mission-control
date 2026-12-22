@@ -31,8 +31,10 @@ minor. All fixed in phase 4. The UI audit is in `../research.md`.
 
 ## Changed screenshot baselines
 
-- `kitchen-sink`: new rows for the link button, the file input and the import states; placeholders use
-  `--color-text-muted`. The rows after them moved down.
+- `kitchen-sink` is now one picture per section (`ks-*`), each with the same 100-pixel limit. On CI,
+  bold text has slightly different edges; on the longer page that added up to 143 pixels.
+- Kitchen-sink content: new rows for the link button, the file input and the import states; placeholders use
+  `--color-text-muted`.
 - `ks-button-primary-focus`: the picture covers the button row, which gained the "Link" example. The
   button and its focus ring are unchanged.
 - New: `home-head-judge`, `competition-import`, `competition-import-done`.

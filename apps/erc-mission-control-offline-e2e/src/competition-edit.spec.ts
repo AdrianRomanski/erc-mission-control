@@ -234,9 +234,10 @@ test('a judge cannot open the editing, and an unknown section opens the teams', 
   await page.goto('/competition/edit/teams');
   await expect(page).toHaveURL((url) => url.pathname === '/');
 
-  await page.context().clearCookies();
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByTestId('sign-out').click();
+  // A page load before this would interrupt the sign-out.
+  await expect(page).toHaveURL((url) => url.pathname === '/login');
   await signIn(page, JUDGES.hanna.email);
   await page.goto('/competition/edit/nothing');
   await expect(page).toHaveURL((url) => url.pathname === '/competition/edit/teams');

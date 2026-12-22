@@ -45,3 +45,13 @@ jobs:
       # - run: npx nx record -- echo Hello World
       # When you enable task distribution, run the e2e-ci task instead of e2e
       - run: npx nx run-many -t lint test build e2e
+
+      # Screenshots differ slightly between machines; the pictures show what differs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: dist/.playwright/**/test-output/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

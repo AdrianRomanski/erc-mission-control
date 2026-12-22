@@ -2,11 +2,11 @@
 // Erasable TypeScript only (no enum, namespace or parameter properties):
 // tools/seed-schedule loads this file through Node's built-in type stripping.
 //
-// One document per run in the `schedule` collection, denormalised so a judge's screen needs a
-// single query: the team, the task and both judges travel on the slot. Until competition import
-// (S-08) lands, slots come from tools/seed-schedule.
+// One document per run in an edition's `schedule` subcollection, denormalised so a judge's screen
+// needs a single query: the team, the task and both judges travel on the slot. Written by the
+// competition import (S-08), or by tools/seed-schedule for local data.
 
-export const SCHEDULE_COLLECTION = 'schedule';
+export const SCHEDULE_SUBCOLLECTION = 'schedule';
 
 export interface ScheduleJudge {
   /** Lowercase; matched against the signed-in judge's email. */
@@ -23,6 +23,20 @@ export interface ScheduleSlot {
   /** Where the team comes from, e.g. "Poland, Wrocław University of Science and Technology". */
   teamOrigin: string;
   judges: ScheduleJudge[];
+}
+
+/** What the import and the seed store for one run; `T` is each SDK's timestamp type. */
+export interface StoredSlot<T> {
+  startsAt: T;
+  endsAt: T;
+  taskId: string;
+  taskName: string;
+  teamId: string;
+  teamName: string;
+  teamOrigin: string;
+  judges: ScheduleJudge[];
+  /** The judges' emails again, flat, so security rules can check an assignment (S-02). */
+  judgeEmails: string[];
 }
 
 const MINUTE_MS = 60_000;

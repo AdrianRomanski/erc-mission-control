@@ -132,14 +132,19 @@ export class TodaySchedule {
       if (untracked(this.state).kind !== 'ready') {
         this.state.set({ kind: 'loading', offline: false });
       }
-      /** Whether this listener has had an answer from the server yet. */
+      /** Whether the server has answered for this day and edition yet. */
       let serverAnswered = false;
+      let shownEdition: string | null | undefined;
       const unsubscribe = this.gateway.watchRange(
         start,
         end,
-        ({ slots, fromCache }) => {
+        ({ slots, fromCache, editionId }) => {
           // A slipped slot must show exact minutes now, not at the next tick.
           this.clock.refresh();
+          if (editionId !== shownEdition) {
+            shownEdition = editionId;
+            serverAnswered = false;
+          }
           serverAnswered ||= !fromCache;
           // Before any server answer, an empty cache means "not loaded yet", not "no runs
           // today". After one, an empty cached snapshot is the confirmed day, now offline.

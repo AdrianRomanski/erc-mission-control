@@ -314,6 +314,20 @@ describe('TodaySchedule', () => {
     expect(text('day-schedule-empty')).toBe('No runs are scheduled today.');
   });
 
+  it("doesn't call a newly imported edition empty before the server has sent its runs", async () => {
+    await render();
+    gateway.last.next({ slots: [slot('a', '09:00', '09:30')], editionId: 'old', fromCache: false });
+    gateway.last.next({ slots: [], editionId: 'new', fromCache: true });
+    await fixture.whenStable();
+
+    expect(text('day-schedule-empty')).toBeUndefined();
+    expect(text('schedule-loading')).toBeDefined();
+
+    gateway.last.next({ slots: [], editionId: 'new', fromCache: false });
+    await fixture.whenStable();
+    expect(text('day-schedule-empty')).toBe('No runs are scheduled today.');
+  });
+
   it('keeps the loaded schedule at midnight until the new day answers', async () => {
     now.set(at('23:59'));
     await render();

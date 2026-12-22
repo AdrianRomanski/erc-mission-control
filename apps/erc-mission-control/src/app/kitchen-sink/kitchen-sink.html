@@ -25,6 +25,8 @@
       <button appButton type="button" variant="quiet">Quiet</button>
       <button appButton type="button" variant="quiet" disabled>Quiet disabled</button>
     </div>
+    <h3>Link</h3>
+    <a appButton href="#" variant="secondary" data-testid="ks-button-link">Link as a button</a>
     <h3>Loading</h3>
     <button appButton type="submit" block disabled data-testid="ks-button-loading">
       Signing in…
@@ -59,6 +61,18 @@
     </div>
   </div>
 
+  <div class="ks__row" data-testid="ks-file-input">
+    <h2>File input</h2>
+    <div class="ks__field">
+      <label for="ks-file-default">Default</label>
+      <input id="ks-file-default" type="file" />
+    </div>
+    <div class="ks__field">
+      <label for="ks-file-disabled">Disabled</label>
+      <input id="ks-file-disabled" type="file" disabled />
+    </div>
+  </div>
+
   <div class="ks__row" data-testid="ks-loader">
     <h2>Startup loader</h2>
     <app-loader />
@@ -75,5 +89,48 @@
     <h3>{{ state.label }}</h3>
     <app-ks-schedule-state [state]="state.name" [attr.data-testid]="'ks-schedule-' + state.name" />
     }
+  </div>
+
+  <div class="ks__row" data-testid="ks-import">
+    <h2>Competition import: file</h2>
+    <h3>Checking the file</h3>
+    <app-ks-import-reading data-testid="ks-import-reading" />
+    <h3>File can't be read</h3>
+    <app-import-problems
+      fileName="notes.xlsx"
+      message="This is not an Excel .xlsx file."
+      data-testid="ks-import-unreadable"
+    />
+    <h3>Problems in the file</h3>
+    <app-import-problems
+      fileName="erc-2027.xlsx"
+      [problems]="problems"
+      data-testid="ks-import-problems"
+    />
+  </div>
+
+  <div class="ks__row" data-testid="ks-import-previews">
+    <h2>Competition import: preview</h2>
+    <h3>Preview</h3>
+    <app-import-preview
+      fileName="erc-2027.xlsx"
+      currentEdition="ERC 2026"
+      [competition]="competition"
+      data-testid="ks-import-preview"
+    />
+    <h3>Preview, no runs, importing</h3>
+    <app-import-preview
+      fileName="erc-2027.xlsx"
+      [importing]="true"
+      [competition]="competitionNoRuns"
+      data-testid="ks-import-importing"
+    />
+    <h3>Preview, import failed</h3>
+    <app-import-preview
+      fileName="erc-2027.xlsx"
+      error="The import failed. Try again; it won't be imported twice."
+      [competition]="competitionNoRuns"
+      data-testid="ks-import-failed"
+    />
   </div>
 </main>

@@ -203,3 +203,38 @@ executed against production yet. Record release ids and outcomes here when it ru
   (`git show 409ace9:firestore.rules > firestore.rules`), then
   `npx firebase deploy --only firestore:rules --project erc-mission-control`.
 - Data: re-seed the date with an empty array (`[]`) to delete that day's slots.
+
+## Competition import rollout (S-08) — prepared, not yet run
+
+Change `competition-import` (issue #7). Owner runs every step; nothing below has been executed.
+
+### What goes live
+
+- `firestore.rules`: `editions/{id}` with `teams`, `tasks` and `schedule`, and
+  `config/currentEdition`. Readable with a `role` claim. Only the head judge creates an edition,
+  with all its content at once; nothing in an edition can be changed or deleted.
+- The old flat `schedule` collection is no longer readable or read. **If the S-07 runbook above was
+  already run**, its slots stop showing: import the competition, or seed the day again.
+  The seed works only until the first import; after that it refuses to run.
+- Hosting: "Import competition" on the head judge's home. No index and no Cloud Function.
+
+### Steps
+
+1. Deploy the app and the rules together:
+   `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive`
+2. The head judge signs in, opens Import competition, downloads the template, fills it in and
+   imports it. Judge emails must be the ones they sign in with.
+
+### Verification
+
+- Unauthenticated read is refused (`403`):
+  `curl -s -o /dev/null -w '%{http_code}\n' 'https://firestore.googleapis.com/v1/projects/erc-mission-control/databases/(default)/documents/config/currentEdition'`
+- A judge with a run on the day sees it on home, with the right minutes.
+
+### Rollback
+
+- A wrong import: correct the file and import it again; the newest import is the current edition.
+- To return to an earlier edition: in the Firebase console, set `config/currentEdition` to that
+  edition's `editionId` and `name`.
+- App and rules: roll back both together, as in the S-07 section; the older app reads the flat
+  `schedule` collection.

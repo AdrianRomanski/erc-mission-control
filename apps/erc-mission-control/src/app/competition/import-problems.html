@@ -1,0 +1,21 @@
+<section role="alert" data-testid="import-problems">
+  <h2>{{ fileName() }} can't be imported</h2>
+  @if (message(); as message) {
+  <p data-testid="import-file-error">{{ message }}</p>
+  } @else {
+  <p>
+    Fix {{ problems().length === 1 ? 'this problem' : 'these ' + problems().length + ' problems' }}
+    in the file, then choose it again. Nothing was imported.
+  </p>
+  <ul>
+    @for (problem of shown(); track $index) {
+    <li data-testid="import-problem">
+      <strong>{{ problem.sheet }}@if (problem.row) {, row {{ problem.row }}}</strong>
+      <span>{{ problem.message }}</span>
+    </li>
+    }
+  </ul>
+  @if (hidden() > 0) {
+  <p data-testid="import-problems-hidden">…and {{ hidden() }} more.</p>
+  } }
+</section>

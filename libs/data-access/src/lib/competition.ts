@@ -1,0 +1,802 @@
+// Competition contract: what one edition holds, and the app's fixed import template (FR-001).
+// Pure: no Angular, no Firebase.
+//
+// Item types follow the Probing scoring outline (context/changes/probing-run-scoring/plan.md).
+
+/** Schedule times in the template are wall-clock times at the venue. */
+export const VENUE_TIME_ZONE = 'Europe/Warsaw';
+
+export interface CompetitionTeam {
+  id: string;
+  name: string;
+  origin: string;
+}
+
+interface ItemBase {
+  ruleId: string;
+  title: string;
+  description: string;
+}
+
+/** `points` for each unit, e.g. 40 per probe found, up to `maxCount`. */
+export interface PerUnitItem extends ItemBase {
+  type: 'perUnit';
+  points: number;
+  maxCount: number;
+  /** Rule ID of an item in the same task that must be at its maximum for this one to count. */
+  requires: string | null;
+}
+
+export interface YesNoItem extends ItemBase {
+  type: 'yesNo';
+  points: number;
+  requires: string | null;
+}
+
+/** Negative `points` for each occurrence, without a cap unless `maxCount` is set. */
+export interface PenaltyItem extends ItemBase {
+  type: 'penalty';
+  points: number;
+  maxCount: number | null;
+  /** Occurrence from which the judge is warned, e.g. 3 for a possible disqualification. */
+  warnAt: number | null;
+}
+
+/** The judge enters the points: 0 to `points`, or `points` to 0 when it is negative. */
+export interface ManualItem extends ItemBase {
+  type: 'manual';
+  points: number;
+}
+
+export type CompetitionItem = PerUnitItem | YesNoItem | PenaltyItem | ManualItem;
+export type ItemType = CompetitionItem['type'];
+
+/** `percent` is taken off the task's net points when the run took longer than `afterSeconds`. */
+export interface TimeDeduction {
+  afterSeconds: number;
+  percent: number;
+}
+
+export interface CompetitionTask {
+  id: string;
+  name: string;
+  timeDeductions: TimeDeduction[];
+  items: CompetitionItem[];
+}
+
+export interface CompetitionJudge {
+  /** Lowercase; matched against the signed-in judge's email. */
+  email: string;
+  name: string;
+}
+
+export interface CompetitionRun {
+  /** Derived from the date, start, task and team, so the same run always has the same id. */
+  id: string;
+  /** Venue date, `YYYY-MM-DD`. */
+  date: string;
+  startsAt: Date;
+  endsAt: Date;
+  task: { id: string; name: string };
+  team: CompetitionTeam;
+  judges: CompetitionJudge[];
+}
+
+export interface Competition {
+  teams: CompetitionTeam[];
+  tasks: CompetitionTask[];
+  runs: CompetitionRun[];
+}
+
+export type CellValue = string | number | boolean | null;
+/** Sheet name to rows; index 0 is Excel's row 1. */
+export type WorkbookSheets = Record<string, CellValue[][]>;
+
+export interface ImportProblem {
+  sheet: string;
+  /** Excel row number, or null when the problem is about the whole sheet. */
+  row: number | null;
+  message: string;
+}
+
+export type ParseResult =
+  | { ok: true; competition: Competition }
+  | { ok: false; problems: ImportProblem[] };
+
+export type ColumnFormat = 'text' | 'number' | 'date' | 'time';
+
+export interface TemplateColumn {
+  header: string;
+  required: boolean;
+  format: ColumnFormat;
+  help: string;
+  example: string;
+  options?: readonly string[];
+}
+
+/** What the head judge writes in the Items sheet's Type column. */
+export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
+  perUnit: 'per unit',
+  yesNo: 'yes/no',
+  penalty: 'penalty',
+  manual: 'manual',
+};
+
+function column(
+  header: string,
+  required: boolean,
+  format: ColumnFormat,
+  example: string,
+  help: string,
+  options?: readonly string[],
+): TemplateColumn {
+  return { header, required, format, example, help, ...(options ? { options } : {}) };
+}
+
+const ID_HELP = 'letters, digits, - or _';
+
+/** The template: the parser reads these sheets and the download is generated from them. */
+export const TEMPLATE = {
+  teams: {
+    name: 'Teams',
+    columns: {
+      id: column('Team ID', true, 'text', 'T01', `Unique; ${ID_HELP}.`),
+      name: column('Team name', true, 'text', 'Rover Team Alpha', 'Shown to judges.'),
+      origin: column('Origin', true, 'text', 'Poland, Wrocław', 'Country, city or university.'),
+    },
+  },
+  tasks: {
+    name: 'Tasks',
+    columns: {
+      id: column('Task ID', true, 'text', 'probing', `Unique; ${ID_HELP}.`),
+      name: column('Task name', true, 'text', 'Probing', 'Shown to judges.'),
+      timeDeductions: column(
+        'Time deductions',
+        false,
+        'text',
+        '7:30 -10%; 12:30 -20%',
+        'Percent taken off once a run is longer than MM:SS. Separate steps with a semicolon.',
+      ),
+    },
+  },
+  items: {
+    name: 'Items',
+    columns: {
+      taskId: column('Task ID', true, 'text', 'probing', 'A Task ID from the Tasks sheet.'),
+      ruleId: column('Rule ID', true, 'text', 'O/PRB-010', 'Unique within the task.'),
+      title: column('Title', true, 'text', 'Find probes', 'Short name, always visible.'),
+      description: column('Description', true, 'text', '40 pts per probe…', 'Full rule text.'),
+      type: column(
+        'Type',
+        true,
+        'text',
+        'per unit',
+        'per unit: points × count. yes/no: all or nothing. penalty: minus points each time. manual: the judge enters the points.',
+        Object.values(ITEM_TYPE_LABELS),
+      ),
+      points: column(
+        'Points',
+        true,
+        'number',
+        '40',
+        'Points per unit, for a yes, or per occurrence; for manual, the most that can be given. Negative for a penalty.',
+      ),
+      maxCount: column(
+        'Max count',
+        false,
+        'number',
+        '3',
+        'Required for per unit. Optional for penalty; leave empty for no limit.',
+      ),
+      requires: column(
+        'Requires',
+        false,
+        'text',
+        'O/PRB-020',
+        'Only for per unit and yes/no: counts only when this rule in the same task has its maximum.',
+      ),
+      warnAt: column(
+        'Warn at count',
+        false,
+        'number',
+        '3',
+        'Only for penalty: warn the judge from this occurrence, e.g. possible disqualification.',
+      ),
+    },
+  },
+  schedule: {
+    name: 'Schedule',
+    columns: {
+      date: column('Date', true, 'date', '2027-09-10', 'YYYY-MM-DD.'),
+      start: column('Start', true, 'time', '09:00', `HH:MM, venue time (${VENUE_TIME_ZONE}).`),
+      end: column('End', true, 'time', '09:30', 'HH:MM, on the same day.'),
+      taskId: column('Task ID', true, 'text', 'probing', 'A Task ID from the Tasks sheet.'),
+      teamId: column('Team ID', true, 'text', 'T01', 'A Team ID from the Teams sheet.'),
+      judge1Email: column('Judge 1 email', true, 'text', 'jo@example.com', 'Their sign-in email.'),
+      judge1Name: column('Judge 1 name', true, 'text', 'Jo Judge', 'Shown to the other judge.'),
+      judge2Email: column('Judge 2 email', false, 'text', 'tom@example.com', 'Sign-in email.'),
+      judge2Name: column('Judge 2 name', false, 'text', 'Tom Judge', 'Needed with the email.'),
+    },
+  },
+} as const;
+
+/** Keeps one import inside a single Firestore transaction. */
+export const MAX_DOCUMENTS = 490;
+/** Keeps one task, with its items, inside a single Firestore document. */
+export const MAX_ITEMS_PER_TASK = 100;
+const MAX_TEXT = 300;
+const MAX_DESCRIPTION = 5_000;
+
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+/** "1,000" typed as text: one thousand in English, exactly one in Polish. */
+const THOUSANDS = /^[-−]?[1-9]\d{0,2}(,\d{3})+$/;
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
+const EXCEL_ERROR = /^#(REF!|N\/A|NAME\?|VALUE!|DIV\/0!|NUM!|NULL!)$/;
+
+type SheetKey = keyof typeof TEMPLATE;
+
+class Problems {
+  readonly list: ImportProblem[] = [];
+
+  add(sheet: SheetKey, row: number | null, message: string): void {
+    this.list.push({ sheet: TEMPLATE[sheet].name, row, message });
+  }
+}
+
+/** One data row: reads cells by column key and reports what is wrong with them. */
+class Row<K extends string> {
+  private readonly problems: Problems;
+  private readonly sheet: SheetKey;
+  private readonly cells: Record<K, CellValue>;
+  private readonly columns: Record<K, TemplateColumn>;
+  readonly number: number;
+  valid = true;
+
+  constructor(
+    problems: Problems,
+    sheet: SheetKey,
+    number: number,
+    cells: Record<K, CellValue>,
+    columns: Record<K, TemplateColumn>,
+  ) {
+    this.problems = problems;
+    this.sheet = sheet;
+    this.number = number;
+    this.cells = cells;
+    this.columns = columns;
+  }
+
+  fail(message: string): null {
+    this.valid = false;
+    this.problems.add(this.sheet, this.number, message);
+    return null;
+  }
+
+  raw(key: K): CellValue {
+    return this.cells[key];
+  }
+
+  /** Trimmed text; '' when empty. A missing required cell is reported once, here. */
+  text(key: K, max = MAX_TEXT): string {
+    const { header, required } = this.columns[key];
+    const value = cellText(this.cells[key]);
+    if (value === '') {
+      if (required) {
+        this.fail(`${header} is empty`);
+      }
+      return '';
+    }
+    if (EXCEL_ERROR.test(value)) {
+      this.fail(`${header} has an Excel error (${value})`);
+      return '';
+    }
+    if (value.length > max) {
+      this.fail(`${header} is longer than ${max} characters`);
+      return '';
+    }
+    return value;
+  }
+
+  id(key: K): string {
+    const value = this.text(key);
+    if (value !== '' && !ID.test(value)) {
+      this.fail(`${this.columns[key].header} "${value}" may only use ${ID_HELP} (at most 40)`);
+      return '';
+    }
+    return value;
+  }
+
+  numeric(key: K): number | null {
+    const text = this.text(key);
+    if (text === '') {
+      return null;
+    }
+    if (THOUSANDS.test(text)) {
+      return this.fail(
+        `${this.columns[key].header} "${text}" is unclear; write it without a thousands separator`,
+      );
+    }
+    const value = Number(text.replace(',', '.').replace('−', '-'));
+    return Number.isFinite(value)
+      ? value
+      : this.fail(`${this.columns[key].header} "${text}" is not a number`);
+  }
+
+  /** A whole number of at least 1, or null when empty or invalid. */
+  count(key: K): number | null {
+    const value = this.numeric(key);
+    if (value !== null && (!Number.isInteger(value) || value < 1)) {
+      return this.fail(`${this.columns[key].header} must be a whole number of at least 1`);
+    }
+    return value;
+  }
+
+  /** Reports a filled-in cell that has no meaning for this row. */
+  unused(keys: K[], reason: string): void {
+    for (const key of keys) {
+      if (cellText(this.cells[key]) !== '') {
+        this.fail(`${this.columns[key].header} must be empty for ${reason}`);
+      }
+    }
+  }
+}
+
+function cellText(value: CellValue): string {
+  return value === null || value === undefined ? '' : String(value).trim();
+}
+
+/** Finds the template's columns by header (any order), and returns the non-empty rows below. */
+function readSheet<S extends SheetKey>(
+  sheets: WorkbookSheets,
+  key: S,
+  problems: Problems,
+): Row<keyof (typeof TEMPLATE)[S]['columns'] & string>[] {
+  type K = keyof (typeof TEMPLATE)[S]['columns'] & string;
+  const { name } = TEMPLATE[key];
+  const columns = TEMPLATE[key].columns as unknown as Record<K, TemplateColumn>;
+  const normalise = (value: string) => value.trim().toLowerCase();
+  const sheetName = Object.keys(sheets).find((s) => normalise(s) === normalise(name));
+  if (sheetName === undefined) {
+    problems.add(key, null, 'The sheet is missing');
+    return [];
+  }
+
+  const [headerRow = [], ...dataRows] = sheets[sheetName];
+  const position = new Map<string, number>();
+  let headersOk = true;
+  headerRow.forEach((cell, index) => {
+    const header = cellText(cell);
+    if (header === '') {
+      return;
+    }
+    const known = Object.values<TemplateColumn>(columns).some(
+      (c) => normalise(c.header) === normalise(header),
+    );
+    if (!known || position.has(normalise(header))) {
+      headersOk = false;
+      problems.add(
+        key,
+        1,
+        known ? `Column "${header}" appears twice` : `Column "${header}" is not in the template`,
+      );
+      return;
+    }
+    position.set(normalise(header), index);
+  });
+  for (const { header } of Object.values<TemplateColumn>(columns)) {
+    if (!position.has(normalise(header))) {
+      headersOk = false;
+      problems.add(key, 1, `Column "${header}" is missing`);
+    }
+  }
+  if (!headersOk) {
+    return [];
+  }
+
+  const keys = Object.keys(columns) as K[];
+  return dataRows.flatMap((cells, index) => {
+    const values = Object.fromEntries(
+      keys.map((k) => [k, cells[position.get(normalise(columns[k].header))!] ?? null]),
+    ) as Record<K, CellValue>;
+    // Rows that are only formatted, or emptied by the user, are not data.
+    return keys.every((k) => cellText(values[k]) === '')
+      ? []
+      : [new Row(problems, key, index + 2, values, columns)];
+  });
+}
+
+/**
+ * Checks the whole workbook and returns the competition, or every problem found, so the head judge
+ * can fix the file in one go.
+ */
+export function parseCompetition(sheets: WorkbookSheets): ParseResult {
+  const problems = new Problems();
+
+  const teams = new Map<string, CompetitionTeam>();
+  const teamIds = new Set<string>();
+  for (const row of readSheet(sheets, 'teams', problems)) {
+    const id = row.id('id');
+    const team = { id, name: row.text('name'), origin: row.text('origin') };
+    if (id && !addUnique(teamIds, id)) {
+      row.fail(`Team ID "${id}" is used twice`);
+    }
+    // Kept even with another problem in the row, so the runs that use it aren't reported too.
+    if (id) {
+      teams.set(id, team);
+    }
+  }
+
+  const tasks = new Map<string, CompetitionTask>();
+  const taskIds = new Set<string>();
+  const taskRows = new Map<string, number>();
+  for (const row of readSheet(sheets, 'tasks', problems)) {
+    const id = row.id('id');
+    const name = row.text('name');
+    const timeDeductions = parseTimeDeductions(row.text('timeDeductions'), (m) => row.fail(m));
+    if (id && !addUnique(taskIds, id)) {
+      row.fail(`Task ID "${id}" is used twice`);
+      continue;
+    }
+    if (id) {
+      tasks.set(id, { id, name, timeDeductions, items: [] });
+      taskRows.set(id, row.number);
+    }
+  }
+
+  readItems(readSheet(sheets, 'items', problems), tasks, taskRows, problems);
+  const runs = readRuns(readSheet(sheets, 'schedule', problems), teams, tasks);
+
+  if (problems.list.length === 0) {
+    if (teams.size === 0) {
+      problems.add('teams', null, 'Add at least one team');
+    }
+    if (tasks.size === 0) {
+      problems.add('tasks', null, 'Add at least one task');
+    }
+    const documents = teams.size + tasks.size + runs.length;
+    if (documents > MAX_DOCUMENTS) {
+      problems.add(
+        'schedule',
+        null,
+        `Teams, tasks and runs together must not exceed ${MAX_DOCUMENTS}; this file has ${documents}`,
+      );
+    }
+  }
+  if (problems.list.length > 0) {
+    return { ok: false, problems: problems.list };
+  }
+  runs.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
+  return {
+    ok: true,
+    competition: { teams: [...teams.values()], tasks: [...tasks.values()], runs },
+  };
+}
+
+type RowOf<S extends SheetKey> = Row<keyof (typeof TEMPLATE)[S]['columns'] & string>;
+
+function readItems(
+  rows: RowOf<'items'>[],
+  tasks: Map<string, CompetitionTask>,
+  taskRows: Map<string, number>,
+  problems: Problems,
+): void {
+  const seen = new Set<string>();
+  const tasksWithRows = new Set<string>();
+  /** Rules whose row has a problem of its own, so the rows that need them aren't reported too. */
+  const unreadable = new Set<string>();
+  const requirements: { row: RowOf<'items'>; task: CompetitionTask; ruleId: string }[] = [];
+
+  for (const row of rows) {
+    const taskId = row.text('taskId');
+    const task = tasks.get(taskId);
+    if (taskId && !task) {
+      row.fail(`Task ID "${taskId}" is not in the Tasks sheet`);
+    }
+    tasksWithRows.add(taskId);
+    const ruleId = row.text('ruleId');
+    if (task && ruleId && !addUnique(seen, `${taskId}\n${ruleId}`)) {
+      row.fail(`Rule ID "${ruleId}" is used twice in task "${taskId}"`);
+    }
+    const item = readItem(row, ruleId);
+    if (!item || !task) {
+      unreadable.add(`${taskId}\n${ruleId}`);
+      continue;
+    }
+    task.items.push(item);
+    if ('requires' in item && item.requires) {
+      requirements.push({ row, task, ruleId: item.requires });
+    }
+  }
+
+  for (const { row, task, ruleId } of requirements) {
+    const required = task.items.find((item) => item.ruleId === ruleId);
+    const self = cellText(row.raw('ruleId'));
+    if (!required && unreadable.has(`${task.id}\n${ruleId}`)) {
+      continue;
+    }
+    if (self === ruleId || !required || required.type === 'penalty' || required.points < 0) {
+      row.fail(`Requires "${ruleId}" must be another scored rule in task "${task.id}"`);
+    } else if (requiresItself(self, task)) {
+      row.fail(`Requires "${ruleId}" leads back to "${self}", so neither could be scored`);
+    }
+  }
+  for (const task of tasks.values()) {
+    if (!tasksWithRows.has(task.id)) {
+      problems.add('tasks', taskRows.get(task.id) ?? null, `Task "${task.id}" has no items`);
+    }
+    if (task.items.length > MAX_ITEMS_PER_TASK) {
+      problems.add('items', null, `Task "${task.id}" has more than ${MAX_ITEMS_PER_TASK} items`);
+    }
+  }
+}
+
+/** Follows the chain of required rules from one rule and says whether it comes back to it. */
+function requiresItself(ruleId: string, task: CompetitionTask): boolean {
+  const next = (id: string): string | null => {
+    const item = task.items.find((i) => i.ruleId === id);
+    return item && 'requires' in item ? item.requires : null;
+  };
+  const visited = new Set<string>();
+  for (let id = next(ruleId); id && !visited.has(id); id = next(id)) {
+    if (id === ruleId) {
+      return true;
+    }
+    visited.add(id);
+  }
+  return false;
+}
+
+function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
+  const base = {
+    ruleId,
+    title: row.text('title'),
+    description: row.text('description', MAX_DESCRIPTION),
+  };
+  const label = row.text('type').toLowerCase();
+  const points = row.numeric('points');
+  if (label === '') {
+    return null;
+  }
+  const type = (Object.keys(ITEM_TYPE_LABELS) as ItemType[]).find(
+    (t) => ITEM_TYPE_LABELS[t] === label,
+  );
+  if (!type) {
+    return row.fail(`Type "${label}" must be ${Object.values(ITEM_TYPE_LABELS).join(', ')}`);
+  }
+  if (points === 0) {
+    row.fail('Points must not be 0');
+  } else if (points !== null && type === 'penalty' && points > 0) {
+    row.fail('Points must be negative for a penalty');
+  } else if (points !== null && (type === 'perUnit' || type === 'yesNo') && points < 0) {
+    row.fail(`Points must be positive for ${ITEM_TYPE_LABELS[type]}`);
+  }
+
+  const reason = `type "${ITEM_TYPE_LABELS[type]}"`;
+  let item: CompetitionItem;
+  switch (type) {
+    case 'perUnit': {
+      row.unused(['warnAt'], reason);
+      const maxCount = row.count('maxCount');
+      if (cellText(row.raw('maxCount')) === '') {
+        row.fail('Max count is needed for type "per unit"');
+      }
+      const requires = row.text('requires') || null;
+      item = { ...base, type, points: points ?? 0, maxCount: maxCount ?? 0, requires };
+      break;
+    }
+    case 'yesNo':
+      row.unused(['maxCount', 'warnAt'], reason);
+      item = { ...base, type, points: points ?? 0, requires: row.text('requires') || null };
+      break;
+    case 'penalty':
+      row.unused(['requires'], reason);
+      item = {
+        ...base,
+        type,
+        points: points ?? 0,
+        maxCount: row.count('maxCount'),
+        warnAt: row.count('warnAt'),
+      };
+      break;
+    case 'manual':
+      row.unused(['maxCount', 'requires', 'warnAt'], reason);
+      item = { ...base, type, points: points ?? 0 };
+      break;
+  }
+  return item;
+}
+
+function readRuns(
+  rows: RowOf<'schedule'>[],
+  teams: Map<string, CompetitionTeam>,
+  tasks: Map<string, CompetitionTask>,
+): CompetitionRun[] {
+  const runs: CompetitionRun[] = [];
+  const seen = new Set<string>();
+  const judgeNames = new Map<string, string>();
+
+  for (const row of rows) {
+    const date = readCell(row, 'date', parseDateCell, 'must be a date like 2027-09-10');
+    const start = readCell(row, 'start', parseTimeCell, 'must be a time like 09:00');
+    const end = readCell(row, 'end', parseTimeCell, 'must be a time like 09:30');
+    if (start && end && end <= start) {
+      row.fail('End must be after Start, on the same day');
+    }
+    const taskId = row.text('taskId');
+    const task = tasks.get(taskId);
+    if (taskId && !task) {
+      row.fail(`Task ID "${taskId}" is not in the Tasks sheet`);
+    }
+    const teamId = row.text('teamId');
+    const team = teams.get(teamId);
+    if (teamId && !team) {
+      row.fail(`Team ID "${teamId}" is not in the Teams sheet`);
+    }
+    const judges = readJudges(row, judgeNames);
+
+    if (!row.valid || !date || !start || !end || !task || !team) {
+      continue;
+    }
+    // "~" can't be in an id, so two different runs never get the same one.
+    const id = `${date}-${start.replace(':', '')}~${task.id}~${team.id}`;
+    if (!addUnique(seen, id)) {
+      row.fail(`Team "${teamId}" already has this task at this time`);
+      continue;
+    }
+    runs.push({
+      id,
+      date,
+      startsAt: venueInstant(date, start),
+      endsAt: venueInstant(date, end),
+      task: { id: task.id, name: task.name },
+      team,
+      judges,
+    });
+  }
+  return runs;
+}
+
+function readCell<T>(
+  row: RowOf<'schedule'>,
+  key: 'date' | 'start' | 'end',
+  parse: (value: CellValue) => T | null,
+  expected: string,
+): T | null {
+  if (row.text(key) === '') {
+    return null;
+  }
+  const { header } = TEMPLATE.schedule.columns[key];
+  return parse(row.raw(key)) ?? row.fail(`${header} ${expected}`);
+}
+
+function readJudges(row: RowOf<'schedule'>, names: Map<string, string>): CompetitionJudge[] {
+  const judges: CompetitionJudge[] = [];
+  for (const n of [1, 2] as const) {
+    const email = row.text(`judge${n}Email`).toLowerCase();
+    const name = row.text(`judge${n}Name`);
+    if (n === 2 && (email === '') !== (name === '')) {
+      row.fail('Judge 2 needs both an email and a name');
+    }
+    if (email === '' || name === '') {
+      continue;
+    }
+    if (!EMAIL.test(email)) {
+      row.fail(`Judge ${n} email "${email}" is not an email address`);
+      continue;
+    }
+    if (judges.some((judge) => judge.email === email)) {
+      row.fail('Judge 1 and Judge 2 are the same person');
+      continue;
+    }
+    const known = names.get(email);
+    if (known !== undefined && known !== name) {
+      row.fail(`Judge ${email} is "${known}" in an earlier row and "${name}" here`);
+    }
+    names.set(email, known ?? name);
+    judges.push({ email, name });
+  }
+  return judges;
+}
+
+/** Adds case-insensitively, so "T01" and "t01" count as the same. False when already present. */
+function addUnique(seen: Set<string>, value: string): boolean {
+  const key = value.toLowerCase();
+  return !seen.has(key) && !!seen.add(key);
+}
+
+/** "7:30 -10%; 12:30 -20%" as ordered steps. */
+function parseTimeDeductions(text: string, fail: (message: string) => void): TimeDeduction[] {
+  const steps: TimeDeduction[] = [];
+  for (const part of text.split(';').map((p) => p.trim())) {
+    if (part === '') {
+      continue;
+    }
+    const match = /^(\d{1,3}):([0-5]\d)\s+[-−](\d{1,3}(?:\.\d+)?)\s*%$/.exec(part);
+    const percent = Number(match?.[3]);
+    if (!match || percent <= 0 || percent > 100) {
+      fail(`Time deductions "${part}" must look like 7:30 -10%`);
+      return [];
+    }
+    const afterSeconds = Number(match[1]) * 60 + Number(match[2]);
+    const previous: TimeDeduction | undefined = steps[steps.length - 1];
+    if (previous && (afterSeconds <= previous.afterSeconds || percent <= previous.percent)) {
+      fail('Time deductions must go up, in both time and percent');
+      return [];
+    }
+    steps.push({ afterSeconds, percent });
+  }
+  return steps;
+}
+
+const DAY_MS = 86_400_000;
+/** Excel's day 0 (1899-12-30, which makes every date after February 1900 come out right). */
+const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
+
+/** An Excel date (days since 1899-12-30) or `YYYY-MM-DD` text, as `YYYY-MM-DD`. */
+function parseDateCell(value: CellValue): string | null {
+  if (typeof value === 'number') {
+    const date = new Date(EXCEL_EPOCH + value * DAY_MS);
+    const plausible = Number.isInteger(value) && value > 40_000 && value < 80_000;
+    return plausible ? date.toISOString().slice(0, 10) : null;
+  }
+  const text = cellText(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return null;
+  }
+  const date = new Date(`${text}T00:00:00Z`);
+  // Rejects overflow such as 2027-02-30.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text) ? text : null;
+}
+
+/** An Excel time (fraction of a day) or `H:MM` text, as `HH:MM`. */
+function parseTimeCell(value: CellValue): string | null {
+  if (typeof value === 'number') {
+    const minutes = Math.round(value * 1440);
+    return value >= 0 && minutes < 1440
+      ? `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+      : null;
+  }
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::00)?$/.exec(cellText(value));
+  return match ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
+}
+
+/** The instant of a wall-clock time at the venue, whatever this device's time zone is. */
+export function venueInstant(date: string, time: string): Date {
+  const wallClock = Date.parse(`${date}T${time}:00Z`);
+  // The offset depends on the instant, so correct once with the offset at the first guess.
+  const guess = wallClock - venueOffset(wallClock);
+  return new Date(wallClock - venueOffset(guess));
+}
+
+function venueOffset(instant: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: VENUE_TIME_ZONE,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  }).formatToParts(new Date(instant));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return (
+    Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - instant
+  );
+}
+
+/** The most points a team can get in a task. */
+export function maxTaskPoints(task: CompetitionTask): number {
+  const total = task.items.reduce((sum, item) => {
+    const max = item.type === 'perUnit' ? item.points * item.maxCount : item.points;
+    return sum + Math.max(0, max);
+  }, 0);
+  // Adding fractions in binary leaves tails such as 2.0999999999999996.
+  return Number(total.toFixed(6));
+}
+
+/** Each judge in the schedule once, by name. */
+export function competitionJudges(competition: Competition): CompetitionJudge[] {
+  const byEmail = new Map<string, CompetitionJudge>();
+  competition.runs.forEach((run) => run.judges.forEach((j) => byEmail.set(j.email, j)));
+  return [...byEmail.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

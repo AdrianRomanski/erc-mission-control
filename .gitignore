@@ -57,3 +57,6 @@ ui-debug.log
 # Real judge seed files (personal data, GDPR)
 tools/seed-judges/*.local.json
 tools/seed-schedule/*.local.json
+
+# Real competition data (team and judge details); never commit
+context/private/

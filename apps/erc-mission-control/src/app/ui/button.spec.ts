@@ -9,6 +9,7 @@ import { Button, ButtonVariant } from './button';
     <button appButton type="button" [variant]="variant()" data-testid="variant">Go</button>
     <button appButton type="button" disabled data-testid="disabled">Off</button>
     <button appButton type="button" block data-testid="block">Wide</button>
+    <a appButton href="/there" variant="secondary" data-testid="link">There</a>
     <form [formGroup]="form" (ngSubmit)="submitted = submitted + 1">
       <button appButton type="submit" data-testid="submit">Submit</button>
     </form>
@@ -45,6 +46,13 @@ describe('Button', () => {
       }
     },
   );
+
+  it('styles a link and keeps it a link', async () => {
+    const { byTestId } = await render();
+
+    expect(byTestId('link').classList).toContain('app-button--secondary');
+    expect(byTestId('link').getAttribute('href')).toBe('/there');
+  });
 
   it('defaults to the primary variant', async () => {
     const { byTestId } = await render();

@@ -17,6 +17,15 @@ export const signedInWithRole: CanMatchFn = async () => {
   }
 };
 
+/** Matches only for the head judge; other judges go home. A UI hint: the rules check the claim. */
+export const signedInAsHeadJudge: CanMatchFn = async () => {
+  const session = inject(AuthSession);
+  const router = inject(Router);
+  await session.ready();
+  // Home sends signed-out users and users without a role on to the right page.
+  return session.user()?.role === 'headJudge' ? true : router.createUrlTree(['/']);
+};
+
 /** Matches for a signed-in user without a usable role (no claim, or not yet resolvable offline). */
 export const signedInWithoutRole: CanMatchFn = async () => {
   const session = inject(AuthSession);

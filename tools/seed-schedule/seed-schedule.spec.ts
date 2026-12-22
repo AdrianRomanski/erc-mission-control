@@ -5,9 +5,14 @@ import { join, resolve } from 'node:path';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { Timestamp, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { SCHEDULE_COLLECTION } from '../../libs/data-access/src/lib/schedule.ts';
+import {
+  CURRENT_EDITION_PATH,
+  EDITIONS_COLLECTION,
+} from '../../libs/data-access/src/lib/editions.ts';
+import { SCHEDULE_SUBCOLLECTION } from '../../libs/data-access/src/lib/schedule.ts';
 import {
   DEMO_PROJECT_ID,
+  SEED_EDITION_ID,
   parseSeedArgs,
   seedSchedule,
   validateEntries,
@@ -40,14 +45,22 @@ let app: App;
 let firestore: Firestore;
 let tempDir: string;
 
-async function allSlots() {
-  const snapshot = await firestore.collection(SCHEDULE_COLLECTION).orderBy('startsAt').get();
-  return snapshot.docs.map((d) => d.data());
+function slotsOf(editionId: string) {
+  return firestore
+    .collection(EDITIONS_COLLECTION)
+    .doc(editionId)
+    .collection(SCHEDULE_SUBCOLLECTION)
+    .orderBy('startsAt')
+    .get();
+}
+
+async function allSlots(editionId = SEED_EDITION_ID) {
+  return (await slotsOf(editionId)).docs.map((d) => d.data());
 }
 
 async function clearSlots(): Promise<void> {
-  const snapshot = await firestore.collection(SCHEDULE_COLLECTION).get();
-  await Promise.all(snapshot.docs.map((d) => d.ref.delete()));
+  await firestore.recursiveDelete(firestore.collection(EDITIONS_COLLECTION));
+  await firestore.doc(CURRENT_EDITION_PATH).delete();
 }
 
 function runCli(args: string[], env: NodeJS.ProcessEnv = process.env) {
@@ -173,7 +186,35 @@ describe('seedSchedule', () => {
       teamName: 'Rover Team',
       teamOrigin: 'Poland',
       judges: [JO, TOM],
+      judgeEmails: [JO.email, TOM.email],
     });
+  });
+
+  it('creates a seed edition when there is none, and makes it current', async () => {
+    await seedSchedule([entry()], firestore, '2027-09-10', quiet);
+
+    const current = await firestore.doc(CURRENT_EDITION_PATH).get();
+    expect(current.data()).toEqual({ editionId: SEED_EDITION_ID, name: 'Seeded schedule' });
+  });
+
+  it('refuses to touch an imported edition', async () => {
+    await firestore.doc(CURRENT_EDITION_PATH).set({ editionId: 'erc-2027', name: 'ERC 2027' });
+
+    await expect(seedSchedule([entry()], firestore, '2027-09-10', quiet)).rejects.toThrow(
+      /was imported in the app.*Nothing was written/,
+    );
+    expect(await allSlots('erc-2027')).toHaveLength(0);
+    expect(await allSlots()).toHaveLength(0);
+  });
+
+  it('keeps the id of a run across re-seeds', async () => {
+    const ids = async () => (await slotsOf(SEED_EDITION_ID)).docs.map((d) => d.id);
+    await seedSchedule([entry()], firestore, '2027-09-10', quiet);
+    const first = await ids();
+    await seedSchedule([entry()], firestore, '2027-09-10', quiet);
+
+    expect(first).toEqual(['2027-09-10-0900-probing-rover-team']);
+    expect(await ids()).toEqual(first);
   });
 
   it('replaces the day and is idempotent, leaving other days alone', async () => {

@@ -28,7 +28,7 @@
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "400kb",
+              "maximumWarning": "420kb",
               "maximumError": "1mb"
             },
             {
@@ -94,6 +94,11 @@
     },
     "test": {
       "executor": "@angular/build:unit-test",
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/apps/erc-mission-control-offline-e2e/src/fixtures/competition.xlsx"
+      ],
       "options": {
         "watch": false
       }

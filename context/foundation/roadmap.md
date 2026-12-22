@@ -3,7 +3,7 @@ project: ERC Mission Control
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-22
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -42,13 +42,13 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | F-01 | offline-sync-test-harness              | (foundation) emulator test path proves rules and offline-write-then-sync behaviour   | —             | NFR offline, Access Control | done        |
 | F-02 | cloud-functions-runtime                | (foundation) server-side functions can be deployed with spend alerts in place        | —             | Access Control, NFR GDPR    | done        |
 | S-01 | judge-sign-in                          | judge can sign in once on a device and stay signed in for the event                  | —             | FR-004                      | in-progress |
-| S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | proposed |
+| S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | planning |
 | S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | proposed |
 | S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
 | S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
-| S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | proposed |
+| S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | in-progress |
 | S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | proposed |
 | S-10 | judge-invites-and-access-reset         | head judge can invite judges by email and create or reset access on site             | S-01, F-02    | FR-003                      | proposed |
 | S-11 | task-main-judge-approval               | task main judge can review, correct, bulk-approve and see missing submissions        | S-03, F-02    | FR-012, FR-014              | proposed |
@@ -133,7 +133,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
   - What are the measurable acceptance criteria for US-01 (PRD Open Question 5)? — Owner: user. Block: no.
   - What are the exact Probing (`O/PRB-*`) formulas from the current rulebook? — Owner: user. Block: no.
 - **Risk:** The seeded fixture (Probing rules with formulas, one team, one judge assignment) stands in until S-08. Proves the product on one task before multiplying it across eight. The risk is that offline sync or the formula engine is wrong; F-01 is what catches it.
-- **Status:** proposed
+- **Status:** planning
 
 ### S-03: Independent second-judge scoring
 
@@ -209,7 +209,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Replaces the fixtures used by S-02, S-04, S-05 and S-07. The template must match the data shape S-02 establishes, so plan it after S-02's plan exists. Also covers the NFR that past editions remain available.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-09: Competition editing
 

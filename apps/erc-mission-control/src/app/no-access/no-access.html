@@ -1,4 +1,4 @@
-<main class="no-access" data-testid="no-access">
+<main appPage width="narrow" class="no-access" data-testid="no-access">
   @if (status() === 'needsConnection') {
   <h1>Connect to the internet once to finish signing in</h1>
   <p>Your role can't be checked offline yet. This page continues by itself once you're online.</p>
@@ -6,5 +6,7 @@
   <h1>No role assigned — contact the head judge</h1>
   <p>You're signed in, but your account has no judging role yet.</p>
   }
-  <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+  <button appButton variant="secondary" type="button" data-testid="sign-out" (click)="signOut()">
+    Sign out
+  </button>
 </main>

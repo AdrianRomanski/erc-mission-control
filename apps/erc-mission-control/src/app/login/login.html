@@ -1,4 +1,4 @@
-<main class="login">
+<main appPage width="narrow" class="login">
   <h1>ERC Mission Control</h1>
   <p class="login__lead">Sign in with the account the head judge gave you.</p>
 
@@ -34,7 +34,14 @@
     <p class="login__error" role="alert" data-testid="login-error">{{ message }}</p>
     }
 
-    <button type="submit" [disabled]="pending()" data-testid="login-submit">
+    <button
+      appButton
+      variant="primary"
+      block
+      type="submit"
+      [disabled]="pending()"
+      data-testid="login-submit"
+    >
       {{ pending() ? 'Signing in…' : 'Sign in' }}
     </button>
   </form>
@@ -42,8 +49,10 @@
   <p class="login__divider">or</p>
 
   <button
+    appButton
+    variant="secondary"
+    block
     type="button"
-    class="login__google"
     [disabled]="pending()"
     (click)="signInWithGoogle()"
     data-testid="login-google"

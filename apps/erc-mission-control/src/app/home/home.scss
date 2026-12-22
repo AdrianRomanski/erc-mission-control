@@ -2,49 +2,40 @@
   display: block;
 }
 
-.home {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
-  font-family: system-ui, sans-serif;
-}
-
 .home__header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 
 h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 
 .home__role {
-  margin: 0.25rem 0 0;
-  color: #555;
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+.home__sign-out {
+  flex-shrink: 0;
 }
 
 .home__section {
-  padding: 1rem;
-  border: 1px dashed #999;
-  border-radius: 0.5rem;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
 
   h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.1rem;
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-md);
   }
 
   p {
     margin: 0;
   }
-}
-
-button {
-  flex-shrink: 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 1rem;
 }

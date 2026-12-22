@@ -1,10 +1,19 @@
-<main class="home">
+<main appPage width="wide" class="home">
   <header class="home__header">
     <div>
       <h1 data-testid="home-name">{{ name() }}</h1>
       <p class="home__role" data-testid="home-role">{{ roleLabel() }}</p>
     </div>
-    <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+    <button
+      appButton
+      variant="secondary"
+      type="button"
+      class="home__sign-out"
+      data-testid="sign-out"
+      (click)="signOut()"
+    >
+      Sign out
+    </button>
   </header>
 
   @switch (role()) { @case ('judge') {

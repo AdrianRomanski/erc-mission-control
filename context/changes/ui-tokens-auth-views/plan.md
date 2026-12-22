@@ -607,30 +607,30 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Automated
 
-- [x] 2.1 Unit tests pass, including the new specs
-- [x] 2.2 Production build passes and has no kitchen-sink chunk
-- [x] 2.3 Emulator build passes
-- [x] 2.4 Lint passes
+- [x] 2.1 Unit tests pass, including the new specs — 6e19cff
+- [x] 2.2 Production build passes and has no kitchen-sink chunk — 6e19cff
+- [x] 2.3 Emulator build passes — 6e19cff
+- [x] 2.4 Lint passes — 6e19cff
 
 #### Manual
 
-- [x] 2.5 `/__kitchen-sink` renders every row at desktop and 390 px
-- [x] 2.6 `/__kitchen-sink` is not reachable in the production build
+- [x] 2.5 `/__kitchen-sink` renders every row at desktop and 390 px — 6e19cff
+- [x] 2.6 `/__kitchen-sink` is not reachable in the production build — 6e19cff
 
 ### Phase 3: Migrate the three views
 
 #### Automated
 
-- [ ] 3.1 Hardcoded-value scan over `src/app` returns 0
-- [ ] 3.2 Unit tests pass with no selector edits in the existing specs
-- [ ] 3.3 Production build within the `anyComponentStyle` budget
-- [ ] 3.4 Offline e2e (sign-in flows) passes
-- [ ] 3.5 Lint passes
+- [x] 3.1 Hardcoded-value scan over `src/app` returns 0
+- [x] 3.2 Unit tests pass with no selector edits in the existing specs
+- [x] 3.3 Production build within the `anyComponentStyle` budget
+- [x] 3.4 Offline e2e (sign-in flows) passes
+- [x] 3.5 Lint passes
 
 #### Manual
 
-- [ ] 3.6 Login, home (3 roles) and no-access (2 variants) share one visual language at desktop and 390 px
-- [ ] 3.7 A long display name on home wraps without pushing Sign out off-screen at 390 px
+- [x] 3.6 Login, home (3 roles) and no-access (2 variants) share one visual language at desktop and 390 px
+- [x] 3.7 A long display name on home wraps without pushing Sign out off-screen at 390 px
 
 ### Phase 4: States
 

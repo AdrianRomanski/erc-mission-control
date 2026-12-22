@@ -652,23 +652,23 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Automated
 
-- [x] 5.1 Offline e2e passes against the committed baselines
-- [x] 5.2 Baseline files exist for both projects (at least 10 PNGs)
+- [x] 5.1 Offline e2e passes against the committed baselines — cc66873
+- [x] 5.2 Baseline files exist for both projects (at least 10 PNGs) — cc66873
 
 #### Manual
 
-- [x] 5.3 Each baseline image shows the intended state
-- [x] 5.4 A deliberate one-token change makes the visual spec fail
+- [x] 5.3 Each baseline image shows the intended state — cc66873
+- [x] 5.4 A deliberate one-token change makes the visual spec fail — cc66873
 
 ### Phase 6: Guard
 
 #### Automated
 
-- [ ] 6.1 Tool tests pass: `npx nx test ui-literals`
-- [ ] 6.2 Check passes on the cleaned app: `npx nx run ui-literals:check`
-- [ ] 6.3 Lint runs `ui-literals:check` first
-- [ ] 6.4 A temporary literal colour in `home.scss` fails lint with its file and line
-- [ ] 6.5 Full CI gate passes: `npx nx run-many -t lint test build e2e`
+- [x] 6.1 Tool tests pass: `npx nx test ui-literals`
+- [x] 6.2 Check passes on the cleaned app: `npx nx run ui-literals:check`
+- [x] 6.3 Lint runs `ui-literals:check` first
+- [x] 6.4 A temporary literal colour in `home.scss` fails lint with its file and line
+- [x] 6.5 Full CI gate passes: `npx nx run-many -t lint test build e2e`
 
 #### Manual
 

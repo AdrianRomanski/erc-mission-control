@@ -43,6 +43,15 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - Format with oxfmt (single quotes, @.oxfmtrc.json); 2-space indent per @.editorconfig.
 - Component styles fail the production build above 8 kB (@apps/erc-mission-control/project.json budgets).
 
+## UI
+
+- Tokens live in `apps/erc-mission-control/src/styles.scss` (`:root`, role names such as `--color-text`); values and rationale in @context/changes/ui-tokens-auth-views/tokens.md. Add a token there rather than a colour in a component.
+- No literal colours (`#hex`, `rgb[a](`, `hsl[a](`, `oklch(`) in `src/app/**` styles, `style` bindings or `styles:` — `ui-literals:check` runs before `lint` and fails it.
+- Shared components live in `apps/erc-mission-control/src/app/ui/`. Check there before creating a component; add new shared pieces there as attribute-selector components on native elements (`button[appButton]`, `main[appPage]`).
+- Every shared component gets a row in the kitchen sink, `/__kitchen-sink` (development and emulator builds only).
+- Focus-visible, disabled and error states come from tokens, never per-view overrides.
+- Screenshot gate: `apps/erc-mission-control-offline-e2e/src/visual.spec.ts`. Update a baseline only with an explained visual delta.
+
 ## Testing Guidelines
 
 - Unit specs sit next to the source as `<name>.spec.ts`, using `TestBed` with the standalone component in `imports` (pattern: @apps/erc-mission-control/src/app/app.spec.ts).

@@ -98,6 +98,9 @@
         "watch": false
       }
     },
+    "lint": {
+      "dependsOn": ["ui-literals:check"]
+    },
     "serve-static": {
       "continuous": true,
       "readyWhen": {

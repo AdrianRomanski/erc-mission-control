@@ -1,0 +1,34 @@
+{
+  "name": "ui-literals",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "tools/ui-literals",
+  "tags": ["type:tool"],
+  "targets": {
+    "check": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/apps/erc-mission-control/src/app/**/*",
+        "{projectRoot}/check-ui-literals.ts"
+      ],
+      "outputs": [],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/ui-literals/check-ui-literals.ts apps/erc-mission-control/src/app"
+      },
+      "metadata": {
+        "description": "Fails when a literal colour (#hex, rgb[a](, hsl[a](, oklch() appears in apps/erc-mission-control/src/app instead of a token from src/styles.scss. erc-mission-control:lint depends on it."
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["{projectRoot}/**/*"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx vitest run --config tools/ui-literals/vitest.config.mts"
+      }
+    }
+  }
+}

@@ -1,0 +1,80 @@
+import { TestBed } from '@angular/core/testing';
+import { KitchenSink } from './kitchen-sink';
+
+describe('KitchenSink', () => {
+  async function render() {
+    await TestBed.configureTestingModule({ imports: [KitchenSink] }).compileComponents();
+    const fixture = TestBed.createComponent(KitchenSink);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.each([
+    'ks-buttons',
+    'ks-inputs',
+    'ks-form-error',
+    'ks-button-primary',
+    'ks-loader',
+    'ks-legend',
+    'ks-input-default',
+    'ks-input-invalid',
+  ])('renders %s', async (testId) => {
+    const el = await render();
+
+    expect(el.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
+  });
+
+  it('shows every button variant, default and disabled, and the loading label', async () => {
+    const el = await render();
+
+    const buttons = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[data-testid="ks-buttons"] button'),
+    );
+    for (const variant of ['primary', 'secondary', 'quiet']) {
+      const ofVariant = buttons.filter((b) => b.classList.contains(`app-button--${variant}`));
+      expect(ofVariant.some((b) => !b.disabled)).toBe(true);
+      expect(ofVariant.some((b) => b.disabled)).toBe(true);
+    }
+    expect(buttons.some((b) => b.textContent?.trim() === 'Signing in…')).toBe(true);
+  });
+
+  it('wires the invalid input like login: own label, invalid, described by a hint outside the label', async () => {
+    const el = await render();
+
+    const field = el.querySelector('[data-testid="ks-input-invalid"]')!;
+    const input = field.querySelector('input')!;
+    const hint = field.querySelector(`#${input.getAttribute('aria-describedby')}`);
+    expect(input.labels?.[0]?.textContent?.trim()).toBe('Email');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(hint?.tagName).toBe('SMALL');
+    expect(hint?.textContent).toContain('Enter a valid email.');
+    expect(hint?.closest('label')).toBeNull();
+    expect(
+      el.querySelector<HTMLInputElement>('[data-testid="ks-inputs"] input:disabled'),
+    ).not.toBeNull();
+  });
+
+  it("shows the form error as an alert with login's real message", async () => {
+    const el = await render();
+
+    const error = el.querySelector('[data-testid="ks-form-error"] [role="alert"]');
+    expect(error?.textContent?.trim()).toBe('Incorrect email or password.');
+  });
+
+  it('renders the startup loader markup as a status', async () => {
+    const el = await render();
+
+    const loader = el.querySelector('[data-testid="ks-loader"] app-loader');
+    expect(loader?.getAttribute('role')).toBe('status');
+    expect(loader?.textContent).toContain('Loading…');
+  });
+
+  it('names the gate-driven hover and focus targets in the legend', async () => {
+    const el = await render();
+
+    const legend = el.querySelector('[data-testid="ks-legend"]')?.textContent ?? '';
+    expect(legend).toContain('ks-button-primary');
+    expect(legend).toContain('Hover');
+    expect(legend).toContain('Focus-visible');
+  });
+});

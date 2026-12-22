@@ -2,6 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthSession, SignInResult } from '../auth/auth-session';
+import { Button } from '../ui/button';
+import { Page } from '../ui/page';
 
 const ERROR_MESSAGES: Record<Exclude<SignInResult, 'ok' | 'cancelled'>, string> = {
   invalidCredentials: 'Incorrect email or password.',
@@ -14,7 +16,7 @@ const ERROR_MESSAGES: Record<Exclude<SignInResult, 'ok' | 'cancelled'>, string> 
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Button, Page],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

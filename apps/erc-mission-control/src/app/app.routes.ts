@@ -1,6 +1,7 @@
 import { Route } from '@angular/router';
 import { environment } from '../environments/environment';
 import { signedInWithRole, signedInWithoutRole, signedOut } from './auth/auth.guards';
+import { kitchenSinkRoutes } from './kitchen-sink/kitchen-sink.routes';
 import { syncProbeRoutes } from './sync-probe/sync-probe.routes';
 
 export const appRoutes: Route[] = [
@@ -22,5 +23,7 @@ export const appRoutes: Route[] = [
     canMatch: [signedInWithRole],
     loadComponent: () => import('./home/home').then((m) => m.Home),
   },
+  // Shared-component review page; non-empty only in the `development` and `emulator` builds.
+  ...kitchenSinkRoutes,
   { path: '**', redirectTo: '' },
 ];

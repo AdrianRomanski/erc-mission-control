@@ -44,6 +44,10 @@
             {
               "replace": "apps/erc-mission-control/src/environments/environment.ts",
               "with": "apps/erc-mission-control/src/environments/environment.development.ts"
+            },
+            {
+              "replace": "apps/erc-mission-control/src/app/kitchen-sink/kitchen-sink.routes.ts",
+              "with": "apps/erc-mission-control/src/app/kitchen-sink/kitchen-sink.routes.emulator.ts"
             }
           ],
           "optimization": false,
@@ -59,6 +63,10 @@
             {
               "replace": "apps/erc-mission-control/src/app/sync-probe/sync-probe.routes.ts",
               "with": "apps/erc-mission-control/src/app/sync-probe/sync-probe.routes.emulator.ts"
+            },
+            {
+              "replace": "apps/erc-mission-control/src/app/kitchen-sink/kitchen-sink.routes.ts",
+              "with": "apps/erc-mission-control/src/app/kitchen-sink/kitchen-sink.routes.emulator.ts"
             }
           ],
           "outputPath": "dist/apps/erc-mission-control-emulator",
@@ -89,6 +97,9 @@
       "options": {
         "watch": false
       }
+    },
+    "lint": {
+      "dependsOn": ["ui-literals:check"]
     },
     "serve-static": {
       "continuous": true,

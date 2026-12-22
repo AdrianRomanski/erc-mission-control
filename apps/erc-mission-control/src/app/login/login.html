@@ -1,40 +1,55 @@
-<main class="login">
+<main appPage width="narrow" class="login">
   <h1>ERC Mission Control</h1>
   <p class="login__lead">Sign in with the account the head judge gave you.</p>
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <label class="login__field">
-      <span>Email</span>
+    @let emailInvalid = form.controls.email.touched && form.controls.email.invalid;
+    <div class="login__field">
+      <label for="login-email-input">Email</label>
       <input
+        id="login-email-input"
         type="email"
         formControlName="email"
         autocomplete="username"
         inputmode="email"
+        [attr.aria-invalid]="emailInvalid ? 'true' : null"
+        [attr.aria-describedby]="emailInvalid ? 'login-email-hint' : null"
         data-testid="login-email"
       />
-      @if (form.controls.email.touched && form.controls.email.invalid) {
-      <small class="login__hint">Enter a valid email.</small>
+      @if (emailInvalid) {
+      <small id="login-email-hint" class="login__hint">Enter a valid email.</small>
       }
-    </label>
+    </div>
 
-    <label class="login__field">
-      <span>Password</span>
+    @let passwordInvalid = form.controls.password.touched && form.controls.password.invalid;
+    <div class="login__field">
+      <label for="login-password-input">Password</label>
       <input
+        id="login-password-input"
         type="password"
         formControlName="password"
         autocomplete="current-password"
+        [attr.aria-invalid]="passwordInvalid ? 'true' : null"
+        [attr.aria-describedby]="passwordInvalid ? 'login-password-hint' : null"
         data-testid="login-password"
       />
-      @if (form.controls.password.touched && form.controls.password.invalid) {
-      <small class="login__hint">Enter your password.</small>
+      @if (passwordInvalid) {
+      <small id="login-password-hint" class="login__hint">Enter your password.</small>
       }
-    </label>
+    </div>
 
     @if (error(); as message) {
     <p class="login__error" role="alert" data-testid="login-error">{{ message }}</p>
     }
 
-    <button type="submit" [disabled]="pending()" data-testid="login-submit">
+    <button
+      appButton
+      variant="primary"
+      block
+      type="submit"
+      [disabled]="pending()"
+      data-testid="login-submit"
+    >
       {{ pending() ? 'Signing in…' : 'Sign in' }}
     </button>
   </form>
@@ -42,8 +57,10 @@
   <p class="login__divider">or</p>
 
   <button
+    appButton
+    variant="secondary"
+    block
     type="button"
-    class="login__google"
     [disabled]="pending()"
     (click)="signInWithGoogle()"
     data-testid="login-google"

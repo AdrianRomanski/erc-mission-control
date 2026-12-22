@@ -17,7 +17,8 @@ ordinary chain, then come back to it with `/10x-ui`.
 
 <!-- END @przeprogramowani/10x-cli -->
 
+@AGENTS.md
+
 ## Git & Pull Request Rules
 
 - Never add Claude (or any AI assistant) as a co-author (`Co-Authored-By`) or include AI attribution/signature lines in git commits, pushes, or pull request titles/descriptions.
-

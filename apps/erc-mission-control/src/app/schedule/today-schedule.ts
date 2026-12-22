@@ -19,6 +19,13 @@ type LoadState =
   | { kind: 'error'; code: string }
   | { kind: 'ready'; slots: ScheduleSlot[]; fromCache: boolean };
 
+/**
+ * How long data may stay unconfirmed by the server before the view says so. Firestore's
+ * persistent cache answers first from the device on every open; without this delay an online
+ * judge would see "Offline" flash on each start.
+ */
+export const OFFLINE_NOTE_DELAY_MS = 3_000;
+
 interface SlotRow {
   slot: ScheduleSlot;
   mine: boolean;
@@ -40,7 +47,8 @@ interface SlotRow {
 })
 export class TodaySchedule {
   private readonly gateway = inject(ScheduleGateway);
-  private readonly now = inject(Clock).now;
+  private readonly clock = inject(Clock);
+  private readonly now = this.clock.now;
 
   /** The signed-in judge's email; slots are assigned by email. */
   readonly email = input.required<string>();
@@ -56,14 +64,24 @@ export class TodaySchedule {
     return state.kind === 'ready' ? state.slots : [];
   });
 
+  /** Data so far comes only from this device's cache (or an empty cache), not the server. */
+  private readonly unconfirmed = computed(() => {
+    const state = this.state();
+    return (
+      (state.kind === 'loading' && state.offline) || (state.kind === 'ready' && state.fromCache)
+    );
+  });
+  /** True once `unconfirmed` has held for `OFFLINE_NOTE_DELAY_MS`. */
+  private readonly offlineNoteDue = signal(false);
+
   protected readonly waitingForConnection = computed(() => {
     const state = this.state();
-    return state.kind === 'loading' && state.offline;
+    return state.kind === 'loading' && state.offline && this.offlineNoteDue();
   });
 
   protected readonly fromCache = computed(() => {
     const state = this.state();
-    return state.kind === 'ready' && state.fromCache;
+    return state.kind === 'ready' && state.fromCache && this.offlineNoteDue();
   });
 
   protected readonly next = computed(() => {
@@ -108,20 +126,35 @@ export class TodaySchedule {
       const unsubscribe = this.gateway.watchRange(
         start,
         end,
-        ({ slots, fromCache }) =>
+        ({ slots, fromCache }) => {
+          // A slipped slot must show exact minutes now, not at the next tick.
+          this.clock.refresh();
           // An empty first snapshot from an empty offline cache means "not loaded yet", not
           // "no runs today".
           this.state.set(
             fromCache && slots.length === 0
               ? { kind: 'loading', offline: true }
               : { kind: 'ready', slots, fromCache },
-          ),
+          );
+        },
         (code) => {
           console.error('schedule listener failed', code);
           this.state.set({ kind: 'error', code });
         },
       );
       onCleanup(unsubscribe);
+    });
+
+    // Restarts on every switch into the unconfirmed state; a server snapshot cancels it.
+    effect((onCleanup) => {
+      if (!this.unconfirmed()) {
+        return;
+      }
+      const timer = setTimeout(() => this.offlineNoteDue.set(true), OFFLINE_NOTE_DELAY_MS);
+      onCleanup(() => {
+        clearTimeout(timer);
+        this.offlineNoteDue.set(false);
+      });
     });
   }
 

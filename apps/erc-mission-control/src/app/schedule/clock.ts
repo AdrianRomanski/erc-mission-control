@@ -13,9 +13,14 @@ export class Clock {
   private readonly nowState = signal(new Date());
   readonly now: Signal<Date> = this.nowState.asReadonly();
 
+  /** Re-reads the time now, e.g. when data a countdown depends on has just changed. */
+  refresh(): void {
+    this.nowState.set(new Date());
+  }
+
   constructor() {
     const document = inject(DOCUMENT);
-    const tick = () => this.nowState.set(new Date());
+    const tick = () => this.refresh();
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         tick();

@@ -31,9 +31,8 @@ test.describe('next team and day schedule', () => {
     await signIn(page, JUDGES.jo.email);
 
     const next = page.getByTestId('next-team');
-    // Seeded 45 minutes ahead when the run started; a slow run eats a few minutes, and the clock
-    // ticks every 15 s, so the countdown can read one minute more than the exact value.
-    await expect(next.getByTestId('next-team-countdown')).toHaveText(/Starts in 4[0-6] min/);
+    // Seeded 45 minutes ahead by global-setup; a slow run eats a few minutes before this test.
+    await expect(next.getByTestId('next-team-countdown')).toHaveText(/Starts in 4[0-5] min/);
     await expect(next.getByTestId('next-team-name')).toHaveText('Rover Team Alpha');
     await expect(next.getByTestId('next-team-origin')).toHaveText('Poland, Wrocław');
     await expect(next.getByTestId('next-team-task')).toHaveText('Probing');
@@ -71,8 +70,10 @@ test.describe('next team and day schedule', () => {
       }),
     );
     await signIn(page, JUDGES.tom.email);
+    // Exact minutes: the view re-reads the clock on every snapshot, so neither value depends on
+    // when the 15 s tick last ran.
     const countdown = page.getByTestId('next-team-countdown');
-    await expect(countdown).toHaveText(/Starts in 1 h (29|30|31) min/);
+    await expect(countdown).toHaveText(/Starts in 1 h 30 min/);
     await expect(page.getByTestId('next-team-other-judge')).toHaveText('Gina Google');
 
     await withFirestore((firestore) =>
@@ -86,7 +87,7 @@ test.describe('next team and day schedule', () => {
       }),
     );
 
-    await expect(countdown).toHaveText(/Starts in (19|20|21) min/);
+    await expect(countdown).toHaveText(/Starts in 20 min/);
     await expect(page.getByTestId('next-team-name')).toHaveText('Olympus Mons Crew');
   });
 

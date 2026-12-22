@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import type { ScheduleSlot } from '@erc-mission-control/data-access';
 import { Clock } from './clock';
 import { ScheduleGateway, type ScheduleSnapshot } from './schedule-gateway';
-import { TodaySchedule } from './today-schedule';
+import { OFFLINE_NOTE_DELAY_MS, TodaySchedule } from './today-schedule';
 
 const JO = { email: 'jo.judge@example.test', name: 'Jo Judge' };
 const TOM = { email: 'tom.taskmain@example.test', name: 'Tom Taskmain' };
@@ -56,6 +56,8 @@ class FakeGateway {
 describe('TodaySchedule', () => {
   let gateway: FakeGateway;
   const now = signal(at('08:48'));
+  // The test drives `now` itself; refresh only records that the view asked for fresh time.
+  const refresh = vi.fn<() => void>();
   let fixture: ComponentFixture<TodaySchedule>;
   let el: HTMLElement;
 
@@ -77,11 +79,12 @@ describe('TodaySchedule', () => {
   beforeEach(async () => {
     gateway = new FakeGateway();
     now.set(at('08:48'));
+    refresh.mockClear();
     await TestBed.configureTestingModule({
       imports: [TodaySchedule],
       providers: [
         { provide: ScheduleGateway, useValue: gateway },
-        { provide: Clock, useValue: { now } },
+        { provide: Clock, useValue: { now, refresh } },
       ],
     }).compileComponents();
   });
@@ -179,17 +182,80 @@ describe('TodaySchedule', () => {
     expect(text('next-team-none')).toBe('You have no runs today.');
   });
 
-  it('marks a cached schedule as offline, and waits instead of showing an empty cached day', async () => {
+  describe('offline note', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Pushes a snapshot and renders synchronously, so fake time controls the delay. */
+    function pushNow(slots: ScheduleSlot[], fromCache: boolean) {
+      gateway.last.next({ slots, fromCache });
+      fixture.detectChanges();
+    }
+
+    function after(ms: number) {
+      vi.advanceTimersByTime(ms);
+      fixture.detectChanges();
+    }
+
+    it('shows a cached schedule without a note until it stays unconfirmed for the delay', async () => {
+      await render();
+
+      pushNow([slot('a', '09:00', '09:30')], true);
+      expect(text('next-team-name')).toBe('Team a');
+      expect(el.querySelector('[data-testid="schedule-offline"]')).toBeNull();
+
+      after(OFFLINE_NOTE_DELAY_MS - 1);
+      expect(el.querySelector('[data-testid="schedule-offline"]')).toBeNull();
+
+      after(1);
+      expect(text('schedule-offline')).toBe('Offline: showing the schedule saved on this device.');
+    });
+
+    it('never shows the note when the server confirms within the delay', async () => {
+      await render();
+
+      pushNow([slot('a', '09:00', '09:30')], true);
+      after(OFFLINE_NOTE_DELAY_MS / 2);
+      pushNow([slot('a', '09:00', '09:30')], false);
+      after(OFFLINE_NOTE_DELAY_MS * 2);
+
+      expect(el.querySelector('[data-testid="schedule-offline"]')).toBeNull();
+    });
+
+    it('hides the note as soon as the server confirms', async () => {
+      await render();
+      pushNow([slot('a', '09:00', '09:30')], true);
+      after(OFFLINE_NOTE_DELAY_MS);
+      expect(el.querySelector('[data-testid="schedule-offline"]')).not.toBeNull();
+
+      pushNow([slot('a', '09:00', '09:30')], false);
+
+      expect(el.querySelector('[data-testid="schedule-offline"]')).toBeNull();
+    });
+
+    it('treats an empty cache as loading, then as waiting for a connection after the delay', async () => {
+      await render();
+
+      pushNow([], true);
+      expect(text('schedule-loading')).toBe("Loading today's schedule…");
+
+      after(OFFLINE_NOTE_DELAY_MS);
+      expect(text('schedule-loading')).toBe("Waiting for a connection to load today's schedule…");
+    });
+  });
+
+  it('refreshes the clock on every snapshot', async () => {
     await render();
 
-    await push([], true);
-    expect(text('schedule-loading')).toBe("Waiting for a connection to load today's schedule…");
+    await push([slot('a', '09:00', '09:30')]);
+    await push([slot('a', '09:20', '09:50')]);
 
-    await push([slot('a', '09:00', '09:30')], true);
-    expect(text('schedule-offline')).toBe('Offline: showing the schedule saved on this device.');
-
-    await push([slot('a', '09:00', '09:30')], false);
-    expect(el.querySelector('[data-testid="schedule-offline"]')).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('shows an error and resubscribes on retry', async () => {

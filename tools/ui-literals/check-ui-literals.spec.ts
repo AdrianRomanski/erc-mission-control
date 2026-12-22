@@ -62,6 +62,18 @@ describe('findLiterals in .scss', () => {
     ).toEqual([]);
   });
 
+  it('flags a colour after a protocol-relative url(), which is not a comment', () => {
+    expect(literals('a.scss', '.x {\n  background: url(//cdn.x/y.png) #fff;\n}\n')).toEqual([
+      '2: #fff',
+    ]);
+  });
+
+  it('does not flag @extend of an id selector', () => {
+    expect(
+      literals('a.scss', '.x {\n  @extend #abcdef;\n  color: var(--color-text);\n}\n'),
+    ).toEqual([]);
+  });
+
   it('keeps #{$interpolation} in the current segment', () => {
     expect(literals('a.scss', '.x-#{$name} { color: #000; }')).toEqual(['1: #000']);
   });
@@ -89,6 +101,16 @@ describe('findLiterals in .html', () => {
     expect(literals('a.html', html)).toEqual(['1: #fff', '2: rgb(1,2,3)', '3: #abcdef']);
   });
 
+  it('flags literals in a <style> block', () => {
+    expect(literals('a.html', '<style>\n  p { color: #abc; }\n</style>\n<p>x</p>')).toEqual([
+      '2: #abc',
+    ]);
+  });
+
+  it('does not flag numeric HTML entities in a style value', () => {
+    expect(literals('a.html', '<p style="content: \'&#123;\'">x</p>')).toEqual([]);
+  });
+
   it('ignores colours outside style values and in comments', () => {
     expect(
       literals('a.html', '<p title="#fff">#fff</p>\n<!-- <p style="color:#000"></p> -->'),
@@ -113,6 +135,30 @@ describe('findLiterals in .ts', () => {
     const ts =
       "const id = '#fff';\nconst css = 'rgb(0,0,0)';\nconst styleUrl = './a.scss';\nclass A { #abc = 1; }";
     expect(literals('a.ts', ts)).toEqual([]);
+  });
+
+  it('flags style attributes and bindings in an inline template, not reference variables', () => {
+    const ts = [
+      '@Component({',
+      '  template: `<p #probeId style="color: #f00">Hi</p>',
+      `    <span [style.color]="'rgb(1, 2, 3)'"></span>\`,`,
+      '})',
+    ].join('\n');
+    expect(literals('a.ts', ts)).toEqual(['2: #f00', '3: rgb(1, 2, 3)']);
+  });
+
+  it('flags style keys in a host object and ignores its other keys', () => {
+    const ts = [
+      '@Component({',
+      '  host: {',
+      "    class: 'app-x #fff',",
+      "    style: 'color: #0f0',",
+      `    '[style.background]': "'hsl(1 2% 3%)'",`,
+      "    '(click)': 'go(\"#abc\")',",
+      '  },',
+      '})',
+    ].join('\n');
+    expect(literals('a.ts', ts)).toEqual(['4: #0f0', '5: hsl(1 2% 3%)']);
   });
 
   it('does not flag tokens inside styles', () => {

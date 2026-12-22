@@ -38,11 +38,15 @@ describe('KitchenSink', () => {
     expect(buttons.some((b) => b.textContent?.trim() === 'Signing in…')).toBe(true);
   });
 
-  it('wires the invalid input to its hint', async () => {
+  it('wires the invalid input like login: own label, invalid, described by a hint outside the label', async () => {
     const el = await render();
 
-    const invalid = el.querySelector<HTMLInputElement>('[aria-invalid="true"]')!;
-    const hint = el.querySelector(`#${invalid.getAttribute('aria-describedby')}`);
+    const field = el.querySelector('[data-testid="ks-input-invalid"]')!;
+    const input = field.querySelector('input')!;
+    const hint = field.querySelector(`#${input.getAttribute('aria-describedby')}`);
+    expect(input.labels?.[0]?.textContent?.trim()).toBe('Email');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(hint?.tagName).toBe('SMALL');
     expect(hint?.textContent).toContain('Enter a valid email.');
     expect(hint?.closest('label')).toBeNull();
     expect(
@@ -50,16 +54,11 @@ describe('KitchenSink', () => {
     ).not.toBeNull();
   });
 
-  it('wires the invalid input like login: own label, invalid, described by its hint', async () => {
+  it("shows the form error as an alert with login's real message", async () => {
     const el = await render();
 
-    const field = el.querySelector('[data-testid="ks-input-invalid"]')!;
-    const input = field.querySelector('input')!;
-    expect(input.labels?.[0]?.textContent?.trim()).toBe('Email');
-    expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(field.querySelector(`#${input.getAttribute('aria-describedby')}`)?.tagName).toBe(
-      'SMALL',
-    );
+    const error = el.querySelector('[data-testid="ks-form-error"] [role="alert"]');
+    expect(error?.textContent?.trim()).toBe('Incorrect email or password.');
   });
 
   it('renders the startup loader markup as a status', async () => {

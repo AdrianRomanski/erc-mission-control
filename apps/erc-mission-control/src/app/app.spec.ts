@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { NavigationCancel, Router, provideRouter } from '@angular/router';
 import { App } from './app';
 
 @Component({ template: '<p>Routed</p>' })
@@ -30,6 +30,7 @@ describe('App startup loader', () => {
         provideRouter([
           { path: '', component: Routed },
           { path: 'blocked', component: Routed, canActivate: [() => false] },
+          { path: 'moved', component: Routed, canActivate: [() => inject(Router).parseUrl('/')] },
         ]),
       ],
     }).compileComponents();
@@ -67,12 +68,30 @@ describe('App startup loader', () => {
     expect(el.textContent).toContain('Routed');
   });
 
-  it('keeps the loader visible after a cancelled navigation', async () => {
+  it('hides the loader when a guard rejects the first navigation', async () => {
     const { fixture, loader } = await render();
 
     await expect(TestBed.inject(Router).navigateByUrl('/blocked')).resolves.toBe(false);
     await fixture.whenStable();
 
-    expect(loader()).not.toBeNull();
+    expect(loader()).toBeNull();
+  });
+
+  it('keeps booting through a guard redirect until the redirected navigation ends', async () => {
+    const { fixture, el, loader } = await render();
+    const router = TestBed.inject(Router);
+    const bootingAtCancel: boolean[] = [];
+    router.events.subscribe((event) => {
+      if (event instanceof NavigationCancel) {
+        bootingAtCancel.push(fixture.componentInstance['booting']());
+      }
+    });
+
+    await router.navigateByUrl('/moved');
+    await fixture.whenStable();
+
+    expect(bootingAtCancel).toEqual([true]);
+    expect(loader()).toBeNull();
+    expect(el.textContent).toContain('Routed');
   });
 });

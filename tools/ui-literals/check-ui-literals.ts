@@ -7,9 +7,10 @@
 // Where it looks:
 //   - `.scss`: declaration values only (not selectors such as `#add-button {`),
 //     with `//` and `/* */` comments ignored;
-//   - `.html`: only `style="…"`, `[style]` / `[style.x]` / `[attr.style]` and
-//     `[ngStyle]` values, so template reference variables (`#probeId`) pass;
-//   - `.ts` (specs included): only string literals inside a `styles:` property.
+//   - `.html`: `<style>` blocks (SCSS rules) and `style="…"`, `[style]` / `[style.x]` /
+//     `[attr.style]` and `[ngStyle]` values, so template reference variables (`#probeId`) pass;
+//   - `.ts` (specs included): string literals inside a `styles:` property, an inline
+//     `template:` (with the `.html` rules) and the style keys of a `host:` object.
 // Tokens live in apps/erc-mission-control/src/styles.scss, outside the scanned dir.
 //
 // Runs on Node's built-in type stripping: erasable TypeScript only.
@@ -28,15 +29,19 @@ interface RawHit {
   literal: string;
 }
 
-const HEX = /#[0-9a-fA-F]{3,8}(?![\w-])/g;
+// `(?<!&)` skips HTML numeric entities such as `&#123;`.
+const HEX = /(?<!&)#[0-9a-fA-F]{3,8}(?![\w-])/g;
 const COLOR_FN = /(?<![\w-])(?:rgba?|hsla?|oklch)\([^()]*\)?/gi;
 
-/** Replaces `//` and `/* *\/` comments with spaces, keeping offsets and newlines. */
+/**
+ * Replaces `//` and `/* *\/` comments with spaces, keeping offsets and newlines. A `//` right
+ * after `:` or `(` is a URL (`url(//cdn/x.png)`, `http://`), not a comment.
+ */
 function blankCssComments(css: string): string {
   return css
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(
-      /(^|[^:\\])\/\/[^\n]*/g,
+      /(^|[^:(\\])\/\/[^\n]*/g,
       (m, lead: string) => lead + ' '.repeat(m.length - lead.length),
     );
 }
@@ -65,8 +70,10 @@ function scanCss(css: string, base = 0): RawHit[] {
       continue;
     }
     if (ch === '{' || ch === '}' || ch === ';' || ch === undefined) {
-      if (ch !== '{') {
-        hits.push(...colourLiterals(text.slice(start, i), base + start));
+      const segment = text.slice(start, i);
+      // `@extend #id;` names a selector, not a colour.
+      if (ch !== '{' && !/^\s*@extend\b/.test(segment)) {
+        hits.push(...colourLiterals(segment, base + start));
       }
       start = i + 1;
     }
@@ -77,12 +84,15 @@ function scanCss(css: string, base = 0): RawHit[] {
 const STYLE_ATTR =
   /(?<![\w.-])(style|\[style(?:\.[\w-]+){0,2}\]|\[attr\.style\]|\[ngStyle\])\s*=\s*("[^"]*"|'[^']*')/gi;
 
-/** Literal colours inside inline style attributes and style bindings. */
-function scanHtml(html: string): RawHit[] {
+/** Literal colours inside inline style attributes, style bindings and `<style>` blocks. */
+function scanHtml(html: string, base = 0): RawHit[] {
   const text = html.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
   const hits: RawHit[] = [];
+  for (const m of text.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi)) {
+    hits.push(...scanCss(m[2], base + (m.index ?? 0) + m[1].length));
+  }
   for (const m of text.matchAll(STYLE_ATTR)) {
-    const valueOffset = (m.index ?? 0) + m[0].length - m[2].length + 1;
+    const valueOffset = base + (m.index ?? 0) + m[0].length - m[2].length + 1;
     hits.push(...colourLiterals(m[2].slice(1, -1), valueOffset));
   }
   return hits;
@@ -98,8 +108,55 @@ function stringEnd(src: string, start: number): number {
   return src.length;
 }
 
-/** Literal colours in the string literals of every `styles:` property. */
+const QUOTES = new Set(["'", '"', '`']);
+
+/** The string literal right after `from` (whitespace skipped), or undefined if none starts there. */
+function stringAt(src: string, from: number): { start: number; end: number } | undefined {
+  let i = from;
+  while (/\s/.test(src[i] ?? '')) i++;
+  return QUOTES.has(src[i]) ? { start: i, end: stringEnd(src, i) } : undefined;
+}
+
+/** Index just past the `}` that closes the `{` at `open`, skipping string literals. */
+function objectEnd(src: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (QUOTES.has(src[i])) i = stringEnd(src, i) - 1;
+    else if (src[i] === '{') depth++;
+    else if (src[i] === '}' && --depth === 0) return i + 1;
+  }
+  return src.length;
+}
+
+const HOST_STYLE_KEY =
+  /(['"]?)(style|\[style(?:\.[\w-]+){0,2}\]|\[attr\.style\]|\[ngStyle\])\1\s*:/g;
+
+/**
+ * Literal colours in a component's `.ts`: every string of a `styles:` property, an inline
+ * `template:` scanned with the `.html` rules, and the style keys of a `host:` object.
+ */
 function scanTs(src: string): RawHit[] {
+  const hits: RawHit[] = [...scanStyles(src)];
+  for (const m of src.matchAll(/(?<![\w$.])template\s*:/g)) {
+    const str = stringAt(src, (m.index ?? 0) + m[0].length);
+    if (str) hits.push(...scanHtml(src.slice(str.start + 1, str.end - 1), str.start + 1));
+  }
+  for (const m of src.matchAll(/(?<![\w$.])host\s*:\s*\{/g)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    const body = src.slice(open, objectEnd(src, open));
+    for (const k of body.matchAll(HOST_STYLE_KEY)) {
+      const str = stringAt(body, (k.index ?? 0) + k[0].length);
+      if (str) {
+        const value = body.slice(str.start + 1, str.end - 1);
+        hits.push(...colourLiterals(value, open + str.start + 1));
+      }
+    }
+  }
+  return hits;
+}
+
+/** Literal colours in the string literals of every `styles:` property. */
+function scanStyles(src: string): RawHit[] {
   const hits: RawHit[] = [];
   for (const m of src.matchAll(/(?<![\w$.])styles\s*:\s*/g)) {
     let i = (m.index ?? 0) + m[0].length;

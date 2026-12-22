@@ -1,7 +1,7 @@
 ---
 change_id: ui-tokens-auth-views
 title: Design tokens and shared UI for the login, home and no-access views
-status: implemented
+status: impl_reviewed
 created: 2026-12-22
 updated: 2026-12-22
 archived_at: null

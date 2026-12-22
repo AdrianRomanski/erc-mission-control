@@ -1,7 +1,23 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Loader } from './loader';
+
+/**
+ * The test runner (Nx / Angular unit-test builder) runs from the workspace root, so the path is
+ * workspace-relative: the spec is bundled, so its own location can't be used.
+ */
+const INDEX_HTML = resolve('apps/erc-mission-control/src/index.html');
+
+function readIndexHtml(): string {
+  if (!existsSync(INDEX_HTML)) {
+    throw new Error(
+      `index.html not found at ${INDEX_HTML}: run the tests from the workspace root ` +
+        '(npx nx test erc-mission-control).',
+    );
+  }
+  return readFileSync(INDEX_HTML, 'utf8');
+}
 
 describe('Loader', () => {
   async function render() {
@@ -28,7 +44,7 @@ describe('Loader', () => {
 
   it('matches the static pre-boot loader in index.html, so the handoff is seamless', async () => {
     const el = await render();
-    const indexHtml = readFileSync(resolve('apps/erc-mission-control/src/index.html'), 'utf8');
+    const indexHtml = readIndexHtml();
     const boot = new DOMParser()
       .parseFromString(indexHtml, 'text/html')
       .querySelector('app-root > .app-loader');

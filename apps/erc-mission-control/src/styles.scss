@@ -2,7 +2,7 @@
  * Design tokens: the only place colour, spacing, radius, type and focus values live.
  * Views and shared components (src/app/ui/) read them via var(--…); never write a literal
  * colour elsewhere (enforced by `ui-literals:check`). Light theme only.
- * Values and their sources: context/changes/ui-tokens-auth-views/tokens.md
+ * Values and their sources: context/foundation/ui-tokens.md
  */
 :root {
   color-scheme: light;

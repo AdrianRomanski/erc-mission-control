@@ -97,3 +97,27 @@ This change introduces the design-system contract (tokens plus shared components
 - A judge moving from login to home to no-access sees one consistent, accessible visual language, with visible focus, and never a white page at startup.
 - `npx nx run-many -t lint test build e2e` is green, including screenshots on desktop and iPhone.
 - Adding a literal colour to any app component fails lint, and the next agent is told where tokens and components live.
+
+## Implementation Addenda
+
+Changes made during implementation that the plan's phase blocks don't describe. The phase blocks are left unchanged; details are in `reviews/impl-review.md`.
+
+- **Startup loader:**
+  - A static copy in `index.html` paints the loader before the JS bundle arrives. It is kept in sync with the component by a parity spec, which is why `tsconfig.spec.json` now includes `node` types.
+  - The loader styles are global in `styles.scss`.
+  - `ui/loader.ts` is a shared component.
+  - The loader is a fixed full-screen overlay.
+  - It ignores only redirect and superseded cancels; any other cancel or a skipped navigation ends boot (review F1).
+- **Tokens:**
+  - New token `--color-primary-tint`, the hover tint for secondary and quiet buttons.
+  - A base style for `input:disabled`.
+  - A disabled quiet button keeps a transparent background.
+  - The token table moved to `context/foundation/ui-tokens.md` (review F3).
+- **Visual gate:**
+  - `threshold: 0.05`, because the default 0.2 missed a change to the primary token.
+  - The focus screenshot captures the whole button row, so the focus ring isn't clipped.
+- **Literal-colour check:**
+  - Also scans `[ngStyle]` / `[attr.style]`, inline `template:`, `host:` style keys and `<style>` blocks.
+  - Skips SCSS selectors, comments, `@extend` and `&#` entities.
+  - Exits with code 2 on a usage error (reviews F2, F4).
+- **AGENTS.md:** a sixth UI rule on the screenshot gate.

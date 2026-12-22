@@ -1,6 +1,6 @@
 // Seeds one day of the judging schedule, for local data and tests. A real competition comes from the
-// head judge's import (S-08). Writes into the current edition, or into a new "seed" edition when
-// there is none yet.
+// head judge's import (S-08). Writes into a "seed" edition, and refuses once a real competition is
+// imported: the Admin SDK bypasses the rules that keep imported editions unchanged.
 //
 //   node tools/seed-schedule/seed-schedule.ts --file <path> --emulator [--date YYYY-MM-DD]
 //   node tools/seed-schedule/seed-schedule.ts --file <path> --project erc-mission-control --date YYYY-MM-DD
@@ -245,7 +245,12 @@ export async function seedSchedule(
   const { start, end } = localDayRange(day);
   const current = firestore.doc(CURRENT_EDITION_PATH);
   const currentId: unknown = (await current.get()).data()?.['editionId'];
-  const editionId = typeof currentId === 'string' ? currentId : SEED_EDITION_ID;
+  if (typeof currentId === 'string' && currentId !== SEED_EDITION_ID) {
+    throw new Error(
+      `The current edition "${currentId}" was imported in the app; seeding would replace its runs. Nothing was written.`,
+    );
+  }
+  const editionId = SEED_EDITION_ID;
   const edition = firestore.collection(EDITIONS_COLLECTION).doc(editionId);
   const slots = edition.collection(SCHEDULE_SUBCOLLECTION);
 

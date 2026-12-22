@@ -123,18 +123,27 @@ test('a judge cannot open the import', async ({ page }) => {
   await expect(page).toHaveURL((url) => url.pathname === '/');
 });
 
-test('screenshot: checked file, ready to import', async ({ page }) => {
+test('screenshots: home, checked file and finished import', async ({ page }) => {
+  const options = { maxDiffPixels: 100, threshold: 0.05, fullPage: true } as const;
   await signIn(page, JUDGES.hanna.email);
+  // The e2e edition is empty here, so home shows no times.
+  await expect(page.getByTestId('day-schedule-empty')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('home-head-judge.png', options);
+
   await page.getByTestId('open-import').click();
   await page.getByTestId('import-file').setInputFiles(FILE);
   await expect(page.getByTestId('preview-replaces')).toContainText('E2E edition');
   await page.mouse.move(0, 0);
-
-  // The browser draws the file input's text itself, in the system's language and font.
   await expect(page).toHaveScreenshot('competition-import.png', {
-    maxDiffPixels: 100,
-    threshold: 0.05,
-    fullPage: true,
+    ...options,
+    // The browser draws the chosen file's name itself, shortened differently per platform.
     mask: [page.getByTestId('import-file')],
   });
+
+  await page.getByTestId('edition-name').fill('ERC 2026');
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByTestId('import-done')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('competition-import-done.png', options);
 });

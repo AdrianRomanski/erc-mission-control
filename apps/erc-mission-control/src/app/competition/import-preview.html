@@ -66,26 +66,28 @@
   }
 
   <form novalidate (submit)="submit($event)">
-    <label for="edition-name">Edition name</label>
-    <input
-      #nameInput
-      id="edition-name"
-      type="text"
-      placeholder="ERC 2027"
-      autocomplete="off"
-      data-testid="edition-name"
-      [attr.maxlength]="maxName"
-      [value]="name()"
-      [disabled]="importing()"
-      [attr.aria-invalid]="nameMissing()"
-      [attr.aria-describedby]="nameMissing() ? 'edition-name-hint' : null"
-      (input)="setName(nameInput.value)"
-    />
-    @if (nameMissing()) {
-    <small id="edition-name-hint" class="preview__error" data-testid="edition-name-hint">
-      Enter a name for this edition.
-    </small>
-    }
+    <div class="preview__field">
+      <label for="edition-name">Edition name</label>
+      <input
+        #nameInput
+        id="edition-name"
+        type="text"
+        placeholder="ERC 2027"
+        autocomplete="off"
+        data-testid="edition-name"
+        [attr.maxlength]="maxName"
+        [value]="name()"
+        [disabled]="importing()"
+        [attr.aria-invalid]="nameMissing() ? 'true' : null"
+        [attr.aria-describedby]="nameMissing() ? 'edition-name-hint' : null"
+        (input)="setName(nameInput.value)"
+      />
+      @if (nameMissing()) {
+      <small id="edition-name-hint" class="preview__error" data-testid="edition-name-hint">
+        Enter a name for this edition.
+      </small>
+      }
+    </div>
     <p data-testid="preview-replaces">
       Judges will see this edition as soon as it's imported. @if (currentEdition(); as current) {
       "{{ current }}" stays stored, unchanged. }

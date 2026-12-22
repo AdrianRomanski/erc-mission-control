@@ -41,16 +41,19 @@
     />
   </section>
 
-  @switch (state.kind) { @case ('reading') {
-  <p role="status" data-testid="import-reading">Checking the file…</p>
-  } @case ('rejected') {
+  <!-- Always present: a live region only speaks when its text changes. -->
+  <p class="import__status" role="status" data-testid="import-status">
+    @if (state.kind === 'reading') { Checking the file… } @else if (state.kind === 'preview') { No
+    problems found in the file. }
+  </p>
+
+  @switch (state.kind) { @case ('rejected') {
   <app-import-problems
     [fileName]="state.fileName"
     [message]="state.message"
     [problems]="state.problems"
   />
   } @case ('preview') {
-  <p class="import__ok" role="status" data-testid="import-ok">No problems found in the file.</p>
   <app-import-preview
     [fileName]="state.fileName"
     [competition]="state.competition"

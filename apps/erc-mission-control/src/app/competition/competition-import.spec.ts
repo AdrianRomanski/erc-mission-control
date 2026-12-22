@@ -10,7 +10,8 @@ import { buildTemplate } from './template';
 const FILLED = () => new File([buildTemplate({ ...sampleRows() })], 'erc.xlsx');
 
 describe('CompetitionImport', () => {
-  const importEdition = vi.fn<(edition: EditionImport) => Promise<void>>();
+  const user = signal<{ uid: string } | null>(null);
+  const importEdition = vi.fn<(edition: EditionImport) => Promise<string>>();
   let ids = 0;
 
   async function render() {
@@ -48,11 +49,12 @@ describe('CompetitionImport', () => {
 
   beforeEach(() => {
     ids = 0;
-    importEdition.mockReset().mockResolvedValue(undefined);
+    user.set({ uid: 'head-1' });
+    importEdition.mockReset().mockImplementation(async ({ name }) => name);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthSession, useValue: { user: signal({ uid: 'head-1' }) } },
+        { provide: AuthSession, useValue: { user } },
         {
           provide: CompetitionGateway,
           useValue: {
@@ -132,4 +134,61 @@ describe('CompetitionImport', () => {
       log.mockRestore();
     },
   );
+
+  it('shows the stored name when an earlier attempt had already gone through', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    importEdition
+      .mockRejectedValueOnce(Object.assign(new Error('lost'), { code: 'unavailable' }))
+      .mockResolvedValueOnce('ERC 2072');
+    const { get, choose, confirm } = await render();
+
+    await choose(FILLED(), 'import-preview');
+    await confirm('ERC 2072');
+    await confirm('ERC 2027');
+
+    expect(get('import-done')?.textContent).toContain('"ERC 2072" is imported');
+    log.mockRestore();
+  });
+
+  it('keeps one status line for screen readers', async () => {
+    const { get, choose } = await render();
+    const status = get('import-status');
+    expect(status?.textContent?.trim()).toBe('');
+
+    await choose(FILLED(), 'import-preview');
+
+    expect(get('import-status')).toBe(status);
+    expect(status?.textContent).toContain('No problems found in the file.');
+  });
+
+  it('treats the same file chosen again after a failure as a retry, and another as new', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    importEdition.mockRejectedValue(new Error('lost'));
+    const { choose, confirm } = await render();
+    const other = sampleRows();
+    other.teams[0][1] = 'Renamed';
+
+    await choose(FILLED(), 'import-preview');
+    await confirm('ERC 2027');
+    await choose(FILLED(), 'import-preview');
+    await confirm('ERC 2027');
+    await choose(new File([buildTemplate({ ...other })], 'other.xlsx'), 'import-preview');
+    await confirm('ERC 2027');
+
+    const [first, again, changed] = importEdition.mock.calls.map(([edition]) => edition.editionId);
+    expect(again).toBe(first);
+    expect(changed).not.toBe(first);
+    log.mockRestore();
+  });
+
+  it('says so when the session has ended', async () => {
+    const { get, choose, confirm } = await render();
+    await choose(FILLED(), 'import-preview');
+    user.set(null);
+
+    await confirm('ERC 2027');
+
+    expect(get('import-error')?.textContent).toContain('You are signed out');
+    expect(importEdition).not.toHaveBeenCalled();
+  });
 });

@@ -15,9 +15,12 @@ export class XlsxError extends Error {}
 export function readXlsx(data: Uint8Array): WorkbookSheets {
   const files = unzip(data);
   const xml = (path: string) => (files[path] ? parseXml(files[path]) : null);
-  const workbook = xml('xl/workbook.xml');
-  const relationships = xml('xl/_rels/workbook.xml.rels');
-  if (!workbook || !relationships) {
+  // The format lets a program name its parts freely; the relationships say which is which.
+  const root = readRelationships(xml('_rels/.rels'), '');
+  const workbookPath = pathByType(root, 'officeDocument') ?? 'xl/workbook.xml';
+  const workbook = xml(workbookPath);
+  const relationshipsXml = xml(workbookPath.replace(/([^/]+)$/, '_rels/$1.rels'));
+  if (!workbook || !relationshipsXml) {
     throw new XlsxError('This is not an Excel .xlsx file.');
   }
   const date1904 = elements(workbook, 'workbookPr')[0]?.getAttribute('date1904');
@@ -27,21 +30,43 @@ export function readXlsx(data: Uint8Array): WorkbookSheets {
     );
   }
 
-  const targets = new Map(
-    elements(relationships, 'Relationship').map((r) => [
-      r.getAttribute('Id'),
-      r.getAttribute('Target') ?? '',
-    ]),
-  );
-  const strings = elements(xml('xl/sharedStrings.xml'), 'si').map(richText);
+  const relationships = readRelationships(relationshipsXml, workbookPath);
+  const stringsPath = pathByType(relationships, 'sharedStrings') ?? 'xl/sharedStrings.xml';
+  const strings = elements(xml(stringsPath), 'si').map(richText);
   const sheets: WorkbookSheets = {};
   for (const sheet of elements(workbook, 'sheet')) {
     const id = [...sheet.attributes].find((a) => a.localName === 'id')?.value ?? null;
-    const target = targets.get(id) ?? '';
-    const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
+    const path = relationships.find((r) => r.id === id)?.path ?? '';
     sheets[sheet.getAttribute('name') ?? ''] = readRows(xml(path), strings);
   }
   return sheets;
+}
+
+interface Relationship {
+  id: string | null;
+  type: string;
+  /** From the root of the zip. */
+  path: string;
+}
+
+/** `source` is the part the relationships belong to; relative targets start from its folder. */
+function readRelationships(xml: Document | null, source: string): Relationship[] {
+  return elements(xml, 'Relationship').map((r) => {
+    const target = r.getAttribute('Target') ?? '';
+    const parts = target.startsWith('/') ? [] : source.split('/').slice(0, -1);
+    for (const part of target.split('/')) {
+      if (part === '..') {
+        parts.pop();
+      } else if (part !== '' && part !== '.') {
+        parts.push(part);
+      }
+    }
+    return { id: r.getAttribute('Id'), type: r.getAttribute('Type') ?? '', path: parts.join('/') };
+  });
+}
+
+function pathByType(relationships: Relationship[], type: string): string | undefined {
+  return relationships.find((r) => r.type.endsWith(`/${type}`))?.path;
 }
 
 function unzip(data: Uint8Array): Record<string, Uint8Array> {
@@ -81,10 +106,19 @@ function elements(root: Document | Element | null, name: string): Element[] {
 
 /** All text runs of a string, without the phonetic hints (`rPh`) Excel may store beside them. */
 function richText(element: Element): string {
-  return elements(element, 't')
-    .filter((t) => t.parentElement?.localName !== 'rPh')
-    .map((t) => t.textContent ?? '')
-    .join('');
+  return decodeText(
+    elements(element, 't')
+      .filter((t) => t.parentElement?.localName !== 'rPh')
+      .map((t) => t.textContent ?? '')
+      .join(''),
+  );
+}
+
+/** Excel stores some characters, such as a carriage return, as `_x000D_`. */
+function decodeText(text: string): string {
+  return text
+    .replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\r\n?/g, '\n');
 }
 
 function readRows(sheet: Document | null, strings: string[]): CellValue[][] {
@@ -128,6 +162,7 @@ function cellValue(cell: Element, strings: string[]): CellValue {
     case 'b':
       return raw === '1';
     case 'str':
+      return decodeText(raw);
     case 'e':
     case 'd':
       return raw;

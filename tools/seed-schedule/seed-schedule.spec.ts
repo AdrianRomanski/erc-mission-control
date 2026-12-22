@@ -197,15 +197,14 @@ describe('seedSchedule', () => {
     expect(current.data()).toEqual({ editionId: SEED_EDITION_ID, name: 'Seeded schedule' });
   });
 
-  it('writes into the current edition and leaves the pointer alone', async () => {
+  it('refuses to touch an imported edition', async () => {
     await firestore.doc(CURRENT_EDITION_PATH).set({ editionId: 'erc-2027', name: 'ERC 2027' });
 
-    await seedSchedule([entry()], firestore, '2027-09-10', quiet);
-
-    expect(await allSlots('erc-2027')).toHaveLength(1);
+    await expect(seedSchedule([entry()], firestore, '2027-09-10', quiet)).rejects.toThrow(
+      /was imported in the app.*Nothing was written/,
+    );
+    expect(await allSlots('erc-2027')).toHaveLength(0);
     expect(await allSlots()).toHaveLength(0);
-    const current = await firestore.doc(CURRENT_EDITION_PATH).get();
-    expect(current.data()).toEqual({ editionId: 'erc-2027', name: 'ERC 2027' });
   });
 
   it('keeps the id of a run across re-seeds', async () => {

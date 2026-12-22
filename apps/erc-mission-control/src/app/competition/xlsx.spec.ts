@@ -58,6 +58,36 @@ describe('xlsx', () => {
     expect(readXlsx(data)).toEqual({ A: [[], ['Find probes', null, 2, true, 'txt', '#REF!']] });
   });
 
+  it('decodes the characters Excel escapes', () => {
+    const data = excelFile(
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="str"><v>a_x000D_b</v></c></row>',
+      '<si><t>one_x000D_\ntwo _x005F_x000D_</t></si>',
+    );
+
+    expect(readXlsx(data)).toEqual({ A: [['one\ntwo _x000D_', 'a\nb']] });
+  });
+
+  it('finds the parts by their relationships, whatever they are called', () => {
+    const type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const data = zipSync({
+      '_rels/.rels': strToU8(
+        `<Relationships><Relationship Id="r1" Type="${type}/officeDocument" Target="/book/main.xml"/></Relationships>`,
+      ),
+      'book/main.xml': strToU8(
+        `<workbook ${NS} xmlns:r="r"><sheets><sheet name="A" sheetId="1" r:id="r1"/></sheets></workbook>`,
+      ),
+      'book/_rels/main.xml.rels': strToU8(
+        `<Relationships><Relationship Id="r1" Type="${type}/worksheet" Target="one.xml"/><Relationship Id="r2" Type="${type}/sharedStrings" Target="../texts.xml"/></Relationships>`,
+      ),
+      'book/one.xml': strToU8(
+        `<worksheet ${NS}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>`,
+      ),
+      'texts.xml': strToU8(`<sst ${NS}><si><t>found</t></si></sst>`),
+    });
+
+    expect(readXlsx(data)).toEqual({ A: [['found']] });
+  });
+
   it.each([
     ['not a zip', strToU8('Team ID,Team name'), /not an Excel .xlsx file/],
     ['another zip', zipSync({ 'a.txt': strToU8('a') }), /not an Excel .xlsx file/],
@@ -103,8 +133,8 @@ describe('template', () => {
     const result = parseCompetition(readXlsx(new Uint8Array(readFileSync(file))));
 
     expect(result.ok && result.competition.runs.map((run) => run.id)).toEqual([
-      '2026-09-10-0900-probing-T01',
-      '2026-09-10-1000-probing-T02',
+      '2026-09-10-0900~probing~T01',
+      '2026-09-10-1000~probing~T02',
     ]);
   });
 });

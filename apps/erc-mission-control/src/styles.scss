@@ -118,6 +118,11 @@ input:is([type='text'], [type='email'], [type='password'], :not([type])) {
   }
 }
 
+input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
 input[type='file'] {
   max-width: 100%;
 

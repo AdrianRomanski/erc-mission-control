@@ -77,7 +77,7 @@ runs can be created only together with it. Nothing in an edition can be updated 
 **File**: `competition-gateway.ts`, `schedule-gateway.ts`, `tools/seed-schedule`, e2e fixtures
 
 **Intent**: Import in one transaction that can be retried safely; read the schedule from the current
-edition; seed into the current edition, or a `seed` edition when there is none.
+edition; seed into a `seed` edition, never into an imported one.
 
 ### Success Criteria:
 
@@ -182,8 +182,8 @@ The flat `schedule` collection is no longer read. Nothing is recorded as seeded 
 
 #### Automated
 
-- [x] 3.1 App unit tests and lint pass
-- [x] 3.2 Emulator e2e passes
+- [x] 3.1 App unit tests and lint pass — d5b079c
+- [x] 3.2 Emulator e2e passes — d5b079c
 
 #### Manual
 

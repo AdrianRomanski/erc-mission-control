@@ -20,6 +20,8 @@ import {
 
 export interface ScheduleSnapshot {
   slots: ScheduleSlot[];
+  /** The edition the slots belong to; null when nothing is imported yet. */
+  editionId?: string | null;
   /** True while the slots come from this device's offline cache, not yet confirmed by the server. */
   fromCache: boolean;
 }
@@ -55,7 +57,7 @@ export class ScheduleGateway {
           stopSlots();
           editionId = null;
           // Nothing imported yet, or (from an empty cache) not known yet.
-          next({ slots: [], fromCache: snapshot.metadata.fromCache });
+          next({ slots: [], editionId: null, fromCache: snapshot.metadata.fromCache });
           return;
         }
         if (current !== editionId) {
@@ -94,6 +96,7 @@ export class ScheduleGateway {
       (snapshot) =>
         next({
           slots: snapshot.docs.flatMap((d) => toSlot(d.id, d.data()) ?? []),
+          editionId,
           fromCache: snapshot.metadata.fromCache,
         }),
       (err) => error(err.code),

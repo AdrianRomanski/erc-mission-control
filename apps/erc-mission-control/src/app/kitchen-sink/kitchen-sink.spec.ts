@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { KitchenSink } from './kitchen-sink';
 
 describe('KitchenSink', () => {
   async function render() {
-    await TestBed.configureTestingModule({ imports: [KitchenSink] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [KitchenSink],
+      providers: [provideRouter([])],
+    }).compileComponents();
     const fixture = TestBed.createComponent(KitchenSink);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
@@ -20,6 +24,7 @@ describe('KitchenSink', () => {
     'ks-input-invalid',
     'ks-button-link',
     'ks-file-input',
+    'ks-import-reading',
     'ks-import-unreadable',
     'ks-import-problems',
     'ks-import-preview',

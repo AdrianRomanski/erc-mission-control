@@ -50,13 +50,15 @@ export class CompetitionGateway {
    * Creates the edition with its teams, tasks and runs and makes it the current one, all or
    * nothing. A transaction, not a batch: it fails without a connection instead of queueing an
    * import that would replace the live schedule at some later moment. If a first attempt went
-   * through but its answer was lost, a retry finds the edition and stops there.
+   * through but its answer was lost, a retry finds the edition and stops there. Returns the name the
+   * edition is stored under, which is the first attempt's if the name was changed before a retry.
    */
-  async importEdition({ editionId, name, createdBy, competition }: EditionImport): Promise<void> {
+  async importEdition({ editionId, name, createdBy, competition }: EditionImport): Promise<string> {
     const edition = doc(this.firestore, EDITIONS_COLLECTION, editionId);
-    await runTransaction(this.firestore, async (transaction) => {
-      if ((await transaction.get(edition)).exists()) {
-        return;
+    return runTransaction(this.firestore, async (transaction) => {
+      const stored = await transaction.get(edition);
+      if (stored.exists()) {
+        return String(stored.data()['name']);
       }
       transaction.set(edition, { name, createdAt: serverTimestamp(), createdBy });
       for (const { id, ...team } of competition.teams) {
@@ -80,6 +82,7 @@ export class CompetitionGateway {
         transaction.set(doc(edition, SCHEDULE_SUBCOLLECTION, run.id), slot);
       }
       transaction.set(doc(this.firestore, CURRENT_EDITION_PATH), { editionId, name });
+      return name;
     });
   }
 }

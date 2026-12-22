@@ -58,7 +58,7 @@ describe('parseCompetition', () => {
       { ruleId: 'O/PRB-110', type: 'penalty', points: -20, maxCount: null, warnAt: 3 },
     ]);
     expect(runs[0]).toEqual({
-      id: '2027-09-10-0900-probing-T01',
+      id: '2027-09-10-0900~probing~T01',
       date: '2027-09-10',
       // 09:00 in Warsaw in September is UTC+2.
       startsAt: new Date('2027-09-10T07:00:00Z'),
@@ -81,7 +81,7 @@ describe('parseCompetition', () => {
       }),
     ).runs;
 
-    expect(run.id).toBe('2027-09-10-0900-probing-T01');
+    expect(run.id).toBe('2027-09-10-0900~probing~T01');
     expect(run.endsAt).toEqual(new Date('2027-09-10T07:30:00Z'));
   });
 
@@ -189,6 +189,24 @@ describe('parseCompetition', () => {
       'Items 4: Requires "O/PRS-010" must be another scored rule in task "probing"',
     ],
     [
+      'requirements in a circle',
+      (r) => (r.items[1][7] = 'O/PRB-050'),
+      'Items 3: Requires "O/PRB-050" leads back to "O/PRB-020"',
+    ],
+    [
+      'a required rule that takes points away',
+      (r) => {
+        r.items[4] = ['probing', 'O/PRS-010', 'Content', 'x', 'manual', -5, null, null, null];
+        r.items[2][7] = 'O/PRS-010';
+      },
+      'Items 4: Requires "O/PRS-010" must be another scored rule',
+    ],
+    [
+      'a thousands separator',
+      (r) => (r.items[0][5] = '1,000'),
+      'Items 2: Points "1,000" is unclear',
+    ],
+    [
       'an impossible date',
       (r) => (r.schedule[0][0] = '2027-02-30'),
       'Schedule 2: Date must be a date',
@@ -222,6 +240,39 @@ describe('parseCompetition', () => {
   ])('rejects %s', (_case, change, expected) => {
     const found = problems(workbook(change));
     expect(found.some((p) => p.startsWith(expected))).toBe(true);
+  });
+
+  it("doesn't report the rows that require a rule with a problem of its own", () => {
+    expect(problems(workbook((r) => (r.items[1][4] = 'per unti')))).toEqual([
+      'Items 3: Type "per unti" must be per unit, yes/no, penalty, manual',
+    ]);
+  });
+
+  it('accepts a decimal comma', () => {
+    const result = parseCompetition(workbook((r) => (r.items[0][5] = '0,125')));
+
+    expect(result.ok && result.competition.tasks[0].items[0].points).toBe(0.125);
+  });
+
+  it('keeps runs apart when joined ids would look the same', () => {
+    const result = parseCompetition(
+      workbook((r) => {
+        r.teams = [
+          ['b-c', 'One', 'Poland'],
+          ['c', 'Two', 'Poland'],
+        ];
+        r.tasks = [
+          ['a', 'A', null],
+          ['a-b', 'AB', null],
+        ];
+        r.items = ['a', 'a-b'].map((t) => [t, 'R1', 'Rule', 'x', 'manual', 5, null, null, null]);
+        r.schedule = [r.schedule[0], [...r.schedule[0]]];
+        r.schedule[0].splice(3, 2, 'a', 'b-c');
+        r.schedule[1].splice(3, 2, 'a-b', 'c');
+      }),
+    );
+
+    expect(result.ok && result.competition.runs).toHaveLength(2);
   });
 
   it('reports missing sheets and changed headers', () => {
@@ -271,6 +322,13 @@ describe('venueInstant', () => {
 describe('summaries', () => {
   it('adds up the maximum points without penalties', () => {
     expect(parsed().tasks.map(maxTaskPoints)).toEqual([200, 50]);
+  });
+
+  it('adds fractions without a binary tail', () => {
+    const item = { ruleId: 'R', title: '', description: '', type: 'perUnit' as const };
+    const items = [{ ...item, points: 0.7, maxCount: 3, requires: null }];
+
+    expect(maxTaskPoints({ id: 't', name: 'T', timeDeductions: [], items })).toBe(2.1);
   });
 
   it('lists each judge once, by name', () => {

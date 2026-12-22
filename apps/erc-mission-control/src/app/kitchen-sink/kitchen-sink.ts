@@ -5,18 +5,18 @@ import { Button } from '../ui/button';
 import { Loader } from '../ui/loader';
 import { Page } from '../ui/page';
 import { KS_COMPETITION, KS_COMPETITION_NO_RUNS, KS_PROBLEMS } from './import-state';
+import { KsImportReading } from './import-reading';
 import { KsScheduleState, type ScheduleStateName } from './schedule-state';
 
 /**
  * Dev/emulator-only page (`/__kitchen-sink`) that shows every shared component and input
  * state at once, plus every state of the home day schedule and the
- * competition import: review evidence and the screenshot
- * gate's target. Registered only through
+ * competition import: review evidence and the screenshot gate's target. Registered only through
  * `kitchen-sink.routes.emulator.ts`, so it never enters the production build.
  */
 @Component({
   selector: 'app-kitchen-sink',
-  imports: [Button, ImportPreview, ImportProblems, KsScheduleState, Loader, Page],
+  imports: [Button, ImportPreview, ImportProblems, KsImportReading, KsScheduleState, Loader, Page],
   templateUrl: './kitchen-sink.html',
   styleUrl: './kitchen-sink.scss',
 })

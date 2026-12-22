@@ -228,6 +228,8 @@ const MAX_TEXT = 300;
 const MAX_DESCRIPTION = 5_000;
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+/** "1,000" typed as text: one thousand in English, exactly one in Polish. */
+const THOUSANDS = /^[-−]?[1-9]\d{0,2}(,\d{3})+$/;
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 const EXCEL_ERROR = /^#(REF!|N\/A|NAME\?|VALUE!|DIV\/0!|NUM!|NULL!)$/;
 
@@ -308,6 +310,11 @@ class Row<K extends string> {
     const text = this.text(key);
     if (text === '') {
       return null;
+    }
+    if (THOUSANDS.test(text)) {
+      return this.fail(
+        `${this.columns[key].header} "${text}" is unclear; write it without a thousands separator`,
+      );
     }
     const value = Number(text.replace(',', '.').replace('−', '-'));
     return Number.isFinite(value)
@@ -475,6 +482,8 @@ function readItems(
 ): void {
   const seen = new Set<string>();
   const tasksWithRows = new Set<string>();
+  /** Rules whose row has a problem of its own, so the rows that need them aren't reported too. */
+  const unreadable = new Set<string>();
   const requirements: { row: RowOf<'items'>; task: CompetitionTask; ruleId: string }[] = [];
 
   for (const row of rows) {
@@ -490,6 +499,7 @@ function readItems(
     }
     const item = readItem(row, ruleId);
     if (!item || !task) {
+      unreadable.add(`${taskId}\n${ruleId}`);
       continue;
     }
     task.items.push(item);
@@ -500,9 +510,14 @@ function readItems(
 
   for (const { row, task, ruleId } of requirements) {
     const required = task.items.find((item) => item.ruleId === ruleId);
-    const self = cellText(row.raw('ruleId')) === ruleId;
-    if (self || !required || required.type === 'penalty') {
+    const self = cellText(row.raw('ruleId'));
+    if (!required && unreadable.has(`${task.id}\n${ruleId}`)) {
+      continue;
+    }
+    if (self === ruleId || !required || required.type === 'penalty' || required.points < 0) {
       row.fail(`Requires "${ruleId}" must be another scored rule in task "${task.id}"`);
+    } else if (requiresItself(self, task)) {
+      row.fail(`Requires "${ruleId}" leads back to "${self}", so neither could be scored`);
     }
   }
   for (const task of tasks.values()) {
@@ -513,6 +528,22 @@ function readItems(
       problems.add('items', null, `Task "${task.id}" has more than ${MAX_ITEMS_PER_TASK} items`);
     }
   }
+}
+
+/** Follows the chain of required rules from one rule and says whether it comes back to it. */
+function requiresItself(ruleId: string, task: CompetitionTask): boolean {
+  const next = (id: string): string | null => {
+    const item = task.items.find((i) => i.ruleId === id);
+    return item && 'requires' in item ? item.requires : null;
+  };
+  const visited = new Set<string>();
+  for (let id = next(ruleId); id && !visited.has(id); id = next(id)) {
+    if (id === ruleId) {
+      return true;
+    }
+    visited.add(id);
+  }
+  return false;
 }
 
 function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
@@ -606,7 +637,8 @@ function readRuns(
     if (!row.valid || !date || !start || !end || !task || !team) {
       continue;
     }
-    const id = `${date}-${start.replace(':', '')}-${task.id}-${team.id}`;
+    // "~" can't be in an id, so two different runs never get the same one.
+    const id = `${date}-${start.replace(':', '')}~${task.id}~${team.id}`;
     if (!addUnique(seen, id)) {
       row.fail(`Team "${teamId}" already has this task at this time`);
       continue;
@@ -754,10 +786,12 @@ function venueOffset(instant: number): number {
 
 /** The most points a team can get in a task. */
 export function maxTaskPoints(task: CompetitionTask): number {
-  return task.items.reduce((sum, item) => {
+  const total = task.items.reduce((sum, item) => {
     const max = item.type === 'perUnit' ? item.points * item.maxCount : item.points;
     return sum + Math.max(0, max);
   }, 0);
+  // Adding fractions in binary leaves tails such as 2.0999999999999996.
+  return Number(total.toFixed(6));
 }
 
 /** Each judge in the schedule once, by name. */

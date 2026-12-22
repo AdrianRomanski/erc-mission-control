@@ -16,6 +16,8 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `apps/erc-mission-control-e2e/` — Playwright tests (`src/*.spec.ts`, @apps/erc-mission-control-e2e/playwright.config.mts).
 - `apps/functions/` — Cloud Functions (2nd gen, `europe-central2`), bundled by esbuild into `dist/apps/functions`, which is the folder `firebase deploy` ships (@firebase.json `functions`).
 - `context/foundation/` — PRD, tech stack, health check; read these before planning features.
+- `context/private/` — real competition data (gitignored). Read it for rules and formulas; never commit it or copy names from it.
+- Competition data lives in `editions/{id}` (`teams`, `tasks`, `schedule`) with `config/currentEdition` pointing at the live one. The template, item types and parser are in `libs/data-access/src/lib/competition.ts`; change the template only there.
 - `src/app/nx-welcome.ts` is generator boilerplate; replace it rather than extending it.
 
 ## Build, Test, and Development Commands
@@ -30,7 +32,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `npx nx test functions` — unit tests, then an emulator smoke test of the built bundle (Functions emulator on port 5101, @firebase.functions-test.json). Needs Java 21+.
 - `npx nx test seed-judges` — seed script tests inside a short-lived Auth emulator (port 9299, @firebase.seed-test.json). The offline e2e uses Auth 9190 / Firestore 8180 (@firebase.e2e.json); each emulator config pins its own hub/logging ports so suites can run in parallel.
 - `npx nx test seed-schedule` — schedule seed tests inside a short-lived Firestore emulator (port 8290, @firebase.seed-schedule-test.json).
-- `npx nx run seed-schedule:seed -- --file=<file> [--emulator [--date=YYYY-MM-DD] | --project=erc-mission-control --date=YYYY-MM-DD]` — replace one day of the `schedule` collection (S-07) until competition import (S-08). Times are `HH:MM` local to the machine (set `TZ=Europe/Warsaw` for the venue); real files are `tools/seed-schedule/*.local.json` (gitignored). Production needs owner approval, like every production write.
+- `npx nx run seed-schedule:seed -- --file=<file> [--emulator [--date=YYYY-MM-DD] | --project=erc-mission-control --date=YYYY-MM-DD]` — replace one day of the `seed` edition's schedule (S-07), for local data; it refuses once a competition was imported (S-08, `/competition/import`). Times are `HH:MM` local to the machine (set `TZ=Europe/Warsaw` for the venue); real files are `tools/seed-schedule/*.local.json` (gitignored). Production needs owner approval, like every production write.
 - `npx nx run seed-judges:seed -- --file=<file> [--emulator | --project=erc-mission-control]` — create/update judge accounts and their `role` claim (`judge` | `taskMainJudge` | `headJudge`). Flags go after `--` (a bare `--project` is taken by Nx). Production needs ADC with quota project `erc-mission-control`; real seed files are `tools/seed-judges/*.local.json` (gitignored, GDPR) and production sign-up is disabled, so this is the only way to create accounts until S-10.
 - `npx firebase deploy --only functions --project erc-mission-control --non-interactive` — production deploy of Cloud Functions. Manual and requires explicit owner approval; record each deploy in @context/deployment/deploy-plan.md.
 - `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive` — production deploy of the app (predeploy builds it) and the rules. Same approval and record-keeping rule as Functions.
@@ -49,7 +51,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 
 - Tokens live in `apps/erc-mission-control/src/styles.scss` (`:root`, role names such as `--color-text`); values and rationale in @context/foundation/ui-tokens.md. Add a token there rather than a colour in a component.
 - No literal colours (`#hex`, `rgb[a](`, `hsl[a](`, `oklch(`) in `src/app/**` styles, `style` bindings (templates and `host:`) or `styles:` — `ui-literals:check` runs before `lint` and fails it.
-- Shared components live in `apps/erc-mission-control/src/app/ui/`. Check there before creating a component; add new shared pieces there as attribute-selector components on native elements (`button[appButton]`, `main[appPage]`).
+- Shared components live in `apps/erc-mission-control/src/app/ui/`. Check there before creating a component; add new shared pieces there as attribute-selector components on native elements (`button[appButton]`, `a[appButton]`, `main[appPage]`).
 - Every shared component gets a row in the kitchen sink, `/__kitchen-sink` (development and emulator builds only). A view's non-happy states (loading, empty, error, offline) go there too, fed by a fake data source and a fixed clock (pattern: `kitchen-sink/schedule-state.ts`).
 - Focus-visible, disabled and error states come from tokens, never per-view overrides.
 - Screenshot gate: `apps/erc-mission-control-offline-e2e/src/visual.spec.ts`. Update a baseline only with an explained visual delta.

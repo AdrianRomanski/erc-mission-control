@@ -50,6 +50,8 @@ export class CompetitionImport {
   private readonly doneHeading = viewChild<ElementRef<HTMLElement>>('doneHeading');
   /** Bumped on every chosen file, so a slow read never overwrites a newer one. */
   private generation = 0;
+  /** An attempt that failed without a clear answer; it may still have gone through. */
+  private unconfirmed: { editionId: string; content: string } | null = null;
 
   constructor() {
     // The form that had the focus is gone; move it to the result, which also reads it out.
@@ -103,7 +105,7 @@ export class CompetitionImport {
             kind: 'preview',
             fileName: file.name,
             competition: result.competition,
-            editionId: this.gateway.newEditionId(),
+            editionId: this.editionIdFor(result.competition),
             importing: false,
             error: null,
           }
@@ -117,19 +119,32 @@ export class CompetitionImport {
     }
   }
 
+  /** The same content chosen again after a failed attempt is a retry, not a second edition. */
+  private editionIdFor(competition: Competition): string {
+    return this.unconfirmed?.content === JSON.stringify(competition)
+      ? this.unconfirmed.editionId
+      : this.gateway.newEditionId();
+  }
+
   protected async import(name: string): Promise<void> {
     const preview = this.state();
     const user = this.session.user();
-    if (preview.kind !== 'preview' || preview.importing || !user) {
+    if (preview.kind !== 'preview' || preview.importing) {
+      return;
+    }
+    if (!user) {
+      this.state.set({ ...preview, error: 'You are signed out. Sign in again to import.' });
       return;
     }
     const { competition, editionId } = preview;
     this.state.set({ ...preview, importing: true, error: null });
     try {
-      await this.gateway.importEdition({ editionId, name, createdBy: user.uid, competition });
-      this.state.set({ kind: 'done', name });
+      const edition = { editionId, name, createdBy: user.uid, competition };
+      const storedName = await this.gateway.importEdition(edition);
+      this.state.set({ kind: 'done', name: storedName });
     } catch (error) {
       console.error('competition import failed', error);
+      this.unconfirmed = { editionId, content: JSON.stringify(competition) };
       this.state.set({ ...preview, importing: false, error: importErrorMessage(error) });
     }
   }

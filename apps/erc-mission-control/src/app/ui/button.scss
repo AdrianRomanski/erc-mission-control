@@ -1,0 +1,36 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--control-min-height);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+:host(.app-button--primary) {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+:host(.app-button--secondary) {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+:host(.app-button--quiet) {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+:host(.app-button--block) {
+  display: flex;
+  width: 100%;
+}

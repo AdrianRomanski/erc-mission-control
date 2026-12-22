@@ -594,28 +594,28 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npx nx test erc-mission-control`
-- [x] 1.2 Production build passes within budgets: `npx nx build erc-mission-control`
-- [x] 1.3 No `#hex`, `rgb(` or `hsl(` outside the `:root` block in `styles.scss`
+- [x] 1.1 Unit tests pass: `npx nx test erc-mission-control` — b7b2236
+- [x] 1.2 Production build passes within budgets: `npx nx build erc-mission-control` — b7b2236
+- [x] 1.3 No `#hex`, `rgb(` or `hsl(` outside the `:root` block in `styles.scss` — b7b2236
 
 #### Manual
 
-- [x] 1.4 Login, home and no-access at desktop and 390 px: no 8 px body frame, sans-serif everywhere
-- [x] 1.5 Every colour token's contrast is recorded in `tokens.md`
+- [x] 1.4 Login, home and no-access at desktop and 390 px: no 8 px body frame, sans-serif everywhere — b7b2236
+- [x] 1.5 Every colour token's contrast is recorded in `tokens.md` — b7b2236
 
 ### Phase 2: Shared components and kitchen sink
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass, including the new specs
-- [ ] 2.2 Production build passes and has no kitchen-sink chunk
-- [ ] 2.3 Emulator build passes
-- [ ] 2.4 Lint passes
+- [x] 2.1 Unit tests pass, including the new specs
+- [x] 2.2 Production build passes and has no kitchen-sink chunk
+- [x] 2.3 Emulator build passes
+- [x] 2.4 Lint passes
 
 #### Manual
 
-- [ ] 2.5 `/__kitchen-sink` renders every row at desktop and 390 px
-- [ ] 2.6 `/__kitchen-sink` is not reachable in the production build
+- [x] 2.5 `/__kitchen-sink` renders every row at desktop and 390 px
+- [x] 2.6 `/__kitchen-sink` is not reachable in the production build
 
 ### Phase 3: Migrate the three views
 

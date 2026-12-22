@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+:host(.app-page--narrow) {
+  max-width: 24rem;
+}
+
+:host(.app-page--wide) {
+  max-width: 40rem;
+}

@@ -1,0 +1,47 @@
+<main appPage width="wide">
+  <h1>Kitchen sink</h1>
+
+  <div class="ks__row" data-testid="ks-buttons">
+    <h2>Button</h2>
+    <div class="ks__examples">
+      <button appButton type="button" data-testid="ks-button-primary">Primary</button>
+      <button appButton type="button" disabled>Primary disabled</button>
+      <button appButton type="button" variant="secondary">Secondary</button>
+      <button appButton type="button" variant="secondary" disabled>Secondary disabled</button>
+      <button appButton type="button" variant="quiet">Quiet</button>
+      <button appButton type="button" variant="quiet" disabled>Quiet disabled</button>
+    </div>
+    <h3>Loading</h3>
+    <button appButton type="submit" block disabled data-testid="ks-button-loading">
+      Signing in…
+    </button>
+  </div>
+
+  <div class="ks__row" data-testid="ks-inputs">
+    <h2>Text input</h2>
+    <div class="ks__field">
+      <label for="ks-input-default">Default</label>
+      <input id="ks-input-default" type="email" placeholder="judge@example.com" />
+    </div>
+    <div class="ks__field">
+      <label for="ks-input-disabled">Disabled</label>
+      <input id="ks-input-disabled" type="email" value="judge@example.com" disabled />
+    </div>
+    <div class="ks__field">
+      <label for="ks-input-invalid">Invalid</label>
+      <input
+        id="ks-input-invalid"
+        type="email"
+        value="not-an-email"
+        aria-invalid="true"
+        aria-describedby="ks-input-invalid-hint"
+      />
+      <small id="ks-input-invalid-hint" class="ks__hint">Enter a valid email.</small>
+    </div>
+  </div>
+
+  <div class="ks__row" data-testid="ks-form-error">
+    <h2>Form error</h2>
+    <p class="ks__error" role="alert">Wrong email or password.</p>
+  </div>
+</main>

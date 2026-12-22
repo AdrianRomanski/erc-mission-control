@@ -417,8 +417,8 @@ this change can be edited.
 
 #### Automated
 
-- [ ] 1.1 Library tests pass, including sample → rows → parser giving the same competition
-- [ ] 1.2 Import unit tests still pass
+- [x] 1.1 Library tests pass, including sample → rows → parser giving the same competition — 687026b
+- [x] 1.2 Import unit tests still pass — 687026b
 
 ### Phase 2: Editing in Firestore
 

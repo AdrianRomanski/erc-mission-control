@@ -306,7 +306,7 @@ warning).
 
 #### Automated
 
-- [x] 4.1 Format check passes on the changed docs
+- [x] 4.1 Format check passes on the changed docs — 6dcd32c
 
 #### Manual
 

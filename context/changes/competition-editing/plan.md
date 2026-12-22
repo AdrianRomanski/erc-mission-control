@@ -424,9 +424,9 @@ this change can be edited.
 
 #### Automated
 
-- [ ] 2.1 Rules tests pass, including the e2e copy check
-- [ ] 2.2 App unit tests pass
-- [ ] 2.3 Seed tests still pass
+- [x] 2.1 Rules tests pass, including the e2e copy check — bf477e0
+- [x] 2.2 App unit tests pass — bf477e0
+- [x] 2.3 Seed tests still pass — bf477e0
 
 ### Phase 3: Edit view
 

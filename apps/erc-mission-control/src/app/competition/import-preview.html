@@ -66,7 +66,12 @@
   }
 
   <form novalidate (submit)="submit($event)">
-    <div class="preview__field">
+    <div
+      appField
+      #nameField="appField"
+      name="edition-name"
+      [error]="nameMissing() ? 'Enter a name for this edition.' : null"
+    >
       <label for="edition-name">Edition name</label>
       <input
         #nameInput
@@ -79,14 +84,9 @@
         [value]="name()"
         [disabled]="importing()"
         [attr.aria-invalid]="nameMissing() ? 'true' : null"
-        [attr.aria-describedby]="nameMissing() ? 'edition-name-hint' : null"
+        [attr.aria-describedby]="nameField.describedBy()"
         (input)="setName(nameInput.value)"
       />
-      @if (nameMissing()) {
-      <small id="edition-name-hint" class="preview__error" data-testid="edition-name-hint">
-        Enter a name for this edition.
-      </small>
-      }
     </div>
     <p data-testid="preview-replaces">
       Judges will see this edition as soon as it's imported. @if (currentEdition(); as current) {

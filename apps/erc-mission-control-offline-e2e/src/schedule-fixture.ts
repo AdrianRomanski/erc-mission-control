@@ -1,10 +1,19 @@
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { Timestamp, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import {
+  type CellValue,
+  TEMPLATE,
+  parseCompetition,
+} from '../../../libs/data-access/src/lib/competition';
+import { sampleRows } from '../../../libs/data-access/src/lib/competition.sample';
+import {
   CURRENT_EDITION_PATH,
   EDITIONS_COLLECTION,
+  TASKS_SUBCOLLECTION,
+  TEAMS_SUBCOLLECTION,
 } from '../../../libs/data-access/src/lib/editions';
 import { SCHEDULE_SUBCOLLECTION } from '../../../libs/data-access/src/lib/schedule';
+import { toStoredSlot } from '../../../libs/data-access/src/lib/stored-competition';
 
 // Must match firebase.e2e.json and environment.emulator.ts.
 const FIRESTORE_EMULATOR_HOST = '127.0.0.1:8180';
@@ -54,6 +63,46 @@ export async function resetEditions(firestore: Firestore): Promise<void> {
   const { id: editionId, name } = E2E_EDITION;
   await firestore.collection(EDITIONS_COLLECTION).doc(editionId).set({ name });
   await firestore.doc(CURRENT_EDITION_PATH).set({ editionId, name });
+}
+
+/** The day of the sample competition's two runs; in the past, as VISUAL_NOW explains. */
+export const COMPETITION_DAY = '2026-09-10';
+
+/** Starts again with E2E_EDITION holding a whole competition, stored as the import stores it. */
+export async function seedCompetition(firestore: Firestore): Promise<void> {
+  await resetEditions(firestore);
+  const rows = sampleRows();
+  rows.schedule.forEach((row) => (row[0] = COMPETITION_DAY));
+  // Enough teams that finding one matters.
+  for (let n = 3; n <= 40; n++) {
+    rows.teams.push([`T${String(n).padStart(2, '0')}`, `Crater Crew ${n}`, 'Italy, Turin']);
+  }
+  const sheets = Object.fromEntries(
+    (Object.keys(TEMPLATE) as (keyof typeof rows)[]).map((key) => {
+      const header = Object.values(TEMPLATE[key].columns).map((c): CellValue => c.header);
+      return [TEMPLATE[key].name, [header, ...rows[key]]];
+    }),
+  );
+  const result = parseCompetition(sheets);
+  if (!result.ok) {
+    throw new Error(JSON.stringify(result.problems));
+  }
+  const { teams, tasks, runs } = result.competition;
+  const edition = firestore.collection(EDITIONS_COLLECTION).doc(E2E_EDITION.id);
+  const batch = firestore.batch();
+  teams.forEach(({ id, ...team }) =>
+    batch.set(edition.collection(TEAMS_SUBCOLLECTION).doc(id), team),
+  );
+  tasks.forEach(({ id, ...task }, order) =>
+    batch.set(edition.collection(TASKS_SUBCOLLECTION).doc(id), { ...task, order }),
+  );
+  runs.forEach((run) =>
+    batch.set(
+      edition.collection(SCHEDULE_SUBCOLLECTION).doc(run.id),
+      toStoredSlot(run, (date) => Timestamp.fromDate(date)),
+    ),
+  );
+  await batch.commit();
 }
 
 /** Writes (or overwrites) one slot, its times relative to now. */

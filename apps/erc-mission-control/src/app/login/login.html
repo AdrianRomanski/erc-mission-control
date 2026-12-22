@@ -4,7 +4,12 @@
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     @let emailInvalid = form.controls.email.touched && form.controls.email.invalid;
-    <div class="login__field">
+    <div
+      appField
+      #email="appField"
+      name="login-email"
+      [error]="emailInvalid ? 'Enter a valid email.' : null"
+    >
       <label for="login-email-input">Email</label>
       <input
         id="login-email-input"
@@ -13,16 +18,18 @@
         autocomplete="username"
         inputmode="email"
         [attr.aria-invalid]="emailInvalid ? 'true' : null"
-        [attr.aria-describedby]="emailInvalid ? 'login-email-hint' : null"
+        [attr.aria-describedby]="email.describedBy()"
         data-testid="login-email"
       />
-      @if (emailInvalid) {
-      <small id="login-email-hint" class="login__hint">Enter a valid email.</small>
-      }
     </div>
 
     @let passwordInvalid = form.controls.password.touched && form.controls.password.invalid;
-    <div class="login__field">
+    <div
+      appField
+      #password="appField"
+      name="login-password"
+      [error]="passwordInvalid ? 'Enter your password.' : null"
+    >
       <label for="login-password-input">Password</label>
       <input
         id="login-password-input"
@@ -30,12 +37,9 @@
         formControlName="password"
         autocomplete="current-password"
         [attr.aria-invalid]="passwordInvalid ? 'true' : null"
-        [attr.aria-describedby]="passwordInvalid ? 'login-password-hint' : null"
+        [attr.aria-describedby]="password.describedBy()"
         data-testid="login-password"
       />
-      @if (passwordInvalid) {
-      <small id="login-password-hint" class="login__hint">Enter your password.</small>
-      }
     </div>
 
     @if (error(); as message) {

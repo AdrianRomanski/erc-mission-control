@@ -34,11 +34,16 @@
   } @case ('headJudge') {
   <section class="home__section" data-testid="home-section-headJudge">
     <h2>Competition</h2>
-    <p>Import teams, tasks with their rules, and the schedule from an Excel file.</p>
+    <p>
+      Import teams, tasks with their rules, and the schedule from an Excel file, or correct them.
+    </p>
     <a appButton variant="secondary" routerLink="/competition/import" data-testid="open-import">
       Import competition
     </a>
-    <p>Editing, judge invites, final approval and the results export will appear here.</p>
+    <a appButton variant="secondary" routerLink="/competition/edit" data-testid="open-edit">
+      Edit competition
+    </a>
+    <p>Judge invites, final approval and the results export will appear here.</p>
   </section>
   } }
 </main>

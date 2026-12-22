@@ -6,6 +6,8 @@ import {
   signedInWithoutRole,
   signedOut,
 } from './auth/auth.guards';
+import type { CompetitionEdit } from './competition/competition-edit';
+import { knownEditSection } from './competition/edit-sections';
 import { kitchenSinkRoutes } from './kitchen-sink/kitchen-sink.routes';
 import { syncProbeRoutes } from './sync-probe/sync-probe.routes';
 
@@ -34,6 +36,14 @@ export const appRoutes: Route[] = [
     loadComponent: () =>
       import('./competition/competition-import').then((m) => m.CompetitionImport),
   },
+  { path: 'competition/edit', pathMatch: 'full', redirectTo: 'competition/edit/teams' },
+  {
+    path: 'competition/edit/:section',
+    canMatch: [signedInAsHeadJudge, knownEditSection],
+    canDeactivate: [(page: CompetitionEdit) => page.canLeave()],
+    loadComponent: () => import('./competition/competition-edit').then((m) => m.CompetitionEdit),
+  },
+  { path: 'competition/edit/:unknown', redirectTo: 'competition/edit/teams' },
   // Shared-component review page; non-empty only in the `development` and `emulator` builds.
   ...kitchenSinkRoutes,
   { path: '**', redirectTo: '' },

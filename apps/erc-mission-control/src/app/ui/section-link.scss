@@ -1,0 +1,19 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--control-min-height);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--space-1) solid transparent;
+  text-decoration: none;
+}
+
+:host(:hover) {
+  background: var(--color-primary-tint);
+}
+
+/* Bold and underlined, so the current section isn't shown by colour alone. */
+:host([aria-current='page']) {
+  border-bottom-color: var(--color-primary);
+  font-weight: 600;
+}

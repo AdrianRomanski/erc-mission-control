@@ -1,0 +1,123 @@
+<form novalidate [attr.aria-labelledby]="id + '-heading'" (submit)="submit($event)">
+  <h3 [id]="id + '-heading'">{{ heading() }}</h3>
+  @if (note(); as note) {
+  <p data-testid="edit-note">{{ note }}</p>
+  } @for (field of fields(); track field.column) { @if (field.kind === 'fixed') {
+  <div class="form__fixed">
+    <span>{{ field.label }}</span>
+    <strong [attr.data-testid]="'fixed-' + field.column">{{ fixedText(field) }}</strong>
+  </div>
+  } @else {
+  <div appField #described="appField" [name]="field.id" [help]="help(field)" [error]="field.error">
+    <label [for]="field.id">
+      {{ field.label }} @if (!field.required) {
+      <span class="form__optional">(optional)</span>
+      }
+    </label>
+    @switch (field.kind) { @case ('select') {
+    <select
+      #control
+      [id]="field.id"
+      [disabled]="saving()"
+      [attr.aria-invalid]="field.error ? 'true' : null"
+      [attr.aria-describedby]="described.describedBy()"
+      [attr.data-testid]="'field-' + field.column"
+      (change)="set(field, control.value)"
+    >
+      @for (option of field.options; track option.value) {
+      <option [value]="option.value" [selected]="option.value === value(field)">
+        {{ option.label }}
+      </option>
+      }
+    </select>
+    } @case ('textarea') {
+    <textarea
+      #control
+      rows="6"
+      [id]="field.id"
+      [value]="value(field)"
+      [disabled]="saving()"
+      [attr.aria-invalid]="field.error ? 'true' : null"
+      [attr.aria-describedby]="described.describedBy()"
+      [attr.data-testid]="'field-' + field.column"
+      (input)="set(field, control.value)"
+    ></textarea>
+    } @default {
+    <input
+      #control
+      autocomplete="off"
+      [type]="field.kind"
+      [id]="field.id"
+      [value]="value(field)"
+      [disabled]="saving()"
+      [attr.aria-invalid]="field.error ? 'true' : null"
+      [attr.aria-describedby]="described.describedBy()"
+      [attr.data-testid]="'field-' + field.column"
+      (input)="set(field, control.value)"
+    />
+    } }
+  </div>
+  } }
+
+  <div class="form__alert" role="alert" data-testid="edit-alert">
+    @for (problem of otherProblems(); track $index) {
+    <p>@if (problem.where) {<strong>{{ problem.where }}:</strong>} {{ problem.message }}.</p>
+    } @if (failure(); as failure) {
+    <p>{{ failure }}</p>
+    } @if (conflict()) {
+    <p>Someone else changed this meanwhile. Your change was not saved. Stored now:</p>
+    <ul>
+      @for (change of conflicts(); track change.label) {
+      <li>{{ change.label }}: {{ change.value }}</li>
+      }
+    </ul>
+    } @if (blocked(); as blocked) {
+    <p>{{ blocked.message }}</p>
+    }
+  </div>
+
+  <div class="form__actions">
+    @if (blocked(); as blocked) {
+    <button appButton type="button" data-testid="edit-leave" (click)="cancelled.emit()">
+      {{ blocked.action }}
+    </button>
+    } @else { @if (conflict()) {
+    <button appButton type="button" data-testid="edit-latest" (click)="loadLatest()">
+      Load the latest version
+    </button>
+    } @else {
+    <button appButton type="submit" data-testid="edit-save" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+    }
+    <button
+      appButton
+      variant="secondary"
+      type="button"
+      data-testid="edit-cancel"
+      [disabled]="saving()"
+      (click)="cancelled.emit()"
+    >
+      Cancel
+    </button>
+    @if (removable() && !conflict() && !removeRefusal()) {
+    <button
+      appButton
+      variant="quiet"
+      type="button"
+      class="form__remove"
+      data-testid="edit-remove"
+      [disabled]="saving()"
+      (click)="removed.emit()"
+    >
+      Delete
+    </button>
+    } }
+  </div>
+  <p class="form__status" role="status" data-testid="edit-waiting">
+    @if (saving() && waiting()) { Waiting for a connection… }
+  </p>
+  @if (removable() && removeRefusal(); as reason) {
+  <p class="form__status" data-testid="edit-remove-refusal">Can't be deleted. {{ reason }}.</p>
+  }
+</form>

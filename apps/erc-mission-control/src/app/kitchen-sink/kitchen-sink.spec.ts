@@ -30,6 +30,23 @@ describe('KitchenSink', () => {
     'ks-import-preview',
     'ks-import-importing',
     'ks-import-failed',
+    'ks-select',
+    'ks-field',
+    'ks-section-link',
+    ...['loading', 'error', 'none', 'teams', 'no-match', 'tasks', 'schedule', 'no-runs'].map(
+      (state) => `ks-edit-${state}`,
+    ),
+    ...[
+      'change',
+      'add-item',
+      'add-run',
+      'judge',
+      'failed',
+      'unconfirmed',
+      'conflict',
+      'deleted',
+      'edition',
+    ].map((state) => `ks-edit-form-${state}`),
   ])('renders %s', async (testId) => {
     const el = await render();
 
@@ -94,6 +111,30 @@ describe('KitchenSink', () => {
     expect(
       row?.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim(),
     ).toBe(text);
+  });
+
+  it.each([
+    ['error', 'edit-load-error', "The competition couldn't be loaded."],
+    ['none', 'edit-none', 'There is no imported competition'],
+    ['no-match', 'edit-empty', 'No team matches.'],
+    ['no-runs', 'edit-empty', 'No runs yet.'],
+    ['tasks', 'edit-list-items', 'O/PRB-050 Finish line'],
+    ['schedule', 'edit-list-schedule', '09:00–09:30 Rover Team Alpha'],
+  ])('shows the competition editing in the %s state', async (state, testId, text) => {
+    const el = await render();
+
+    // The fake load answers a moment after the page is stable.
+    await vi.waitFor(() => {
+      const part = el.querySelector(`[data-testid="ks-edit-${state}"] [data-testid="${testId}"]`);
+      expect(part?.textContent?.replace(/\s+/g, ' ') ?? '').toContain(text);
+    });
+  });
+
+  it('gives every form field its own id, so each label belongs to one control', async () => {
+    const el = await render();
+
+    const ids = [...el.querySelectorAll('app-edit-form [id]')].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('names the gate-driven hover and focus targets in the legend', async () => {

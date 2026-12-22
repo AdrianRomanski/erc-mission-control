@@ -636,29 +636,29 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Automated
 
-- [x] 4.1 Unit tests pass, including the new login and app cases
-- [x] 4.2 Hardcoded-value scan over `src/app` still returns 0
-- [x] 4.3 Production build passes
-- [x] 4.4 Offline e2e passes, including the reload-without-`/login` tests
+- [x] 4.1 Unit tests pass, including the new login and app cases — 81d4fa2
+- [x] 4.2 Hardcoded-value scan over `src/app` still returns 0 — 81d4fa2
+- [x] 4.3 Production build passes — 81d4fa2
+- [x] 4.4 Offline e2e passes, including the reload-without-`/login` tests — 81d4fa2
 
 #### Manual
 
-- [x] 4.5 Keyboard-only login: tab order and the token focus ring on every control
-- [x] 4.6 After an invalid submit, the email field is named "Email", reported invalid, and described by its hint
-- [x] 4.7 Slow 3G reload of `/` shows the loader with no white flash
-- [x] 4.8 `states.md` has every cell filled
+- [x] 4.5 Keyboard-only login: tab order and the token focus ring on every control — 81d4fa2
+- [x] 4.6 After an invalid submit, the email field is named "Email", reported invalid, and described by its hint — 81d4fa2
+- [x] 4.7 Slow 3G reload of `/` shows the loader with no white flash — 81d4fa2
+- [x] 4.8 `states.md` has every cell filled — 81d4fa2
 
 ### Phase 5: Visual gate
 
 #### Automated
 
-- [ ] 5.1 Offline e2e passes against the committed baselines
-- [ ] 5.2 Baseline files exist for both projects (at least 10 PNGs)
+- [x] 5.1 Offline e2e passes against the committed baselines
+- [x] 5.2 Baseline files exist for both projects (at least 10 PNGs)
 
 #### Manual
 
-- [ ] 5.3 Each baseline image shows the intended state
-- [ ] 5.4 A deliberate one-token change makes the visual spec fail
+- [x] 5.3 Each baseline image shows the intended state
+- [x] 5.4 A deliberate one-token change makes the visual spec fail
 
 ### Phase 6: Guard
 

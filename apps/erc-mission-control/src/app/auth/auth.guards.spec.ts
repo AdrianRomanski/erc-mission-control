@@ -10,7 +10,12 @@ import {
 } from '@angular/router';
 import { JudgeRole } from '@erc-mission-control/data-access';
 import { AuthSession, AuthStatus, SessionUser } from './auth-session';
-import { signedInWithRole, signedInWithoutRole, signedOut } from './auth.guards';
+import {
+  signedInAsHeadJudge,
+  signedInWithRole,
+  signedInWithoutRole,
+  signedOut,
+} from './auth.guards';
 
 describe('auth guards', () => {
   const status = signal<AuthStatus>('loading');
@@ -37,6 +42,24 @@ describe('auth guards', () => {
     ready.mockClear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: AuthSession, useValue: { status, user, ready } }],
+    });
+  });
+
+  describe('signedInAsHeadJudge', () => {
+    it('lets the head judge through', async () => {
+      setState('signedIn', 'headJudge');
+      await expect(run(signedInAsHeadJudge)).resolves.toBe(true);
+      expect(ready).toHaveBeenCalled();
+    });
+
+    it.each(['judge', 'taskMainJudge', null] as const)('sends role %s home', async (role) => {
+      setState('signedIn', role);
+      await expect(run(signedInAsHeadJudge)).resolves.toBe('/');
+    });
+
+    it('sends a signed-out visitor home, which leads to login', async () => {
+      setState('signedOut');
+      await expect(run(signedInAsHeadJudge)).resolves.toBe('/');
     });
   });
 

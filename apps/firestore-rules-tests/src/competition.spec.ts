@@ -16,7 +16,8 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
-import { CURRENT_EDITION_PATH, MAX_DOCUMENTS } from '../../../libs/data-access/src/lib/competition';
+import { MAX_DOCUMENTS } from '../../../libs/data-access/src/lib/competition';
+import { CURRENT_EDITION_PATH } from '../../../libs/data-access/src/lib/editions';
 import { JUDGE_ROLES } from '../../../libs/data-access/src/lib/roles';
 
 const RULES_PATH = resolve(import.meta.dirname, '../../../firestore.rules');

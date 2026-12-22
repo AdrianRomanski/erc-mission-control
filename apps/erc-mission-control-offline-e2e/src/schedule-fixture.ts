@@ -3,7 +3,7 @@ import { Timestamp, getFirestore, type Firestore } from 'firebase-admin/firestor
 import {
   CURRENT_EDITION_PATH,
   EDITIONS_COLLECTION,
-} from '../../../libs/data-access/src/lib/competition';
+} from '../../../libs/data-access/src/lib/editions';
 import { SCHEDULE_SUBCOLLECTION } from '../../../libs/data-access/src/lib/schedule';
 
 // Must match firebase.e2e.json and environment.emulator.ts.

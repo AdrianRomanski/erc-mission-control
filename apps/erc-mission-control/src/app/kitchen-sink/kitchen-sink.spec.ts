@@ -18,6 +18,13 @@ describe('KitchenSink', () => {
     'ks-legend',
     'ks-input-default',
     'ks-input-invalid',
+    'ks-button-link',
+    'ks-file-input',
+    'ks-import-unreadable',
+    'ks-import-problems',
+    'ks-import-preview',
+    'ks-import-importing',
+    'ks-import-failed',
   ])('renders %s', async (testId) => {
     const el = await render();
 

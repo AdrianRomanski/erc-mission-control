@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   CURRENT_EDITION_PATH,
   EDITIONS_COLLECTION,
-} from '../../libs/data-access/src/lib/competition.ts';
+} from '../../libs/data-access/src/lib/editions.ts';
 import { SCHEDULE_SUBCOLLECTION } from '../../libs/data-access/src/lib/schedule.ts';
 import {
   DEMO_PROJECT_ID,

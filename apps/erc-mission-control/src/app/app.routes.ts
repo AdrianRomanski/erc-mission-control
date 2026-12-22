@@ -1,6 +1,11 @@
 import { Route } from '@angular/router';
 import { environment } from '../environments/environment';
-import { signedInWithRole, signedInWithoutRole, signedOut } from './auth/auth.guards';
+import {
+  signedInAsHeadJudge,
+  signedInWithRole,
+  signedInWithoutRole,
+  signedOut,
+} from './auth/auth.guards';
 import { kitchenSinkRoutes } from './kitchen-sink/kitchen-sink.routes';
 import { syncProbeRoutes } from './sync-probe/sync-probe.routes';
 
@@ -22,6 +27,12 @@ export const appRoutes: Route[] = [
     pathMatch: 'full',
     canMatch: [signedInWithRole],
     loadComponent: () => import('./home/home').then((m) => m.Home),
+  },
+  {
+    path: 'competition/import',
+    canMatch: [signedInAsHeadJudge],
+    loadComponent: () =>
+      import('./competition/competition-import').then((m) => m.CompetitionImport),
   },
   // Shared-component review page; non-empty only in the `development` and `emulator` builds.
   ...kitchenSinkRoutes,

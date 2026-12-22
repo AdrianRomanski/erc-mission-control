@@ -118,6 +118,47 @@ input:is([type='text'], [type='email'], [type='password'], :not([type])) {
   }
 }
 
+input[type='file'] {
+  max-width: 100%;
+
+  &::file-selector-button {
+    min-height: var(--control-min-height);
+    margin-right: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  &:hover:not(:disabled)::file-selector-button {
+    background: var(--color-primary-tint);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  &:disabled::file-selector-button {
+    border-color: transparent;
+    background: var(--color-disabled-bg);
+    color: var(--color-disabled-fg);
+    cursor: not-allowed;
+  }
+}
+
+a:not([appButton]) {
+  color: var(--color-primary);
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+}
+
 /*
  * Startup loader. Global (not component-scoped) because the same markup renders twice: as static
  * HTML in index.html before Angular boots, and as <app-loader> (ui/loader.ts) until the first

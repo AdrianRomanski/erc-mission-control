@@ -21,7 +21,7 @@ import { Timestamp, getFirestore, type Firestore } from 'firebase-admin/firestor
 import {
   CURRENT_EDITION_PATH,
   EDITIONS_COLLECTION,
-} from '../../libs/data-access/src/lib/competition.ts';
+} from '../../libs/data-access/src/lib/editions.ts';
 import {
   SCHEDULE_SUBCOLLECTION,
   localDayKey,

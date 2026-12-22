@@ -1,16 +1,7 @@
 // Competition contract: what one edition holds, and the app's fixed import template (FR-001).
-// Shared by the import view, the seed script and the Firestore rules tests.
-// Erasable TypeScript only (no enum, namespace or parameter properties): tools/seed-schedule loads
-// this file through Node's built-in type stripping.
+// Pure: no Angular, no Firebase.
 //
 // Item types follow the Probing scoring outline (context/changes/probing-run-scoring/plan.md).
-
-/** Every import creates one document here; its teams, tasks and runs are subcollections. */
-export const EDITIONS_COLLECTION = 'editions';
-export const TEAMS_SUBCOLLECTION = 'teams';
-export const TASKS_SUBCOLLECTION = 'tasks';
-/** Points at the edition judges work with: `{ editionId, name }`. */
-export const CURRENT_EDITION_PATH = 'config/currentEdition';
 
 /** Schedule times in the template are wall-clock times at the venue. */
 export const VENUE_TIME_ZONE = 'Europe/Warsaw';

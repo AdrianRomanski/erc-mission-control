@@ -1,0 +1,63 @@
+<main appPage width="wide">
+  <a class="import__back" routerLink="/" data-testid="import-back">Back to home</a>
+  <h1>Import competition</h1>
+
+  @if (state(); as state) { @if (state.kind === 'done') {
+  <section data-testid="import-done">
+    <h2 #doneHeading tabindex="-1">"{{ state.name }}" is imported</h2>
+    <p>It is now the current edition, and judges see its schedule.</p>
+    <a appButton routerLink="/" data-testid="import-done-home">Go to home</a>
+  </section>
+  } @else {
+  <section class="import__step">
+    <h2>1. Fill in the template</h2>
+    <p>
+      One Excel file for teams, tasks with their rules, and the schedule. Its Guide sheet explains
+      every column.
+    </p>
+    <button
+      appButton
+      variant="secondary"
+      type="button"
+      data-testid="template-download"
+      (click)="downloadTemplate()"
+    >
+      Download template
+    </button>
+  </section>
+
+  <section class="import__step">
+    <h2><label for="import-file">2. Choose the filled-in file</label></h2>
+    <p id="import-file-help">Nothing is imported until you confirm it in the next step.</p>
+    <input
+      #file
+      id="import-file"
+      type="file"
+      accept=".xlsx"
+      aria-describedby="import-file-help"
+      data-testid="import-file"
+      [disabled]="state.kind === 'reading' || (state.kind === 'preview' && state.importing)"
+      (change)="choose(file)"
+    />
+  </section>
+
+  @switch (state.kind) { @case ('reading') {
+  <p role="status" data-testid="import-reading">Checking the file…</p>
+  } @case ('rejected') {
+  <app-import-problems
+    [fileName]="state.fileName"
+    [message]="state.message"
+    [problems]="state.problems"
+  />
+  } @case ('preview') {
+  <p class="import__ok" role="status" data-testid="import-ok">No problems found in the file.</p>
+  <app-import-preview
+    [fileName]="state.fileName"
+    [competition]="state.competition"
+    [currentEdition]="currentEdition()"
+    [importing]="state.importing"
+    [error]="state.error"
+    (confirmed)="import($event)"
+  />
+  } } } }
+</main>

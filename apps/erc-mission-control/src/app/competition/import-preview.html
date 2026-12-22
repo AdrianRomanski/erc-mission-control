@@ -1,0 +1,100 @@
+<section aria-labelledby="import-preview-heading" data-testid="import-preview">
+  <h2 id="import-preview-heading">Check before importing</h2>
+  <p class="preview__file">{{ fileName() }}</p>
+  <dl class="preview__counts">
+    <div>
+      <dt>Teams</dt>
+      <dd data-testid="preview-teams">{{ competition().teams.length }}</dd>
+    </div>
+    <div>
+      <dt>Tasks</dt>
+      <dd data-testid="preview-tasks">{{ tasks().length }}</dd>
+    </div>
+    <div>
+      <dt>Runs</dt>
+      <dd data-testid="preview-runs">{{ competition().runs.length }}</dd>
+    </div>
+    <div>
+      <dt>Judges</dt>
+      <dd data-testid="preview-judges">{{ judges().length }}</dd>
+    </div>
+  </dl>
+
+  <h3>Tasks</h3>
+  <ul>
+    @for (task of tasks(); track task.id) {
+    <li>
+      <span>{{ task.name }}</span>
+      <span class="preview__detail">
+        {{ task.items }} {{ task.items === 1 ? 'item' : 'items' }}, max {{ task.points }} points
+      </span>
+    </li>
+    }
+  </ul>
+
+  <h3>Schedule</h3>
+  @if (days().length === 0) {
+  <p data-testid="preview-no-runs">This file has no runs, so judges will see an empty schedule.</p>
+  } @else {
+  <ul>
+    @for (day of days(); track day.date) {
+    <li>
+      <span>{{ day.date }}</span>
+      <span class="preview__detail">{{ day.runs }} {{ day.runs === 1 ? 'run' : 'runs' }}</span>
+    </li>
+    }
+  </ul>
+  <p class="preview__detail">Times are venue time ({{ timeZone }}).</p>
+  @if (singleJudgeRuns(); as count) {
+  <p data-testid="preview-single-judge">
+    {{ count }} {{ count === 1 ? 'run has' : 'runs have' }} only one judge.
+  </p>
+  }
+
+  <h3>Judges</h3>
+  <p class="preview__detail">
+    A judge sees their runs only if this is the email they sign in with.
+  </p>
+  <ul>
+    @for (judge of judges(); track judge.email) {
+    <li>
+      <span>{{ judge.name }}</span>
+      <span class="preview__detail">{{ judge.email }}</span>
+    </li>
+    }
+  </ul>
+  }
+
+  <form novalidate (submit)="submit($event)">
+    <label for="edition-name">Edition name</label>
+    <input
+      #nameInput
+      id="edition-name"
+      type="text"
+      placeholder="ERC 2027"
+      autocomplete="off"
+      data-testid="edition-name"
+      [attr.maxlength]="maxName"
+      [value]="name()"
+      [disabled]="importing()"
+      [attr.aria-invalid]="nameMissing()"
+      [attr.aria-describedby]="nameMissing() ? 'edition-name-hint' : null"
+      (input)="setName(nameInput.value)"
+    />
+    @if (nameMissing()) {
+    <small id="edition-name-hint" class="preview__error" data-testid="edition-name-hint">
+      Enter a name for this edition.
+    </small>
+    }
+    <p data-testid="preview-replaces">
+      Judges will see this edition as soon as it's imported. @if (currentEdition(); as current) {
+      "{{ current }}" stays stored, unchanged. }
+    </p>
+    @if (error(); as error) {
+    <p class="preview__error" role="alert" data-testid="import-error">{{ error }}</p>
+    }
+    <button appButton type="submit" block data-testid="import-confirm" [disabled]="importing()">
+      {{ importing() ? 'Importing…' : 'Import edition' }}
+    </button>
+  </form>
+</section>

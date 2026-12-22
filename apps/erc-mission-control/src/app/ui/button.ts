@@ -3,11 +3,11 @@ import { Component, booleanAttribute, input } from '@angular/core';
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet';
 
 /**
- * The app's one button. Applied to a native `<button>` so `type`, `disabled`, form submission
+ * The app's one button, for a native `<button>`, or an `<a>` that navigates. Native, so `type`, `disabled`, form submission
  * and `data-testid` stay on the element the consumer writes; this component never binds them.
  */
 @Component({
-  selector: 'button[appButton]',
+  selector: 'button[appButton], a[appButton]',
   template: '<ng-content />',
   styleUrl: './button.scss',
   host: {

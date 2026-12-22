@@ -42,4 +42,8 @@ h1 {
   p {
     margin: 0;
   }
+
+  a {
+    margin: var(--space-3) 0;
+  }
 }

@@ -3,6 +3,8 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
 
 const isCI = !!process.env['CI'];
+/** Replaces the current edition every other spec reads, so it runs after them, one engine at a time. */
+const IMPORT_SPEC = /competition-import\.spec\.ts/;
 
 /**
  * Emulator e2e (offline sync + sign-in): runs the emulator build of the app (port 4300)
@@ -46,10 +48,26 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: IMPORT_SPEC,
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'mobile-webkit',
+      testIgnore: IMPORT_SPEC,
+      use: { ...devices['iPhone 13'] },
+    },
+    {
+      name: 'import-chromium',
+      testMatch: IMPORT_SPEC,
+      dependencies: ['chromium', 'mobile-webkit'],
+      fullyParallel: false,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'import-mobile-webkit',
+      testMatch: IMPORT_SPEC,
+      dependencies: ['import-chromium'],
+      fullyParallel: false,
       use: { ...devices['iPhone 13'] },
     },
   ],

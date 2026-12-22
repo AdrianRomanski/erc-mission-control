@@ -1,13 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import {
   CURRENT_EDITION_PATH,
-  type Competition,
   EDITIONS_COLLECTION,
   SCHEDULE_SUBCOLLECTION,
   type StoredSlot,
   TASKS_SUBCOLLECTION,
   TEAMS_SUBCOLLECTION,
 } from '@erc-mission-control/data-access';
+import type { Competition } from '@erc-mission-control/data-access';
 import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
 import {
   Timestamp,

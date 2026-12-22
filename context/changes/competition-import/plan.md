@@ -167,23 +167,23 @@ The flat `schedule` collection is no longer read. Nothing is recorded as seeded 
 
 #### Automated
 
-- [ ] 1.1 Library and app unit tests pass
-- [ ] 1.2 A template re-saved by LibreOffice parses to the same competition
+- [x] 1.1 Library and app unit tests pass — 6a3df1c
+- [x] 1.2 A template re-saved by LibreOffice parses to the same competition — 6a3df1c
 
 ### Phase 2: Editions in Firestore
 
 #### Automated
 
-- [ ] 2.1 Rules tests pass
-- [ ] 2.2 Seed tests pass
-- [ ] 2.3 Schedule e2e still passes
+- [x] 2.1 Rules tests pass — ee827be
+- [x] 2.2 Seed tests pass — ee827be
+- [x] 2.3 Schedule e2e still passes — ee827be
 
 ### Phase 3: Import view
 
 #### Automated
 
-- [ ] 3.1 App unit tests and lint pass
-- [ ] 3.2 Emulator e2e passes
+- [x] 3.1 App unit tests and lint pass
+- [x] 3.2 Emulator e2e passes
 
 #### Manual
 

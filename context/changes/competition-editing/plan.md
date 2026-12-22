@@ -444,7 +444,7 @@ this change can be edited.
 
 #### Automated
 
-- [ ] 4.1 Full CI gate passes
+- [x] 4.1 Full CI gate passes — 92dd7e2
 
 #### Manual
 

@@ -53,17 +53,89 @@ export async function writeSlot(
   slot: FixtureSlot,
 ): Promise<void> {
   const start = Date.now() + slot.startsInMinutes * MINUTE_MS;
+  const { startsInMinutes: _start, durationMinutes, ...rest } = slot;
+  await writeSlotAt(firestore, id, {
+    ...rest,
+    startsAt: new Date(start),
+    endsAt: new Date(start + durationMinutes * MINUTE_MS),
+  });
+}
+
+export interface FixedSlot {
+  startsAt: Date;
+  endsAt: Date;
+  taskName: string;
+  teamName: string;
+  teamOrigin: string;
+  judges: { email: string; name: string }[];
+}
+
+/** Writes (or overwrites) one slot at fixed instants. */
+export async function writeSlotAt(
+  firestore: Firestore,
+  id: string,
+  slot: FixedSlot,
+): Promise<void> {
   await firestore
     .collection(SCHEDULE_COLLECTION)
     .doc(id)
     .set({
-      startsAt: Timestamp.fromMillis(start),
-      endsAt: Timestamp.fromMillis(start + slot.durationMinutes * MINUTE_MS),
+      startsAt: Timestamp.fromDate(slot.startsAt),
+      endsAt: Timestamp.fromDate(slot.endsAt),
       taskName: slot.taskName,
       teamName: slot.teamName,
       teamOrigin: slot.teamOrigin,
       judges: slot.judges,
     });
+}
+
+/**
+ * A frozen day for the screenshot gate: a fixed date in the past, in Europe/Warsaw, so the
+ * screenshot never changes. The date is in the past on purpose: the browser clock is frozen at
+ * `VISUAL_NOW`, and an Auth ID token minted at real time then never looks expired. Other specs
+ * run on the real today, so these slots never show up there. Fixed ids make the write
+ * idempotent when both projects run it at once.
+ */
+export const VISUAL_TIMEZONE = 'Europe/Warsaw';
+/** 2026-06-15 10:48 in Warsaw (CEST, UTC+2): 12 minutes before Jo Judge's next run. */
+export const VISUAL_NOW = new Date('2026-06-15T08:48:00Z');
+
+export async function seedVisualDay(): Promise<void> {
+  const warsaw = (time: string) => new Date(`2026-06-15T${time}:00+02:00`);
+  await withFirestore(async (firestore) => {
+    await writeSlotAt(firestore, 'visual-done', {
+      startsAt: warsaw('08:00'),
+      endsAt: warsaw('08:30'),
+      taskName: 'Probing',
+      teamName: 'Dust Devils',
+      teamOrigin: 'Italy, Turin',
+      judges: [JUDGES.jo, JUDGES.gina],
+    });
+    await writeSlotAt(firestore, 'visual-next', {
+      startsAt: warsaw('11:00'),
+      endsAt: warsaw('11:30'),
+      taskName: 'Probing',
+      teamName: 'Rover Team Alpha',
+      teamOrigin: 'Poland, Wrocław',
+      judges: [JUDGES.jo, JUDGES.gina],
+    });
+    await writeSlotAt(firestore, 'visual-others', {
+      startsAt: warsaw('11:30'),
+      endsAt: warsaw('12:15'),
+      taskName: 'Presentation',
+      teamName: 'Red Planet Robotics',
+      teamOrigin: 'Spain, Madrid',
+      judges: [JUDGES.hanna, JUDGES.gina],
+    });
+    await writeSlotAt(firestore, 'visual-later', {
+      startsAt: warsaw('15:00'),
+      endsAt: warsaw('15:30'),
+      taskName: 'Maintenance',
+      teamName: 'Olympus Mons Crew',
+      teamOrigin: 'India, Bengaluru',
+      judges: [JUDGES.jo, JUDGES.tom],
+    });
+  });
 }
 
 /**

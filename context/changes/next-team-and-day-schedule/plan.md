@@ -283,9 +283,9 @@ warning).
 
 #### Automated
 
-- [x] 2.1 Unit tests pass
-- [x] 2.2 Emulator schedule e2e passes with exact slip countdowns
-- [x] 2.3 Lint passes
+- [x] 2.1 Unit tests pass — 21a7d5f
+- [x] 2.2 Emulator schedule e2e passes with exact slip countdowns — 21a7d5f
+- [x] 2.3 Lint passes — 21a7d5f
 
 #### Manual
 
@@ -295,8 +295,8 @@ warning).
 
 #### Automated
 
-- [ ] 3.1 Visual gate passes twice in a row with the same baselines
-- [ ] 3.2 Full emulator e2e still passes
+- [x] 3.1 Visual gate passes twice in a row with the same baselines
+- [x] 3.2 Full emulator e2e still passes
 
 #### Manual
 

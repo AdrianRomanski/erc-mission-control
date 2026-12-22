@@ -1,0 +1,279 @@
+import {
+  type CellValue,
+  type Competition,
+  TEMPLATE,
+  type WorkbookSheets,
+  competitionJudges,
+  maxTaskPoints,
+  parseCompetition,
+  venueInstant,
+} from './competition';
+import { type SampleRows, sampleRows } from './competition.sample';
+
+function workbook(change: (rows: SampleRows) => void = () => undefined): WorkbookSheets {
+  const rows = sampleRows();
+  change(rows);
+  const sheet = (key: keyof SampleRows): CellValue[][] => [
+    Object.values(TEMPLATE[key].columns).map((c) => c.header),
+    ...rows[key],
+  ];
+  return {
+    Guide: [['ignored']],
+    Teams: sheet('teams'),
+    Tasks: sheet('tasks'),
+    Items: sheet('items'),
+    Schedule: sheet('schedule'),
+  };
+}
+
+function parsed(sheets = workbook()): Competition {
+  const result = parseCompetition(sheets);
+  if (!result.ok) {
+    throw new Error(JSON.stringify(result.problems));
+  }
+  return result.competition;
+}
+
+/** Problems as "Sheet row: message". */
+function problems(sheets: WorkbookSheets): string[] {
+  const result = parseCompetition(sheets);
+  return result.ok ? [] : result.problems.map((p) => `${p.sheet} ${p.row ?? '-'}: ${p.message}`);
+}
+
+describe('parseCompetition', () => {
+  it('reads teams, tasks with typed items, and runs', () => {
+    const { teams, tasks, runs } = parsed();
+
+    expect(teams[0]).toEqual({ id: 'T01', name: 'Rover Team Alpha', origin: 'Poland, Wrocław' });
+    expect(tasks[0].timeDeductions).toEqual([
+      { afterSeconds: 450, percent: 10 },
+      { afterSeconds: 750, percent: 20 },
+      { afterSeconds: 1050, percent: 30 },
+      { afterSeconds: 1350, percent: 40 },
+    ]);
+    expect(tasks[0].items.map(({ title: _t, description: _d, ...rule }) => rule)).toEqual([
+      { ruleId: 'O/PRB-010', type: 'perUnit', points: 40, maxCount: 3, requires: null },
+      { ruleId: 'O/PRB-020', type: 'perUnit', points: 20, maxCount: 3, requires: null },
+      { ruleId: 'O/PRB-050', type: 'yesNo', points: 20, requires: 'O/PRB-020' },
+      { ruleId: 'O/PRB-110', type: 'penalty', points: -20, maxCount: null, warnAt: 3 },
+    ]);
+    expect(runs[0]).toEqual({
+      id: '2027-09-10-0900-probing-T01',
+      date: '2027-09-10',
+      // 09:00 in Warsaw in September is UTC+2.
+      startsAt: new Date('2027-09-10T07:00:00Z'),
+      endsAt: new Date('2027-09-10T07:30:00Z'),
+      task: { id: 'probing', name: 'Probing' },
+      team: teams[0],
+      judges: [
+        { email: 'jo.judge@example.test', name: 'Jo Judge' },
+        { email: 'gina.google@example.test', name: 'Gina Google' },
+      ],
+    });
+    expect(runs[1].judges).toHaveLength(1);
+  });
+
+  it('reads the dates and times Excel stores as numbers', () => {
+    const [run] = parsed(
+      workbook((r) => {
+        // 2027-09-10, 09:00 and 09:30 as Excel serials.
+        r.schedule[0].splice(0, 3, 46640, 0.375, 0.3958333333333333);
+      }),
+    ).runs;
+
+    expect(run.id).toBe('2027-09-10-0900-probing-T01');
+    expect(run.endsAt).toEqual(new Date('2027-09-10T07:30:00Z'));
+  });
+
+  it('sorts runs by start, ignores empty rows and accepts columns in any order', () => {
+    const sheets = workbook((r) => {
+      r.schedule.reverse();
+      r.schedule.splice(1, 0, [null, '  ', null]);
+    });
+    sheets['Teams'] = sheets['Teams'].map(([id, name, origin]) => [origin, id, name]);
+
+    expect(parsed(sheets).runs.map((r) => r.team.name)).toEqual([
+      'Rover Team Alpha',
+      'Mars Explorers',
+    ]);
+  });
+
+  it('accepts numeric ids and a competition without runs yet', () => {
+    const { teams, runs } = parsed(
+      workbook((r) => {
+        r.teams = [[7, 'Seven', 'Poland']];
+        r.schedule = [];
+      }),
+    );
+
+    expect(teams[0].id).toBe('7');
+    expect(runs).toEqual([]);
+  });
+
+  it('lowercases judge emails', () => {
+    const { runs } = parsed(workbook((r) => (r.schedule[0][5] = ' Jo.Judge@Example.test ')));
+    expect(runs[0].judges[0].email).toBe('jo.judge@example.test');
+  });
+
+  it('reports every problem at once, with its sheet and row', () => {
+    const found = problems(
+      workbook((r) => {
+        r.teams[1] = ['t01', '', 'Germany'];
+        r.items[0][4] = 'bonus';
+        r.schedule[1][2] = '08:00';
+      }),
+    );
+
+    expect(found).toEqual([
+      'Teams 3: Team name is empty',
+      'Teams 3: Team ID "t01" is used twice',
+      'Items 2: Type "bonus" must be per unit, yes/no, penalty, manual',
+      'Schedule 3: End must be after Start, on the same day',
+      'Schedule 3: Team ID "T02" is not in the Teams sheet',
+    ]);
+  });
+
+  it.each<[string, (rows: SampleRows) => void, string]>([
+    ['an id with a slash', (r) => (r.teams[1][0] = 'T/2'), 'Teams 3: Team ID "T/2" may only use'],
+    [
+      'an Excel error',
+      (r) => (r.teams[1][1] = '#REF!'),
+      'Teams 3: Team name has an Excel error (#REF!)',
+    ],
+    ['a task without items', (r) => r.items.pop(), 'Tasks 3: Task "presentation" has no items'],
+    [
+      'malformed time deductions',
+      (r) => (r.tasks[0][2] = '7:30 10'),
+      'Tasks 2: Time deductions "7:30 10" must look like 7:30 -10%',
+    ],
+    [
+      'time deductions out of order',
+      (r) => (r.tasks[0][2] = '12:30 -20%; 7:30 -10%'),
+      'Tasks 2: Time deductions must go up',
+    ],
+    [
+      'an unknown task in an item',
+      (r) => (r.items[0][0] = 'x'),
+      'Items 2: Task ID "x" is not in the Tasks sheet',
+    ],
+    [
+      'a repeated rule',
+      (r) => (r.items[1][1] = 'O/PRB-010'),
+      'Items 3: Rule ID "O/PRB-010" is used twice',
+    ],
+    ['zero points', (r) => (r.items[0][5] = 0), 'Items 2: Points must not be 0'],
+    [
+      'a positive penalty',
+      (r) => (r.items[3][5] = 20),
+      'Items 5: Points must be negative for a penalty',
+    ],
+    ['text as points', (r) => (r.items[0][5] = 'forty'), 'Items 2: Points "forty" is not a number'],
+    [
+      'per unit without a maximum',
+      (r) => (r.items[0][6] = null),
+      'Items 2: Max count is needed for type "per unit"',
+    ],
+    [
+      'a fractional count',
+      (r) => (r.items[0][6] = 2.5),
+      'Items 2: Max count must be a whole number',
+    ],
+    [
+      'a column that has no meaning for the type',
+      (r) => (r.items[4][6] = 3),
+      'Items 6: Max count must be empty for type "manual"',
+    ],
+    [
+      'a requirement that is not in the task',
+      (r) => (r.items[2][7] = 'O/PRS-010'),
+      'Items 4: Requires "O/PRS-010" must be another scored rule in task "probing"',
+    ],
+    [
+      'an impossible date',
+      (r) => (r.schedule[0][0] = '2027-02-30'),
+      'Schedule 2: Date must be a date',
+    ],
+    ['a bad time', (r) => (r.schedule[0][1] = '9 am'), 'Schedule 2: Start must be a time'],
+    [
+      'a repeated run',
+      (r) => r.schedule.push([...r.schedule[0]]),
+      'Schedule 4: Team "T01" already has this task at this time',
+    ],
+    [
+      'a bad email',
+      (r) => (r.schedule[0][5] = 'jo'),
+      'Schedule 2: Judge 1 email "jo" is not an email address',
+    ],
+    [
+      'half of judge 2',
+      (r) => (r.schedule[0][8] = null),
+      'Schedule 2: Judge 2 needs both an email and a name',
+    ],
+    [
+      'the same judge twice',
+      (r) => r.schedule[0].splice(7, 2, 'jo.judge@example.test', 'Jo Judge'),
+      'Schedule 2: Judge 1 and Judge 2 are the same person',
+    ],
+    [
+      'one email with two names',
+      (r) => (r.schedule[1][6] = 'Joanna'),
+      'Schedule 3: Judge jo.judge@example.test is "Jo Judge" in an earlier row and "Joanna" here',
+    ],
+  ])('rejects %s', (_case, change, expected) => {
+    const found = problems(workbook(change));
+    expect(found.some((p) => p.startsWith(expected))).toBe(true);
+  });
+
+  it('reports missing sheets and changed headers', () => {
+    const sheets = workbook();
+    delete sheets['Tasks'];
+    sheets['Teams'][0] = ['Team ID', 'Name', 'Origin'];
+
+    expect(problems(sheets).slice(0, 3)).toEqual([
+      'Teams 1: Column "Name" is not in the template',
+      'Teams 1: Column "Team name" is missing',
+      'Tasks -: The sheet is missing',
+    ]);
+  });
+
+  it('refuses a file without teams, and one too large for a single import', () => {
+    expect(
+      problems(
+        workbook((r) => {
+          r.teams = [];
+          r.schedule = [];
+        }),
+      ),
+    ).toEqual(['Teams -: Add at least one team']);
+    expect(
+      problems(
+        workbook((r) => {
+          r.teams = Array.from({ length: 490 }, (_, i) => [`T${i}`, `Team ${i}`, 'Poland']);
+          r.schedule = [];
+        }),
+      ),
+    ).toEqual([
+      'Schedule -: Teams, tasks and runs together must not exceed 490; this file has 492',
+    ]);
+  });
+});
+
+describe('venueInstant', () => {
+  it('uses summer and winter time, and the offset on each side of a change', () => {
+    expect(venueInstant('2027-09-10', '09:00').toISOString()).toBe('2027-09-10T07:00:00.000Z');
+    expect(venueInstant('2027-01-10', '09:00').toISOString()).toBe('2027-01-10T08:00:00.000Z');
+    // Clocks go back at 03:00 on 2027-10-31.
+    expect(venueInstant('2027-10-31', '01:00').toISOString()).toBe('2027-10-30T23:00:00.000Z');
+    expect(venueInstant('2027-10-31', '04:00').toISOString()).toBe('2027-10-31T03:00:00.000Z');
+  });
+});
+
+describe('summaries', () => {
+  it('adds up the maximum points without penalties', () => {
+    expect(parsed().tasks.map(maxTaskPoints)).toEqual([200, 50]);
+  });
+
+  it('lists each judge once, by name', () => {
+    expect(competitionJudges(parsed()).map((j) => j.name)).toEqual(['Gina Google', 'Jo Judge']);
+  });
+});

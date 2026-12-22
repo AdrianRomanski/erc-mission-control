@@ -12,6 +12,7 @@
     "@angular/forms": "~22.2.0",
     "@angular/platform-browser": "~22.2.0",
     "@angular/router": "~22.2.0",
+    "fflate": "^0.8.4",
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",

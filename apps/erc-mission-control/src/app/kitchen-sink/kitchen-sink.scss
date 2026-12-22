@@ -39,3 +39,12 @@ h3 {
 .ks__error {
   margin: 0;
 }
+
+.ks__legend {
+  margin-bottom: var(--space-4);
+
+  p,
+  ul {
+    margin: 0 0 var(--space-2);
+  }
+}

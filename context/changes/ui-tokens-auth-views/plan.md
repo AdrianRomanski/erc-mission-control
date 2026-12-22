@@ -621,32 +621,32 @@ Not applicable: no data or API changes. Rolling back means reverting the branch.
 
 #### Automated
 
-- [x] 3.1 Hardcoded-value scan over `src/app` returns 0
-- [x] 3.2 Unit tests pass with no selector edits in the existing specs
-- [x] 3.3 Production build within the `anyComponentStyle` budget
-- [x] 3.4 Offline e2e (sign-in flows) passes
-- [x] 3.5 Lint passes
+- [x] 3.1 Hardcoded-value scan over `src/app` returns 0 — d71d9e2
+- [x] 3.2 Unit tests pass with no selector edits in the existing specs — d71d9e2
+- [x] 3.3 Production build within the `anyComponentStyle` budget — d71d9e2
+- [x] 3.4 Offline e2e (sign-in flows) passes — d71d9e2
+- [x] 3.5 Lint passes — d71d9e2
 
 #### Manual
 
-- [x] 3.6 Login, home (3 roles) and no-access (2 variants) share one visual language at desktop and 390 px
-- [x] 3.7 A long display name on home wraps without pushing Sign out off-screen at 390 px
+- [x] 3.6 Login, home (3 roles) and no-access (2 variants) share one visual language at desktop and 390 px — d71d9e2
+- [x] 3.7 A long display name on home wraps without pushing Sign out off-screen at 390 px — d71d9e2
 
 ### Phase 4: States
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass, including the new login and app cases
-- [ ] 4.2 Hardcoded-value scan over `src/app` still returns 0
-- [ ] 4.3 Production build passes
-- [ ] 4.4 Offline e2e passes, including the reload-without-`/login` tests
+- [x] 4.1 Unit tests pass, including the new login and app cases
+- [x] 4.2 Hardcoded-value scan over `src/app` still returns 0
+- [x] 4.3 Production build passes
+- [x] 4.4 Offline e2e passes, including the reload-without-`/login` tests
 
 #### Manual
 
-- [ ] 4.5 Keyboard-only login: tab order and the token focus ring on every control
-- [ ] 4.6 After an invalid submit, the email field is named "Email", reported invalid, and described by its hint
-- [ ] 4.7 Slow 3G reload of `/` shows the loader with no white flash
-- [ ] 4.8 `states.md` has every cell filled
+- [x] 4.5 Keyboard-only login: tab order and the token focus ring on every control
+- [x] 4.6 After an invalid submit, the email field is named "Email", reported invalid, and described by its hint
+- [x] 4.7 Slow 3G reload of `/` shows the loader with no white flash
+- [x] 4.8 `states.md` has every cell filled
 
 ### Phase 5: Visual gate
 

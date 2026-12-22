@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { Button } from '../ui/button';
+import { Loader } from '../ui/loader';
 import { Page } from '../ui/page';
 
 /**
@@ -9,7 +10,7 @@ import { Page } from '../ui/page';
  */
 @Component({
   selector: 'app-kitchen-sink',
-  imports: [Button, Page],
+  imports: [Button, Loader, Page],
   templateUrl: './kitchen-sink.html',
   styleUrl: './kitchen-sink.scss',
 })

@@ -8,6 +8,14 @@
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <!-- Pre-boot loader: shown on first paint while the JS downloads. Angular replaces it with
+           App's identical <app-loader>; keep in step with ui/loader.ts (loader.spec.ts checks). -->
+      <div class="app-loader app-loader--boot" role="status" aria-live="polite">
+        <p class="app-loader__title">ERC Mission Control</p>
+        <span class="app-loader__spinner" aria-hidden="true"></span>
+        <p class="app-loader__label">Loading…</p>
+      </div>
+    </app-root>
   </body>
 </html>

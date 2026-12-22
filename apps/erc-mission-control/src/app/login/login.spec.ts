@@ -41,6 +41,63 @@ describe('Login', () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
+  describe('field errors', () => {
+    function input(el: HTMLElement, testId: string): HTMLInputElement {
+      return el.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!;
+    }
+
+    async function submitEmpty() {
+      const rendered = await render();
+      rendered.el.querySelector<HTMLButtonElement>('[data-testid="login-submit"]')!.click();
+      await rendered.fixture.whenStable();
+      return rendered;
+    }
+
+    it('keeps the accessible label of an invalid field to its name only', async () => {
+      const { el } = await submitEmpty();
+
+      for (const [testId, name] of [
+        ['login-email', 'Email'],
+        ['login-password', 'Password'],
+      ]) {
+        const field = input(el, testId);
+        expect(field.labels).toHaveLength(1);
+        const label = field.labels![0];
+        expect(label.textContent?.trim()).toBe(name);
+        expect(label.querySelector('small')).toBeNull();
+      }
+    });
+
+    it('marks fields invalid and describes them by their hint after an invalid submit', async () => {
+      const { el } = await submitEmpty();
+
+      for (const [testId, hint] of [
+        ['login-email', 'Enter a valid email.'],
+        ['login-password', 'Enter your password.'],
+      ]) {
+        const field = input(el, testId);
+        expect(field.getAttribute('aria-invalid')).toBe('true');
+        const describedBy = field.getAttribute('aria-describedby');
+        expect(describedBy).toBeTruthy();
+        expect(el.querySelector(`#${describedBy}`)?.textContent?.trim()).toBe(hint);
+      }
+    });
+
+    it('clears aria-invalid and aria-describedby once the field is valid', async () => {
+      const { fixture, el } = await submitEmpty();
+      fill(el, 'login-email', 'judge@example.com');
+      fill(el, 'login-password', 'secret');
+      await fixture.whenStable();
+
+      for (const testId of ['login-email', 'login-password']) {
+        const field = input(el, testId);
+        expect(field.hasAttribute('aria-invalid')).toBe(false);
+        expect(field.hasAttribute('aria-describedby')).toBe(false);
+      }
+      expect(el.querySelector('.login__hint')).toBeNull();
+    });
+  });
+
   it('signs in and navigates home on success', async () => {
     signIn.mockResolvedValue('ok');
     const { fixture, el } = await render();

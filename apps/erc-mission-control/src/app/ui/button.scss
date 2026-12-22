@@ -34,3 +34,30 @@
   display: flex;
   width: 100%;
 }
+
+/* Hover: never on a disabled button. */
+:host(.app-button--primary:hover:not(:disabled)) {
+  background: var(--color-primary-hover);
+}
+
+:host(.app-button--secondary:hover:not(:disabled)),
+:host(.app-button--quiet:hover:not(:disabled)) {
+  background: var(--color-primary-tint);
+}
+
+:host(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Disabled: last, so it overrides every variant's colours (no opacity trick). */
+:host(:disabled) {
+  border-color: transparent;
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-fg);
+  cursor: not-allowed;
+}
+
+:host(.app-button--quiet:disabled) {
+  background: transparent;
+}

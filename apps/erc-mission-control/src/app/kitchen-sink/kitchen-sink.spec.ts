@@ -9,14 +9,20 @@ describe('KitchenSink', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it.each(['ks-buttons', 'ks-inputs', 'ks-form-error', 'ks-button-primary'])(
-    'renders %s',
-    async (testId) => {
-      const el = await render();
+  it.each([
+    'ks-buttons',
+    'ks-inputs',
+    'ks-form-error',
+    'ks-button-primary',
+    'ks-loader',
+    'ks-legend',
+    'ks-input-default',
+    'ks-input-invalid',
+  ])('renders %s', async (testId) => {
+    const el = await render();
 
-      expect(el.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
-    },
-  );
+    expect(el.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
+  });
 
   it('shows every button variant, default and disabled, and the loading label', async () => {
     const el = await render();
@@ -42,5 +48,34 @@ describe('KitchenSink', () => {
     expect(
       el.querySelector<HTMLInputElement>('[data-testid="ks-inputs"] input:disabled'),
     ).not.toBeNull();
+  });
+
+  it('wires the invalid input like login: own label, invalid, described by its hint', async () => {
+    const el = await render();
+
+    const field = el.querySelector('[data-testid="ks-input-invalid"]')!;
+    const input = field.querySelector('input')!;
+    expect(input.labels?.[0]?.textContent?.trim()).toBe('Email');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(field.querySelector(`#${input.getAttribute('aria-describedby')}`)?.tagName).toBe(
+      'SMALL',
+    );
+  });
+
+  it('renders the startup loader markup as a status', async () => {
+    const el = await render();
+
+    const loader = el.querySelector('[data-testid="ks-loader"] app-loader');
+    expect(loader?.getAttribute('role')).toBe('status');
+    expect(loader?.textContent).toContain('Loading…');
+  });
+
+  it('names the gate-driven hover and focus targets in the legend', async () => {
+    const el = await render();
+
+    const legend = el.querySelector('[data-testid="ks-legend"]')?.textContent ?? '';
+    expect(legend).toContain('ks-button-primary');
+    expect(legend).toContain('Hover');
+    expect(legend).toContain('Focus-visible');
   });
 });

@@ -1,6 +1,16 @@
 <main appPage width="wide">
   <h1>Kitchen sink</h1>
 
+  <div class="ks__legend" data-testid="ks-legend">
+    <h2>Gate-driven states</h2>
+    <p>Hover and focus-visible can't be shown statically; the screenshot gate drives them:</p>
+    <ul>
+      <li>Hover: <code>ks-button-primary</code>, via pointer hover.</li>
+      <li>Focus-visible: the first button (<code>ks-button-primary</code>), via keyboard Tab.</li>
+      <li>Focus-visible on an input: <code>ks-input-default</code>, via keyboard Tab.</li>
+    </ul>
+  </div>
+
   <div class="ks__row" data-testid="ks-buttons">
     <h2>Button</h2>
     <div class="ks__examples">
@@ -21,14 +31,19 @@
     <h2>Text input</h2>
     <div class="ks__field">
       <label for="ks-input-default">Default</label>
-      <input id="ks-input-default" type="email" placeholder="judge@example.com" />
+      <input
+        id="ks-input-default"
+        type="email"
+        placeholder="judge@example.com"
+        data-testid="ks-input-default"
+      />
     </div>
     <div class="ks__field">
       <label for="ks-input-disabled">Disabled</label>
       <input id="ks-input-disabled" type="email" value="judge@example.com" disabled />
     </div>
-    <div class="ks__field">
-      <label for="ks-input-invalid">Invalid</label>
+    <div class="ks__field" data-testid="ks-input-invalid">
+      <label for="ks-input-invalid">Email</label>
       <input
         id="ks-input-invalid"
         type="email"
@@ -38,6 +53,11 @@
       />
       <small id="ks-input-invalid-hint" class="ks__hint">Enter a valid email.</small>
     </div>
+  </div>
+
+  <div class="ks__row" data-testid="ks-loader">
+    <h2>Startup loader</h2>
+    <app-loader />
   </div>
 
   <div class="ks__row" data-testid="ks-form-error">

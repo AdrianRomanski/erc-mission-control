@@ -46,9 +46,25 @@ li {
 /* Room for one line, so the lists don't jump when it speaks. */
 .edit__status {
   min-height: 1.5em;
-  margin: var(--space-3) 0;
+  margin: var(--space-1) 0;
+  padding: var(--space-2) 0;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* The saved row can be far down the list. */
+.edit__status--said {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--color-bg);
+}
+
+/* Clear of the status line when scrolled to. */
+h2,
+[data-row],
+app-edit-form {
+  scroll-margin-top: calc(var(--space-6) * 2);
 }
 
 .edit__hint,

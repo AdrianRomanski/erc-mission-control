@@ -54,6 +54,8 @@ export class EditForm implements OnInit {
   readonly failure = input<string | null>(null);
   /** What someone else stored in this row meanwhile. */
   readonly conflict = input<EditCells | null>(null);
+  /** An earlier save may be stored, so what differs now may be the user's own. */
+  readonly unconfirmed = input(false);
   readonly blocked = input<EditBlocked | null>(null);
   readonly saving = input(false);
   /** Saving takes long enough to say why. */
@@ -75,7 +77,12 @@ export class EditForm implements OnInit {
   private readonly newJudges = signal<ReadonlySet<number>>(new Set());
   /** Stored values of fields the user had already changed when the latest version was loaded. */
   private readonly storedNow = signal<EditCells>({});
+  /** New judges left blank. The parser would read a blank second judge as none. */
+  private readonly blankJudges = signal<EditProblem[]>([]);
+  private readonly allProblems = computed(() => [...this.blankJudges(), ...this.problems()]);
   private submitted = false;
+  /** Said after the stored values were taken over. */
+  protected readonly latestShown = signal(false);
 
   /** Whether closing the form would lose something. */
   readonly changed = computed(() => {
@@ -94,7 +101,9 @@ export class EditForm implements OnInit {
       this.newJudges(),
     );
     return fields.map((field) => {
-      const problem = this.problems().find(({ column }) => column && field.covers.includes(column));
+      const problem = this.allProblems().find(
+        ({ column }) => column && field.covers.includes(column),
+      );
       return { ...field, id: `${this.id}-${field.column}`, error: problem?.message ?? null };
     });
   });
@@ -102,7 +111,7 @@ export class EditForm implements OnInit {
   /** Problems without a field of their own on screen. */
   protected readonly otherProblems = computed(() => {
     const shown = new Set(this.fields().flatMap(({ covers }) => covers));
-    return this.problems().filter(({ column }) => !column || !shown.has(column));
+    return this.allProblems().filter(({ column }) => !column || !shown.has(column));
   });
 
   protected readonly conflicts = computed(() => {
@@ -118,18 +127,37 @@ export class EditForm implements OnInit {
   constructor() {
     // Only after the user's own attempt, so a form that merely shows problems takes no focus.
     effect(() => {
-      if (this.problems().length > 0 && this.submitted) {
+      const failed =
+        this.allProblems().length > 0 || this.failure() || this.conflict() || this.blocked();
+      if (failed && !this.saving() && this.submitted) {
         this.submitted = false;
-        afterNextRender(
-          () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid]')?.focus(),
-          { injector: this.injector },
-        );
+        this.focus('[aria-invalid]', '.form__alert');
       }
     });
   }
 
   ngOnInit(): void {
     this.cells.set({ ...this.opened() });
+  }
+
+  /** Moves to the first of these that is in the form, with its label or reason in view. */
+  private focus(...selectors: string[]): void {
+    afterNextRender(
+      () => {
+        const form = this.host.nativeElement;
+        const target = selectors
+          .map((selector) => form.querySelector<HTMLElement>(selector))
+          .find((element) => element !== null);
+        target?.focus();
+        target?.scrollIntoView?.({ block: 'center' });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected remove(): void {
+    this.submitted = true;
+    this.removed.emit();
   }
 
   protected value({ column }: EditField): string {
@@ -148,8 +176,13 @@ export class EditForm implements OnInit {
     return field.options.find((option) => option.value === value)?.label ?? value;
   }
 
+  /** The column of this field that is stored with another value than the one shown. */
+  protected storedColumn(field: EditField): string | undefined {
+    return [field.column, ...field.covers].find((c) => this.storedNow()[c] !== undefined);
+  }
+
   protected help(field: EditField): string | null {
-    const covered = [field.column, ...field.covers].find((c) => this.storedNow()[c] !== undefined);
+    const covered = this.storedColumn(field);
     return covered === undefined ? field.help : `Now stored: ${shorten(this.storedNow()[covered])}`;
   }
 
@@ -182,9 +215,25 @@ export class EditForm implements OnInit {
 
   protected submit(event: Event): void {
     event.preventDefault();
-    if (!this.saving()) {
-      this.submitted = true;
-      this.saved.emit(this.cells());
+    if (this.saving()) {
+      return;
+    }
+    this.submitted = true;
+    this.latestShown.set(false);
+    const cells = this.cells();
+    this.blankJudges.set(
+      [...this.newJudges()].sort().flatMap((n) =>
+        ['Email', 'Name']
+          .map((part) => ({
+            column: `judge${n}${part}`,
+            message: `${part} is empty`,
+            where: null,
+          }))
+          .filter(({ column }) => !cells[column]?.trim()),
+      ),
+    );
+    if (this.blankJudges().length === 0) {
+      this.saved.emit(cells);
     }
   }
 
@@ -193,8 +242,12 @@ export class EditForm implements OnInit {
     const [stored, opened, cells] = [this.conflict()!, this.opened(), this.cells()];
     const merged = { ...cells };
     const storedNow: EditCells = {};
+    const typed = (column: string) => (cells[column] ?? '') !== (opened[column] ?? '');
     for (const column of Object.keys(stored)) {
-      if ((cells[column] ?? '') === (opened[column] ?? '')) {
+      // An email and a name are one judge: never one's email with another's name.
+      const [judge] = /^judge\d/.exec(column) ?? [];
+      const keep = judge ? typed(`${judge}Email`) || typed(`${judge}Name`) : typed(column);
+      if (!keep) {
         merged[column] = stored[column];
       } else if (stored[column] !== opened[column] && stored[column] !== cells[column]) {
         storedNow[column] = stored[column];
@@ -203,6 +256,8 @@ export class EditForm implements OnInit {
     this.cells.set(merged);
     this.storedNow.set(storedNow);
     this.latestLoaded.emit();
+    this.latestShown.set(true);
+    this.focus('[data-changed]', 'input, select, textarea');
   }
 }
 

@@ -162,6 +162,55 @@ test('a save without a connection stores nothing, and works on retry', async ({ 
   await expect(page.getByTestId('edit-status')).toHaveText('Saved: Alpha.', { timeout: 30_000 });
 });
 
+test('the result is in view after saving a row far down the list', async ({ page }) => {
+  await openEditing(page, 'teams');
+  await editButton(page, 'Crater Crew 9').click();
+  await page.getByTestId('field-origin').fill('Italy, Milan');
+  await page.getByTestId('edit-save').click();
+  await expect(page.getByTestId('edit-status')).toHaveText('Saved: Crater Crew 9.');
+  await expect(page.getByTestId('edit-status')).toBeInViewport({ ratio: 1 });
+  await expect(editButton(page, 'Crater Crew 9')).toBeInViewport({ ratio: 1 });
+});
+
+test('a row someone else deleted keeps its form and says so', async ({ page }) => {
+  await openEditing(page, 'teams');
+  await editButton(page, 'Crater Crew 6').click();
+  await page.getByTestId('field-name').fill('Mine');
+  await withFirestore(async (firestore) => {
+    const edition = firestore.doc(`editions/${E2E_EDITION.id}`);
+    await firestore
+      .batch()
+      .delete(edition.collection('teams').doc('T06'))
+      .update(edition, { revision: 1 })
+      .commit();
+  });
+  await page.getByTestId('edit-save').click();
+  await expect(page.getByTestId('edit-alert')).toContainText('deleted meanwhile');
+  await expect(page.getByTestId('edit-alert')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('edit-leave').click();
+  await expect(page.getByTestId('edit-row')).toHaveCount(39);
+});
+
+test('a save on a connection that passes no data ends, and can be repeated', async ({ page }) => {
+  await openEditing(page, 'teams');
+  await editButton(page, 'Rover Team Alpha').click();
+  await page.getByTestId('field-name').fill('Alpha');
+
+  // Never answered.
+  await page.route('**/documents:commit*', () => undefined);
+  await page.getByTestId('edit-save').click();
+  await expect(page.getByTestId('edit-alert')).toContainText("couldn't be confirmed", {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('edit-alert')).toBeFocused();
+  expect(await stored('/teams/T01')).toMatchObject({ name: 'Rover Team Alpha' });
+
+  await page.unroute('**/documents:commit*');
+  await page.getByTestId('edit-save').click();
+  await expect(page.getByTestId('edit-status')).toHaveText('Saved: Alpha.');
+  expect(await stored('')).toMatchObject({ revision: 1 });
+});
+
 test('leaving a changed form asks first', async ({ page }) => {
   await openEditing(page, 'teams');
   await editButton(page, 'Rover Team Alpha').click();

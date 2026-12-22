@@ -283,4 +283,75 @@ describe('CompetitionEditGateway', () => {
   it('creates ids for new runs', () => {
     expect(gateway().newRunId()).toBe('random-id');
   });
+
+  it('refuses to turn a run an earlier attempt already added into another one', async () => {
+    const cells = { ...(await opened('schedule', RUN_1)), start: '12:00', end: '12:30' };
+    const edit = { action: 'add', target: 'schedule', key: 'new', cells } as const;
+    loseAnswer = true;
+    await expect(gateway().save('e1', edit, null)).rejects.toMatchObject({ maybeStored: true });
+
+    const retry = { ...edit, cells: { ...cells, teamId: 'T02' } };
+    expect(await gateway().save('e1', retry, null)).toMatchObject({
+      kind: 'problems',
+      problems: [{ message: expect.stringContaining('already added this run') }],
+    });
+    expect(store.get('editions/e1/schedule/new')).toMatchObject({ teamId: 'T01' });
+  });
+
+  it('stays unsure when the SDK repeats a lost commit and the connection then drops', async () => {
+    const { save } = await change('teams', 'T01', { origin: 'Mine' });
+    const once = vi.mocked(runTransaction).getMockImplementation()!;
+    // The SDK repeats an unanswered commit inside runTransaction, and finds the edition moved.
+    vi.mocked(runTransaction).mockImplementationOnce(async (firestore, run) => {
+      loseAnswer = true;
+      await once(firestore, run).catch(() => undefined);
+      const repeated = await once(firestore, run);
+      vi.mocked(getDocFromServer).mockRejectedValueOnce(
+        Object.assign(new Error('offline'), { code: 'unavailable' }),
+      );
+      return repeated;
+    });
+
+    await expect(save()).rejects.toMatchObject({ maybeStored: true });
+    expect(store.get('editions/e1/teams/T01')).toMatchObject({ origin: 'Mine' });
+  });
+
+  describe('on a connection that passes no data', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('gives up, and an attempt it reported as not saved is never stored', async () => {
+      const { save } = await change('teams', 'T01', { origin: 'Mine' });
+      const once = vi.mocked(runTransaction).getMockImplementation()!;
+      let arrive!: () => void;
+      const stalled = new Promise<void>((resolve) => (arrive = resolve));
+      vi.mocked(runTransaction).mockImplementationOnce(async (firestore, run) => {
+        await stalled;
+        return once(firestore, run);
+      });
+      const failure = save().catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await failure).toMatchObject({
+        code: 'deadline-exceeded',
+        maybeStored: false,
+      });
+
+      arrive();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(revision()).toBeUndefined();
+      expect(store.get('editions/e1/teams/T01')).not.toMatchObject({ origin: 'Mine' });
+    });
+
+    it('is unsure when the commit was already sent', async () => {
+      const { save } = await change('teams', 'T01', { origin: 'Mine' });
+      const once = vi.mocked(runTransaction).getMockImplementation()!;
+      vi.mocked(runTransaction).mockImplementationOnce(async (firestore, run) => {
+        await once(firestore, run);
+        return new Promise<never>(() => undefined);
+      });
+      const failure = save().catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await failure).toMatchObject({ maybeStored: true });
+    });
+  });
 });

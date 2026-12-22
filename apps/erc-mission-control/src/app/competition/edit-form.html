@@ -19,6 +19,7 @@
       #control
       [id]="field.id"
       [disabled]="saving()"
+      [attr.data-changed]="storedColumn(field) ? '' : null"
       [attr.aria-invalid]="field.error ? 'true' : null"
       [attr.aria-describedby]="described.describedBy()"
       [attr.data-testid]="'field-' + field.column"
@@ -37,6 +38,7 @@
       [id]="field.id"
       [value]="value(field)"
       [disabled]="saving()"
+      [attr.data-changed]="storedColumn(field) ? '' : null"
       [attr.aria-invalid]="field.error ? 'true' : null"
       [attr.aria-describedby]="described.describedBy()"
       [attr.data-testid]="'field-' + field.column"
@@ -50,6 +52,7 @@
       [id]="field.id"
       [value]="value(field)"
       [disabled]="saving()"
+      [attr.data-changed]="storedColumn(field) ? '' : null"
       [attr.aria-invalid]="field.error ? 'true' : null"
       [attr.aria-describedby]="described.describedBy()"
       [attr.data-testid]="'field-' + field.column"
@@ -59,13 +62,17 @@
   </div>
   } }
 
-  <div class="form__alert" role="alert" data-testid="edit-alert">
+  <div class="form__alert" tabindex="-1" role="alert" data-testid="edit-alert">
     @for (problem of otherProblems(); track $index) {
     <p>@if (problem.where) {<strong>{{ problem.where }}:</strong>} {{ problem.message }}.</p>
     } @if (failure(); as failure) {
     <p>{{ failure }}</p>
     } @if (conflict()) {
-    <p>Someone else changed this meanwhile. Your change was not saved. Stored now:</p>
+    <p>
+      {{ unconfirmed() ? 'What is stored now differs from what you opened, perhaps by your own
+      earlier save. Your last change was not saved.' : 'Someone else changed this meanwhile. Your
+      change was not saved.' }} Stored now:
+    </p>
     <ul>
       @for (change of conflicts(); track change.label) {
       <li>{{ change.label }}: {{ change.value }}</li>
@@ -108,14 +115,15 @@
       class="form__remove"
       data-testid="edit-remove"
       [disabled]="saving()"
-      (click)="removed.emit()"
+      (click)="remove()"
     >
       Delete
     </button>
     } }
   </div>
   <p class="form__status" role="status" data-testid="edit-waiting">
-    @if (saving() && waiting()) { Waiting for a connection… }
+    @if (saving() && waiting()) { Waiting for a connection… } @else if (latestShown() && !saving())
+    { Latest version loaded. Check it and save. }
   </p>
   @if (removable() && removeRefusal(); as reason) {
   <p class="form__status" data-testid="edit-remove-refusal">Can't be deleted. {{ reason }}.</p>

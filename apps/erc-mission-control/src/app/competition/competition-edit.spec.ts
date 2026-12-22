@@ -276,17 +276,32 @@ describe('CompetitionEdit', () => {
       expect(save.mock.lastCall?.[2]).toEqual(cells);
     });
 
-    it('offers only to close when the row was deleted', async () => {
-      const { get, text, all, click } = await fail({
+    it('says that the row was deleted, although it is no longer in the competition', async () => {
+      const result = applyEdit(sample(true), { action: 'remove', target: 'teams', key: 'T01' });
+      if (!result.ok) {
+        throw new Error('the team must be removable');
+      }
+      const without = edition(result.competition);
+      const { get, text, all, row, click } = await fail({
         kind: 'conflict',
-        edition: edition(),
+        edition: without,
         cells: null,
       });
       expect(text('edit-alert')).toContain('This team was deleted meanwhile');
+      expect(document.activeElement).toBe(get('edit-alert'));
+      expect(get('field-name').value).toBe('Mine');
       expect(get('edit-save')).toBeUndefined();
+
+      load.mockResolvedValue(without);
       await click(get('edit-leave'));
       expect(all('edit-alert')).toHaveLength(0);
+      expect(row('teams T01')).toBeUndefined();
       expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('moves the focus to the reason', async () => {
+      const { get } = await fail(new SaveError({ code: 'unavailable' }, false));
+      expect(document.activeElement).toBe(get('edit-alert'));
     });
 
     it('opens the competition that was imported meanwhile', async () => {
@@ -346,5 +361,83 @@ describe('CompetitionEdit', () => {
     now.set(new Date(time));
     const { get } = await render('schedule');
     expect(get('edit-day').value).toBe(day);
+  });
+
+  describe('after a save that could not be confirmed', () => {
+    const lost = (maybeStored: boolean) => new SaveError({ code: 'unavailable' }, maybeStored);
+
+    async function renderUnconfirmed(section: string, key: string) {
+      const page = await render(section);
+      await page.click(page.row(key));
+      await page.type('field-name', 'Mine');
+      save.mockRejectedValueOnce(lost(true));
+      await page.click(page.get('edit-save'));
+      return page;
+    }
+
+    it('never claims that nothing was saved', async () => {
+      const { get, text, click } = await renderUnconfirmed('teams', 'teams T01');
+      save.mockRejectedValueOnce(lost(false));
+      await click(get('edit-save'));
+      expect(text('edit-alert')).toContain("couldn't be confirmed");
+      expect(text('edit-alert')).not.toContain('Nothing was saved');
+    });
+
+    it("doesn't blame someone else for what may be the user's own save", async () => {
+      const { get, text, click } = await renderUnconfirmed('teams', 'teams T01');
+      const cells = { id: 'T01', name: 'Mine', origin: 'Poland, Wrocław' };
+      save.mockResolvedValueOnce({ kind: 'conflict', edition: edition(), cells });
+      await click(get('edit-save'));
+      expect(text('edit-alert')).toContain('perhaps by your own earlier save');
+      expect(text('edit-alert')).not.toContain('Someone else');
+    });
+
+    it('opens the next form with the reloaded competition', async () => {
+      const { el, get, click } = await renderUnconfirmed('tasks', 'tasks probing');
+      await click(get('add-items'));
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(el.querySelector('app-edit-form')?.textContent).toContain('Add an item to Probing');
+      expect(document.activeElement).toBe(get('field-ruleId'));
+    });
+  });
+
+  it('loads the imported competition when a blocked form is left through a section', async () => {
+    const { fixture, get, row, click, type } = await render();
+    await click(row('teams T01'));
+    await type('field-name', 'Mine');
+    save.mockResolvedValueOnce({ kind: 'editionChanged' });
+    await click(get('edit-save'));
+
+    fixture.componentRef.setInput('section', 'schedule');
+    await fixture.whenStable();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why it stays while saving, and lets nothing else change the page', async () => {
+    const { fixture, get, text, row, click, type } = await render();
+    await click(row('teams T01'));
+    await type('field-name', 'Mine');
+    let answer!: (result: SaveResult) => void;
+    save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await click(get('edit-save'));
+
+    expect(get('edit-find-team').disabled).toBe(true);
+    expect(fixture.componentInstance.canLeave()).toBe(false);
+    await fixture.whenStable();
+    expect(text('edit-status')).toBe('Still saving. Wait for the result.');
+
+    answer({ kind: 'editionChanged' });
+    await vi.waitFor(() => expect(text('edit-alert')).toContain('Another competition'));
+    expect(text('edit-status')).toBe('');
+  });
+
+  it('finds a team without closing the open form', async () => {
+    const { get, row, click, type } = await render();
+    await click(row('teams T01'));
+    await type('field-name', 'Mine');
+    await type('edit-find-team', 'mars');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(get('field-name').value).toBe('Mine');
+    expect(row('teams T02')).toBeDefined();
   });
 });

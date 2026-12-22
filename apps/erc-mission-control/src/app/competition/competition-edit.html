@@ -1,6 +1,6 @@
 <main appPage width="wide">
   <a routerLink="/" data-testid="edit-back">Back to home</a>
-  <h1>Edit competition</h1>
+  <h1 tabindex="-1">Edit competition</h1>
 
   <nav aria-label="Edit competition">
     @for (link of sections; track link.path) {
@@ -16,7 +16,12 @@
   </nav>
 
   <!-- Always present: a live region only speaks when its text changes. -->
-  <p class="edit__status" role="status" data-testid="edit-status">
+  <p
+    class="edit__status"
+    [class.edit__status--said]="status()"
+    role="status"
+    data-testid="edit-status"
+  >
     @if (state().kind === 'loading') { {{ slow() ? 'Waiting for a connection…' : 'Loading the
     competition…' }} } @else { {{ status() }} }
   </p>
@@ -24,7 +29,7 @@
   @switch (state().kind) { @case ('error') {
   <div class="edit__error" role="alert" data-testid="edit-load-error">
     <p>The competition couldn't be loaded. Check your connection.</p>
-    <button appButton variant="secondary" type="button" data-testid="edit-retry" (click)="load()">
+    <button appButton variant="secondary" type="button" data-testid="edit-retry" (click)="retry()">
       Try again
     </button>
   </div>
@@ -36,7 +41,7 @@
   } @case ('ready') {
   <p class="edit__hint">
     Judges see changes at once. @if (section() === 'schedule') { Times are venue time ({{ timeZone
-    }}). } @if (section() === 'tasks') { A changed rule never changes points that were already
+    }}). } @if (section() === 'tasks') { Changing a rule here doesn't recalculate points already
     given. }
   </p>
 
@@ -51,7 +56,8 @@
         autocomplete="off"
         data-testid="edit-find-team"
         [value]="teamFilter()"
-        (input)="filter(find, teamFilter(), teamFilter)"
+        [disabled]="!!form()?.saving"
+        (input)="teamFilter.set(find.value)"
       />
     </div>
     } @case ('tasks') {
@@ -61,6 +67,7 @@
         #tasks
         id="edit-task"
         data-testid="edit-task"
+        [disabled]="!!form()?.saving"
         (change)="filter(tasks, task().id, chosenTask)"
       >
         @for (option of competition().tasks; track option.id) {
@@ -75,6 +82,7 @@
         #dayControl
         id="edit-day"
         data-testid="edit-day"
+        [disabled]="!!form()?.saving"
         (change)="filter(dayControl, day(), chosenDay)"
       >
         @for (option of days(); track option) {
@@ -88,6 +96,7 @@
         #runTasks
         id="edit-run-task"
         data-testid="edit-run-task"
+        [disabled]="!!form()?.saving"
         (change)="filter(runTasks, runTask(), runTask)"
       >
         <option value="" [selected]="runTask() === ''">All tasks</option>
@@ -166,6 +175,7 @@
     [problems]="open.problems"
     [failure]="open.failure"
     [conflict]="open.conflict"
+    [unconfirmed]="open.unconfirmed"
     [blocked]="open.blocked"
     [saving]="open.saving"
     [waiting]="slow()"

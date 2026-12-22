@@ -125,6 +125,7 @@ export class CompetitionEdit {
   protected readonly runTask = signal(ALL_TASKS);
   protected readonly slow = signal(false);
   private readonly editForm = viewChild(EditForm);
+  private loaded: Promise<void> = Promise.resolve();
 
   protected readonly competition = computed<Competition>(() => {
     const state = this.state();
@@ -161,7 +162,8 @@ export class CompetitionEdit {
     effect(() => {
       this.section();
       untracked(() => {
-        const stale = this.form()?.unconfirmed;
+        const form = this.form();
+        const stale = form?.unconfirmed || form?.reloadOnLeave;
         this.form.set(null);
         this.status.set('');
         if (stale) {
@@ -181,7 +183,11 @@ export class CompetitionEdit {
     });
   }
 
-  protected async load(): Promise<void> {
+  protected load(): Promise<void> {
+    return (this.loaded = this.loadEdition());
+  }
+
+  private async loadEdition(): Promise<void> {
     this.state.set({ kind: 'loading' });
     try {
       const edition = await this.gateway.load();
@@ -190,6 +196,11 @@ export class CompetitionEdit {
       console.error('loading the competition failed', error);
       this.state.set({ kind: 'error' });
     }
+  }
+
+  protected async retry(): Promise<void> {
+    await this.load();
+    this.focus(this.state().kind === 'error' ? '[data-testid="edit-retry"]' : 'h1');
   }
 
   private teamGroup(): Group {
@@ -317,10 +328,15 @@ export class CompetitionEdit {
     return action === 'change' && REMOVABLE.includes(target);
   }
 
-  protected edit(target: EditTarget, key: string): void {
+  protected async edit(target: EditTarget, key: string): Promise<void> {
+    if (!(await this.readyForForm())) {
+      return;
+    }
     const competition = this.competition();
     const row = editRows(competition, target).find((r) => r.key === key);
-    if (!row || !this.close()) {
+    if (!row) {
+      this.status.set(`This ${NOUNS[target]} no longer exists.`);
+      this.focusRow(target, null);
       return;
     }
     const runs = competition.runs.filter((run) => run.judges.some(({ email }) => email === key));
@@ -341,8 +357,8 @@ export class CompetitionEdit {
     });
   }
 
-  protected add(target: EditTarget): void {
-    if (!this.close()) {
+  protected async add(target: EditTarget): Promise<void> {
+    if (!(await this.readyForForm())) {
       return;
     }
     const cells: Partial<Record<EditTarget, EditCells>> = {
@@ -380,6 +396,18 @@ export class CompetitionEdit {
     this.focus('app-edit-form :is(input, select, textarea)');
   }
 
+  /** Closes the open form. Waits for the reload that may start, so the next one has fresh data. */
+  private async readyForForm(): Promise<boolean> {
+    const section = this.section();
+    if (!this.close()) {
+      return false;
+    }
+    if (this.state().kind === 'loading') {
+      await this.loaded;
+    }
+    return this.state().kind === 'ready' && this.section() === section;
+  }
+
   /** Closes the open form, asking first if something would be lost. False when the user stays. */
   private close(): boolean {
     const form = this.form();
@@ -400,6 +428,7 @@ export class CompetitionEdit {
   canLeave(): boolean {
     const form = this.form();
     if (form?.saving) {
+      this.status.set('Still saving. Wait for the result.');
       return false;
     }
     const lost = !!form && !form.blocked && !!this.editForm()?.changed();
@@ -413,16 +442,16 @@ export class CompetitionEdit {
     }
   }
 
-  protected cancel(): void {
+  protected async cancel(): Promise<void> {
     const form = this.form();
-    if (form && this.close()) {
+    if (form && (await this.readyForForm())) {
       this.focusRow(form.target, form.action === 'add' ? null : form.key);
     }
   }
 
   /** Changes what is listed, unless that would close a form the user wants to keep. */
   protected filter(
-    control: HTMLSelectElement | HTMLInputElement,
+    control: HTMLSelectElement,
     current: string,
     filter: WritableSignal<string>,
   ): void {
@@ -475,7 +504,10 @@ export class CompetitionEdit {
     try {
       const opened = form.action === 'add' ? null : form.opened;
       const result = await this.gateway.save(edition.editionId, edit, opened);
-      if (result.kind !== 'editionChanged') {
+      this.status.set('');
+      const isGone = result.kind === 'conflict' && !result.cells;
+      // The form is shown in its row, so a row that is gone stays listed until the form is closed.
+      if (result.kind !== 'editionChanged' && !isGone) {
         this.state.set({ kind: 'ready', edition: result.edition });
       }
       switch (result.kind) {
@@ -496,8 +528,11 @@ export class CompetitionEdit {
               ? { ...attempt, conflict: result.cells }
               : {
                   ...attempt,
+                  reloadOnLeave: true,
                   blocked: {
-                    message: `This ${NOUNS[form.target]} was deleted meanwhile. Your change was not saved.`,
+                    message: form.unconfirmed
+                      ? `This ${NOUNS[form.target]} is no longer stored as you opened it, perhaps because of your own earlier save. Your last change was not saved.`
+                      : `This ${NOUNS[form.target]} was deleted meanwhile. Your change was not saved.`,
                     action: 'Close',
                   },
                 },
@@ -516,11 +551,12 @@ export class CompetitionEdit {
       }
     } catch (error) {
       console.error('saving the edit failed', error);
-      const unconfirmed = error instanceof SaveError && error.maybeStored;
+      this.status.set('');
+      const unconfirmed = form.unconfirmed || (error instanceof SaveError && error.maybeStored);
       this.form.set({
         ...attempt,
-        failure: failureMessage(error),
-        unconfirmed: form.unconfirmed || unconfirmed,
+        failure: failureMessage(error, unconfirmed),
+        unconfirmed,
       });
     }
   }
@@ -528,7 +564,9 @@ export class CompetitionEdit {
   /** The form took over the stored values, so its next save is based on them. */
   protected rebase(): void {
     this.form.update((form) =>
-      form?.conflict ? { ...form, opened: form.conflict, conflict: null } : form,
+      form?.conflict
+        ? { ...form, opened: form.conflict, conflict: null, unconfirmed: false }
+        : form,
     );
   }
 
@@ -569,21 +607,25 @@ export class CompetitionEdit {
         const host = this.host.nativeElement;
         const buttons = [...host.querySelectorAll<HTMLElement>('button[data-row]')];
         const row = buttons.find((b) => b.dataset['row'] === button);
-        (row ?? host.querySelector<HTMLElement>(selector))?.focus();
+        const target = row ?? host.querySelector<HTMLElement>(selector);
+        target?.focus();
+        // WebKit focuses a heading without scrolling to it.
+        target?.scrollIntoView?.({ block: 'nearest' });
       },
       { injector: this.injector },
     );
   }
 }
 
-function failureMessage(error: unknown): string {
-  if (!(error instanceof SaveError)) {
-    return 'Nothing was saved. Try again; your changes are still here.';
-  }
-  if (error.maybeStored) {
+function failureMessage(error: unknown, unconfirmed: boolean): string {
+  const code = error instanceof SaveError ? error.code : '';
+  if (unconfirmed) {
+    if (code === 'permission-denied' || code === 'unauthenticated') {
+      return "Your account is not allowed to edit, and an earlier save couldn't be confirmed. Sign out, sign in again and check what is stored.";
+    }
     return "The save couldn't be confirmed. Check your connection and save again; it won't be applied twice.";
   }
-  switch (error.code) {
+  switch (code) {
     case 'permission-denied':
     case 'unauthenticated':
       return 'Your account is not allowed to edit. Nothing was saved. Sign out, sign in again and retry.';

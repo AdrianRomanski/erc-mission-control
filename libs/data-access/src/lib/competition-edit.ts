@@ -181,7 +181,9 @@ export function applyEdit(competition: Competition, edit: CompetitionEdit): Edit
     const required = Object.entries(TEMPLATE[edit.target].columns).filter(([, c]) => c.required);
     return {
       ok: false,
-      problems: required.map(([key, { header }]) => problem(`${header} is empty`, key)),
+      problems: required.map(([key, { header }]) =>
+        problem(`${formLabel(edit.target, header)} is empty`, key),
+      ),
     };
   }
   const rows = allRows(competition);
@@ -213,7 +215,7 @@ export function applyEdit(competition: Competition, edit: CompetitionEdit): Edit
             }
             const own = !found || (sheet === edit.target && found.key === edit.key);
             return own
-              ? problem(message, column ?? null)
+              ? problem(formLabel(edit.target, message), column ?? null)
               : problem(message, null, rowLabel(competition, sheet, found));
           }),
         ),
@@ -254,6 +256,11 @@ function replaceJudge(runs: EditRow[], email: string, cells: EditCells): void {
       }
     }
   }
+}
+
+/** A run's form offers tasks and teams by name, not by the ids of the sheet. */
+function formLabel(target: EditTarget, message: string): string {
+  return target === 'schedule' ? message.replace(/^(Task|Team) ID\b/, '$1') : message;
 }
 
 /** The parser saw the judge in every one of their runs; the form has one email and one name. */

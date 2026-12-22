@@ -5,6 +5,7 @@ import {
   type CompetitionChanges,
   type CompetitionEdit,
   EDITIONS_COLLECTION,
+  FIXED_COLUMNS,
   type EditCells,
   type EditProblem,
   SCHEDULE_SUBCOLLECTION,
@@ -16,6 +17,7 @@ import {
   editRows,
   fromStored,
   hasChanges,
+  rowLabel,
   toStoredSlot,
 } from '@erc-mission-control/data-access';
 import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
@@ -55,13 +57,12 @@ export class SaveError extends Error {
 
   constructor(
     readonly reason: unknown,
-    committing: boolean,
+    maybeStored: boolean,
   ) {
     super('saving the edit failed');
     this.name = 'SaveError';
-    this.code =
-      typeof reason === 'object' && reason !== null && 'code' in reason ? String(reason.code) : '';
-    this.maybeStored = committing && !REFUSED.includes(this.code);
+    this.code = codeOf(reason);
+    this.maybeStored = maybeStored;
   }
 }
 
@@ -75,6 +76,8 @@ const REFUSED = [
   'not-found',
 ];
 const MAX_ATTEMPTS = 3;
+/** Wi-Fi that is connected but passes no data would otherwise keep a save open without end. */
+const SAVE_TIMEOUT_MS = 20_000;
 
 /**
  * Loads the current edition and saves one edit at a time (FR-002). Reads always come from the
@@ -138,8 +141,17 @@ export class CompetitionEditGateway {
     edit: CompetitionEdit,
     opened: EditCells | null,
   ): Promise<SaveResult> {
-    let committing = false;
-    try {
+    let expired = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        expired = true;
+        reject(Object.assign(new Error('saving took too long'), { code: 'deadline-exceeded' }));
+      }, SAVE_TIMEOUT_MS);
+    });
+    // Stays true from a commit without a clear answer until the stored data gives one.
+    let maybeStored = false;
+    const saving = async (): Promise<SaveResult> => {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         const latest = await this.load();
         if (latest?.editionId !== editionId) {
@@ -149,8 +161,18 @@ export class CompetitionEditGateway {
         if ('kind' in checked) {
           return checked;
         }
-        const outcome = await this.commit(latest, checked.changes, () => (committing = true));
-        committing = false;
+        maybeStored = false;
+        // The SDK repeats an unanswered commit itself, and then finds the edition 'moved'.
+        const outcome = await this.commit(latest, checked.changes, () => {
+          // Given up on and reported as not saved, so it must not be stored after all.
+          if (expired) {
+            throw new Error('saving took too long');
+          }
+          maybeStored = true;
+        }).catch((error: unknown) => {
+          maybeStored &&= !REFUSED.includes(codeOf(error));
+          throw error;
+        });
         if (outcome === 'saved') {
           return { kind: 'saved', edition: next(latest, checked) };
         }
@@ -159,8 +181,13 @@ export class CompetitionEditGateway {
         }
       }
       throw new Error('the competition kept changing while it was saved');
+    };
+    try {
+      return await Promise.race([saving(), timeout]);
     } catch (error) {
-      throw new SaveError(error, committing);
+      throw new SaveError(error, maybeStored);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -208,6 +235,10 @@ export class CompetitionEditGateway {
   }
 }
 
+function codeOf(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+}
+
 function revisionOf(edition: Record<string, unknown> | undefined): number {
   return Number(edition?.['revision'] ?? 0);
 }
@@ -249,6 +280,13 @@ function check(
     }
   } else if (edit.action === 'add' && stored) {
     // A run's id is random, so it can only be this form's own earlier attempt.
+    const isOtherRun = FIXED_COLUMNS[edit.target].some(
+      (column) => edit.cells[column] !== stored.cells[column],
+    );
+    if (edit.target === 'schedule' && isOtherRun) {
+      const message = `An earlier save already added this run as "${rowLabel(competition, 'schedule', stored)}". Close this form, delete that run and add the right one`;
+      return { kind: 'problems', edition, problems: [{ message, column: null, where: null }] };
+    }
     const again = attempt(competition, { ...edit, action: 'change' });
     if (again.ok && (edit.target === 'schedule' || !hasChanges(again.changes))) {
       return hasChanges(again.changes) ? again : { kind: 'saved', edition };

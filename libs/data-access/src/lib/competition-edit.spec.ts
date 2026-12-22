@@ -326,4 +326,13 @@ describe('competitionChanges', () => {
     const removed = changes(() => ({ action: 'remove', target: 'schedule', key: RUN_1 }));
     expect(removed.runs).toEqual({ put: [], added: [], removed: [RUN_1] });
   });
+
+  it.each([
+    ['a blank run', {}],
+    ['a run with a date only', { date: '2027-09-10' }],
+  ])('names the task and team of %s as the form does', (_, cells: EditCells) => {
+    const found = problems(sample(), { action: 'add', target: 'schedule', key: 'new', cells });
+    const messages = found.map(({ message }) => message);
+    expect(messages).toEqual(expect.arrayContaining(['Task is empty', 'Team is empty']));
+  });
 });

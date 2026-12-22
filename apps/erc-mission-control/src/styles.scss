@@ -141,6 +141,12 @@ textarea {
   resize: vertical;
 }
 
+/* Headings and messages that scripts move the focus to. */
+[tabindex='-1']:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 input::placeholder {
   color: var(--color-text-muted);
   opacity: 1;

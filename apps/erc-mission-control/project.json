@@ -100,7 +100,8 @@
         "{workspaceRoot}/apps/erc-mission-control-offline-e2e/src/fixtures/competition.xlsx"
       ],
       "options": {
-        "watch": false
+        "watch": false,
+        "isolate": true
       }
     },
     "lint": {

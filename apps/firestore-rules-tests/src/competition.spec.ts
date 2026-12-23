@@ -41,6 +41,9 @@ const RUN = {
   judgeEmails: ['jo@example.test'],
 };
 
+/** Writing the most documents allowed takes over 5 s on the CI runner. */
+const LARGE_WRITE_TIMEOUT = 30_000;
+
 type Db = ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>;
 
 let testEnv: RulesTestEnvironment;
@@ -113,10 +116,14 @@ describe('importing an edition', () => {
     await assertSucceeds(importInto(as('headJudge'), 'new'));
   });
 
-  it('allows the largest import the app accepts', async () => {
-    const teams = Array.from({ length: MAX_DOCUMENTS }, (_, i) => `teams/T${i}`);
-    await assertSucceeds(importInto(as('headJudge'), 'large', HEAD_UID, teams));
-  });
+  it(
+    'allows the largest import the app accepts',
+    async () => {
+      const teams = Array.from({ length: MAX_DOCUMENTS }, (_, i) => `teams/T${i}`);
+      await assertSucceeds(importInto(as('headJudge'), 'large', HEAD_UID, teams));
+    },
+    LARGE_WRITE_TIMEOUT,
+  );
 
   it.each(['judge', 'taskMainJudge'])('denies role %s', async (role) => {
     await assertFails(importInto(as(role), 'new', `${role}-1`));
@@ -268,21 +275,28 @@ describe('editing the current edition', () => {
     }
   });
 
-  it('allows the largest edit: a renamed task with its copies in every run', async () => {
-    const runs = Array.from({ length: MAX_DOCUMENTS - 1 }, (_, i) => `${LIVE}/schedule/many-${i}`);
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      const batch = writeBatch(context.firestore());
-      runs.forEach((path) => batch.set(doc(context.firestore(), path), RUN));
-      await batch.commit();
-    });
-    const db = as('headJudge');
-    await assertSucceeds(
-      edit(db, (batch) => {
-        batch.update(doc(db, `${LIVE}/tasks/probing`), { name: 'New' });
-        runs.forEach((path) => batch.update(doc(db, path), { taskName: 'New' }));
-      }),
-    );
-  });
+  it(
+    'allows the largest edit: a renamed task with its copies in every run',
+    async () => {
+      const runs = Array.from(
+        { length: MAX_DOCUMENTS - 1 },
+        (_, i) => `${LIVE}/schedule/many-${i}`,
+      );
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const batch = writeBatch(context.firestore());
+        runs.forEach((path) => batch.set(doc(context.firestore(), path), RUN));
+        await batch.commit();
+      });
+      const db = as('headJudge');
+      await assertSucceeds(
+        edit(db, (batch) => {
+          batch.update(doc(db, `${LIVE}/tasks/probing`), { name: 'New' });
+          runs.forEach((path) => batch.update(doc(db, path), { taskName: 'New' }));
+        }),
+      );
+    },
+    LARGE_WRITE_TIMEOUT,
+  );
 
   it('leaves room for a new import afterwards', async () => {
     const db = as('headJudge');

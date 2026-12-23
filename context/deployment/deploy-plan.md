@@ -21,9 +21,9 @@ Approved via Plan Mode on 2026-12-12; executed the same day. This file is the au
 | Resource         | State                                                                                                                                                                                                                                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Firebase project | `erc-mission-control` (display name "ERC Mission Control"), owner adrian.romanski1992 Google account                                                                                                                                                                                                                     |
-| Hosting          | Default site `erc-mission-control`, live at https://erc-mission-control.web.app (also `.firebaseapp.com`). Serves the Nx welcome page (no feature code yet).                                                                                                                                                             |
+| Hosting          | Default site `erc-mission-control`, live at https://erc-mission-control.web.app (also `.firebaseapp.com`). Serves the app: sign-in, day schedule and competition import.                                                                                                                                                             |
 | Firestore        | `(default)` database, Native mode, **`europe-central2` (Warsaw) — permanent**                                                                                                                                                                                                                                            |
-| Security rules   | Deny-all (`allow read, write: if false`) — no client access until Auth + role claims ship                                                                                                                                                                                                                                |
+| Security rules   | Since 2026-12-22 (`909b3a2`): judges with a `role` claim read `editions` and `config/currentEdition`; only the head judge creates an edition. Everything else is denied |
 | Indexes          | None (`firestore.indexes.json` empty)                                                                                                                                                                                                                                                                                    |
 | APIs enabled     | `firestore.googleapis.com` (enabled with `gcloud services enable`)                                                                                                                                                                                                                                                       |
 | Blaze            | On since 2026-12-13 (console upgrade by the owner); one budget alert of 50 PLN                                                                                                                                                                                                                                           |
@@ -37,7 +37,8 @@ Hosting release history (for rollback):
 - `versions/97b363bc2575ab14` — 2026-12-12 08:38 UTC — first release (index.html cached `max-age=3600`, superseded)
 - `versions/1e51d1d0cfa24983` — 2026-12-12 08:39 UTC — fixed `no-cache` on the app shell (Nx welcome page)
 - `versions/4ea21c135a6bbf55` — 2026-12-14 18:28 UTC — S-01 judge sign-in (Email/Password)
-- `versions/143fae22f90160ff` — 2026-12-14 19:19 UTC — **current**, S-01 Phase 6 Google sign-in (`authDomain` web.app)
+- `versions/143fae22f90160ff` — 2026-12-14 19:19 UTC — S-01 Phase 6 Google sign-in (`authDomain` web.app)
+- `versions/cef8451324777f3f` — 2026-12-22 16:37 UTC — **current**, S-07 day schedule and S-08 competition import (`909b3a2`)
 
 ## Repo files added
 
@@ -164,10 +165,12 @@ Change `judge-sign-in`, Phase 5. Owner-approved; console steps by the owner, CLI
 4. Verified: `/__/auth/handler` → 200; seeded Google account signed in on the owner's phone onto the same uid with role `judge` intact (`google.com` linked, verified password kept); no uninvited account created. Details in `context/changes/judge-sign-in/spike-google-linking.md`.
 5. Rollback: `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 4ea21c135a6bbf55` (email-only build). Google linking already done stays linked; that is harmless.
 
-## Day schedule rollout (S-07) — prepared, not yet run
+## Day schedule rollout (S-07) — released with S-08 on 2026-12-22
 
-Change `next-team-and-day-schedule` (PR #9). Owner runs every step; nothing below has been
-executed against production yet. Record release ids and outcomes here when it runs.
+**Superseded:** S-07 went live together with S-08 (next section). The seed steps below were not run
+and the rules described here never went live: the schedule now belongs to an imported edition.
+
+Change `next-team-and-day-schedule` (PR #9). Kept for the record.
 
 ### What goes live
 
@@ -204,9 +207,16 @@ executed against production yet. Record release ids and outcomes here when it ru
   `npx firebase deploy --only firestore:rules --project erc-mission-control`.
 - Data: re-seed the date with an empty array (`[]`) to delete that day's slots.
 
-## Competition import rollout (S-08) — prepared, not yet run
+## Competition import rollout (S-08) — deployed 2026-12-22
 
-Change `competition-import` (issue #7). Owner runs every step; nothing below has been executed.
+Change `competition-import` (issue #7, PR #20). Owner approved the deploy; run from `main` at
+`909b3a2`. App and rules went out in one command, release `cef8451324777f3f`. No competition has been
+imported yet (step 2).
+
+Checked after the deploy: the live site serves the new build; a signed-out visit to
+`/competition/import` ends on the login page without errors in desktop Chromium and iPhone WebKit;
+signed-out reads of `config/currentEdition`, `editions` and `schedule`, and a signed-out write, return
+`403`. Still open: the owner signs in as head judge on a phone and opens home and the import page.
 
 ### What goes live
 
@@ -236,8 +246,10 @@ Change `competition-import` (issue #7). Owner runs every step; nothing below has
 - A wrong import: correct the file and import it again; the newest import is the current edition.
 - To return to an earlier edition: in the Firebase console, set `config/currentEdition` to that
   edition's `editionId` and `name`.
-- App and rules: roll back both together, as in the S-07 section; the older app reads the flat
-  `schedule` collection.
+- App and rules, back to the 14 December release (sign-in only, deny-all rules). Do both:
+  `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 143fae22f90160ff`,
+  then `git show 409ace9:firestore.rules > firestore.rules` and
+  `npx firebase deploy --only firestore:rules --project erc-mission-control`.
 
 ## Competition editing rollout (S-09) — prepared, not yet run
 

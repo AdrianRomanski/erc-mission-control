@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  type WriteBatch,
   writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
@@ -22,8 +23,26 @@ import { JUDGE_ROLES } from '../../../libs/data-access/src/lib/roles';
 
 const RULES_PATH = resolve(import.meta.dirname, '../../../firestore.rules');
 const PAST = 'editions/past';
+/** The edition judges work with, and the only one that can be edited. */
+const LIVE = 'editions/live';
 const CONTENT = ['teams/T01', 'tasks/probing', 'schedule/run-1'];
 const HEAD_UID = 'headJudge-1';
+
+const TASK = {
+  name: 'Probing',
+  order: 0,
+  timeDeductions: [],
+  items: [{ ruleId: 'R1', points: 40 }],
+};
+const RUN = {
+  taskId: 'probing',
+  teamId: 'T01',
+  teamName: 'Alpha',
+  judgeEmails: ['jo@example.test'],
+};
+
+/** Writing the most documents allowed takes over 5 s on the CI runner. */
+const LARGE_WRITE_TIMEOUT = 30_000;
 
 type Db = ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>;
 
@@ -42,7 +61,12 @@ beforeEach(async () => {
     const db = context.firestore();
     await setDoc(doc(db, PAST), { name: 'ERC 2026' });
     await Promise.all(CONTENT.map((path) => setDoc(doc(db, `${PAST}/${path}`), { name: 'x' })));
-    await setDoc(doc(db, CURRENT_EDITION_PATH), { editionId: 'past', name: 'ERC 2026' });
+    // As the import stores them: no revision and no rules version yet.
+    await setDoc(doc(db, LIVE), { name: 'ERC 2027' });
+    await setDoc(doc(db, `${LIVE}/teams/T01`), { name: 'Alpha', origin: 'Poland' });
+    await setDoc(doc(db, `${LIVE}/tasks/probing`), TASK);
+    await setDoc(doc(db, `${LIVE}/schedule/run-1`), RUN);
+    await setDoc(doc(db, CURRENT_EDITION_PATH), { editionId: 'live', name: 'ERC 2027' });
   });
 });
 
@@ -92,10 +116,14 @@ describe('importing an edition', () => {
     await assertSucceeds(importInto(as('headJudge'), 'new'));
   });
 
-  it('allows the largest import the app accepts', async () => {
-    const teams = Array.from({ length: MAX_DOCUMENTS }, (_, i) => `teams/T${i}`);
-    await assertSucceeds(importInto(as('headJudge'), 'large', HEAD_UID, teams));
-  });
+  it(
+    'allows the largest import the app accepts',
+    async () => {
+      const teams = Array.from({ length: MAX_DOCUMENTS }, (_, i) => `teams/T${i}`);
+      await assertSucceeds(importInto(as('headJudge'), 'large', HEAD_UID, teams));
+    },
+    LARGE_WRITE_TIMEOUT,
+  );
 
   it.each(['judge', 'taskMainJudge'])('denies role %s', async (role) => {
     await assertFails(importInto(as(role), 'new', `${role}-1`));
@@ -145,5 +173,149 @@ describe('the current edition pointer', () => {
     await assertFails(setDoc(doc(as('judge'), CURRENT_EDITION_PATH), target));
     await assertFails(setDoc(doc(as('taskMainJudge'), CURRENT_EDITION_PATH), target));
     await assertFails(deleteDoc(doc(as('headJudge'), CURRENT_EDITION_PATH)));
+  });
+});
+
+describe('editing the current edition', () => {
+  /** One edit as the app commits it: some documents, and the edition's next revision. */
+  function edit(db: Db, change: (batch: WriteBatch) => void, revision: number | null = 1) {
+    const batch = writeBatch(db);
+    change(batch);
+    if (revision !== null) {
+      batch.update(doc(db, LIVE), { revision });
+    }
+    return batch.commit();
+  }
+
+  /** Every kind of write an edit can make. */
+  const writes: [string, (db: Db) => (batch: WriteBatch) => void][] = [
+    ['add a team', (db) => (b) => b.set(doc(db, `${LIVE}/teams/T02`), { name: 'New' })],
+    ['change a team', (db) => (b) => b.update(doc(db, `${LIVE}/teams/T01`), { name: 'New' })],
+    ['delete a team', (db) => (b) => b.delete(doc(db, `${LIVE}/teams/T01`))],
+    ['rename a task', (db) => (b) => b.update(doc(db, `${LIVE}/tasks/probing`), { name: 'New' })],
+    [
+      'change rules',
+      (db) => (b) =>
+        b.update(doc(db, `${LIVE}/tasks/probing`), {
+          items: [{ ruleId: 'R1', points: 30 }],
+          rulesVersion: 2,
+        }),
+    ],
+    ['add a run', (db) => (b) => b.set(doc(db, `${LIVE}/schedule/run-2`), RUN)],
+    [
+      'change a run',
+      (db) => (b) => b.update(doc(db, `${LIVE}/schedule/run-1`), { judgeEmails: [] }),
+    ],
+    ['delete a run', (db) => (b) => b.delete(doc(db, `${LIVE}/schedule/run-1`))],
+  ];
+
+  it.each(writes)('lets only the head judge %s, with the next revision', async (_, write) => {
+    for (const role of ['judge', 'taskMainJudge']) {
+      const db = as(role);
+      await assertFails(edit(db, write(db)));
+    }
+    const db = as('headJudge');
+    await assertFails(edit(db, write(db), null));
+    await assertFails(edit(db, write(db), 2));
+    await assertSucceeds(edit(db, write(db)));
+    // The same revision again: someone else's edit came first.
+    await assertFails(edit(db, write(db), 1));
+  });
+
+  it('counts on from the stored revision', async () => {
+    const db = as('headJudge');
+    const rename = (name: string) => (batch: WriteBatch) =>
+      batch.update(doc(db, `${LIVE}/teams/T01`), { name });
+    await assertSucceeds(edit(db, rename('One'), 1));
+    await assertSucceeds(edit(db, rename('Two'), 2));
+    await assertFails(edit(db, rename('Three'), 4));
+  });
+
+  it('changes nothing else in the edition document', async () => {
+    const db = as('headJudge');
+    await assertFails(updateDoc(doc(db, LIVE), { name: 'Other' }));
+    await assertFails(updateDoc(doc(db, LIVE), { name: 'Other', revision: 1 }));
+    await assertFails(deleteDoc(doc(db, LIVE)));
+  });
+
+  it('gives changed rules, and only them, a new version', async () => {
+    const db = as('headJudge');
+    const task = doc(db, `${LIVE}/tasks/probing`);
+    const update = (data: Record<string, unknown>) => edit(db, (batch) => batch.update(task, data));
+    const items = [{ ruleId: 'R1', points: 30 }];
+    const timeDeductions = [{ afterSeconds: 450, percent: 10 }];
+
+    await assertFails(update({ items }));
+    await assertFails(update({ timeDeductions }));
+    await assertFails(update({ items, rulesVersion: 3 }));
+    await assertFails(update({ name: 'New', rulesVersion: 2 }));
+    await assertSucceeds(update({ timeDeductions, rulesVersion: 2 }));
+  });
+
+  it('cannot add or delete a task', async () => {
+    const db = as('headJudge');
+    await assertFails(edit(db, (b) => b.set(doc(db, `${LIVE}/tasks/new`), TASK)));
+    await assertFails(edit(db, (b) => b.delete(doc(db, `${LIVE}/tasks/probing`))));
+  });
+
+  it('cannot give a run to another team or task', async () => {
+    const db = as('headJudge');
+    const run = doc(db, `${LIVE}/schedule/run-1`);
+    await assertFails(edit(db, (batch) => batch.update(run, { teamId: 'T02' })));
+    await assertFails(edit(db, (batch) => batch.update(run, { taskId: 'other' })));
+  });
+
+  it('cannot touch a past edition, also with a revision', async () => {
+    const db = as('headJudge');
+    for (const path of CONTENT) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, `${PAST}/${path}`), { name: 'changed' });
+      batch.update(doc(db, PAST), { revision: 1 });
+      await assertFails(batch.commit());
+    }
+  });
+
+  it(
+    'allows the largest edit: a renamed task with its copies in every run',
+    async () => {
+      const runs = Array.from(
+        { length: MAX_DOCUMENTS - 1 },
+        (_, i) => `${LIVE}/schedule/many-${i}`,
+      );
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const batch = writeBatch(context.firestore());
+        runs.forEach((path) => batch.set(doc(context.firestore(), path), RUN));
+        await batch.commit();
+      });
+      const db = as('headJudge');
+      await assertSucceeds(
+        edit(db, (batch) => {
+          batch.update(doc(db, `${LIVE}/tasks/probing`), { name: 'New' });
+          runs.forEach((path) => batch.update(doc(db, path), { taskName: 'New' }));
+        }),
+      );
+    },
+    LARGE_WRITE_TIMEOUT,
+  );
+
+  it('leaves room for a new import afterwards', async () => {
+    const db = as('headJudge');
+    await assertSucceeds(edit(db, (b) => b.delete(doc(db, `${LIVE}/schedule/run-1`))));
+    await assertSucceeds(importInto(db, 'new'));
+  });
+});
+
+// A rule change must never touch a score. Until scoring opens them (S-02), nobody can write any.
+describe('scores', () => {
+  it.each(JUDGE_ROLES)('are closed to role %s', async (role) => {
+    const path = `${LIVE}/scores/score-1`;
+    await testEnv.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), path), { points: 40 }),
+    );
+    const score = doc(as(role), path);
+    await assertFails(getDoc(score));
+    await assertFails(updateDoc(score, { points: 0 }));
+    await assertFails(deleteDoc(score));
+    await assertFails(setDoc(doc(as(role), `${LIVE}/scores/new`), { points: 1 }));
   });
 });

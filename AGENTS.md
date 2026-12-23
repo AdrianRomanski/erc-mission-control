@@ -17,7 +17,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `apps/functions/` — Cloud Functions (2nd gen, `europe-central2`), bundled by esbuild into `dist/apps/functions`, which is the folder `firebase deploy` ships (@firebase.json `functions`).
 - `context/foundation/` — PRD, tech stack, health check; read these before planning features.
 - `context/private/` — real competition data (gitignored). Read it for rules and formulas; never commit it or copy names from it.
-- Competition data lives in `editions/{id}` (`teams`, `tasks`, `schedule`) with `config/currentEdition` pointing at the live one. The template, item types and parser are in `libs/data-access/src/lib/competition.ts`; change the template only there.
+- Competition data lives in `editions/{id}` (`teams`, `tasks`, `schedule`) with `config/currentEdition` pointing at the live one. The template, item types and parser are in `libs/data-access/src/lib/competition.ts`; change the template only there. Edits (S-09) go through `applyEdit` in `competition-edit.ts`, which runs the same parser, and are saved by `CompetitionEditGateway`, which raises the edition's `revision`; never write to an edition directly.
 - `src/app/nx-welcome.ts` is generator boilerplate; replace it rather than extending it.
 
 ## Build, Test, and Development Commands

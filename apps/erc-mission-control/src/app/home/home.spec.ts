@@ -60,6 +60,13 @@ describe('Home', () => {
     expect(link(await render('taskMainJudge'))).toBeNull();
   });
 
+  it('links to the competition editing for the head judge only', async () => {
+    const link = (el: HTMLElement) => el.querySelector('[data-testid="open-edit"]');
+
+    expect(link(await render('headJudge'))?.getAttribute('href')).toBe('/competition/edit');
+    expect(link(await render('taskMainJudge'))).toBeNull();
+  });
+
   it('passes the signed-in email to the day schedule', async () => {
     const el = await render('judge');
 

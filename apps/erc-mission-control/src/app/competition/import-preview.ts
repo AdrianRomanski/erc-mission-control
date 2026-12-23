@@ -14,6 +14,7 @@ import {
   maxTaskPoints,
 } from '@erc-mission-control/data-access';
 import { Button } from '../ui/button';
+import { Field } from '../ui/field';
 
 /** Longer names would not fit a phone's header. */
 const MAX_NAME = 60;
@@ -26,7 +27,7 @@ interface Day {
 /** What the file holds, for a last check, and the form that names and imports the new edition. */
 @Component({
   selector: 'app-import-preview',
-  imports: [Button],
+  imports: [Button, Field],
   templateUrl: './import-preview.html',
   styleUrl: './import-preview.scss',
 })

@@ -3,9 +3,9 @@ import {
   CURRENT_EDITION_PATH,
   EDITIONS_COLLECTION,
   SCHEDULE_SUBCOLLECTION,
-  type StoredSlot,
   TASKS_SUBCOLLECTION,
   TEAMS_SUBCOLLECTION,
+  toStoredSlot,
 } from '@erc-mission-control/data-access';
 import type { Competition } from '@erc-mission-control/data-access';
 import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
@@ -68,17 +68,7 @@ export class CompetitionGateway {
         transaction.set(doc(edition, TASKS_SUBCOLLECTION, id), { ...task, order });
       });
       for (const run of competition.runs) {
-        const slot: StoredSlot<Timestamp> = {
-          startsAt: Timestamp.fromDate(run.startsAt),
-          endsAt: Timestamp.fromDate(run.endsAt),
-          taskId: run.task.id,
-          taskName: run.task.name,
-          teamId: run.team.id,
-          teamName: run.team.name,
-          teamOrigin: run.team.origin,
-          judges: run.judges,
-          judgeEmails: run.judges.map((judge) => judge.email),
-        };
+        const slot = toStoredSlot(run, (date) => Timestamp.fromDate(date));
         transaction.set(doc(edition, SCHEDULE_SUBCOLLECTION, run.id), slot);
       }
       transaction.set(doc(this.firestore, CURRENT_EDITION_PATH), { editionId, name });

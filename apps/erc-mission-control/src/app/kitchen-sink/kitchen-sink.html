@@ -73,6 +73,67 @@
     </div>
   </div>
 
+  <div class="ks__row" data-testid="ks-select">
+    <h2>Select and text area</h2>
+    <div class="ks__field">
+      <label for="ks-select-default">Default</label>
+      <select id="ks-select-default">
+        <option>Probing</option>
+      </select>
+    </div>
+    <div class="ks__field">
+      <label for="ks-select-disabled">Disabled</label>
+      <select id="ks-select-disabled" disabled>
+        <option>Probing</option>
+      </select>
+    </div>
+    <div class="ks__field">
+      <label for="ks-select-invalid">Invalid</label>
+      <select id="ks-select-invalid" aria-invalid="true">
+        <option>Choose…</option>
+      </select>
+    </div>
+    <div class="ks__field">
+      <label for="ks-textarea-default">Default</label>
+      <textarea id="ks-textarea-default" rows="2">40 pts per probe.</textarea>
+    </div>
+    <div class="ks__field">
+      <label for="ks-textarea-disabled">Disabled</label>
+      <textarea id="ks-textarea-disabled" rows="2" disabled>40 pts per probe.</textarea>
+    </div>
+    <div class="ks__field">
+      <label for="ks-textarea-invalid">Invalid</label>
+      <textarea id="ks-textarea-invalid" rows="2" aria-invalid="true"></textarea>
+    </div>
+  </div>
+
+  <div class="ks__row" data-testid="ks-field">
+    <h2>Field</h2>
+    <div
+      appField
+      #described="appField"
+      name="ks-field-team"
+      help="Shown to judges."
+      error="Team name is empty"
+    >
+      <label for="ks-field-input">Team name</label>
+      <input
+        id="ks-field-input"
+        type="text"
+        aria-invalid="true"
+        [attr.aria-describedby]="described.describedBy()"
+      />
+    </div>
+  </div>
+
+  <div class="ks__row" data-testid="ks-section-link">
+    <h2>Section link</h2>
+    <nav class="ks__examples" aria-label="Section link examples">
+      <a appSectionLink href="#" aria-current="page">Current</a>
+      <a appSectionLink href="#">Other</a>
+    </nav>
+  </div>
+
   <div class="ks__row" data-testid="ks-loader">
     <h2>Startup loader</h2>
     <app-loader />
@@ -133,4 +194,31 @@
       data-testid="ks-import-failed"
     />
   </div>
+
+  @for (page of editPages; track page.name) {
+  <div class="ks__row" [attr.data-testid]="'ks-edit-' + page.name">
+    <h2>Competition editing: {{ page.label }}</h2>
+    <app-ks-edit-page [section]="page.section" [show]="page.show" />
+  </div>
+  } @for (form of editForms; track form.name) {
+  <div class="ks__row" [attr.data-testid]="'ks-edit-form-' + form.name">
+    <h2>Competition editing form: {{ form.label }}</h2>
+    <app-edit-form
+      [heading]="form.heading"
+      [target]="form.target"
+      [action]="form.action"
+      [opened]="form.opened"
+      [competition]="editCompetition"
+      [note]="form.note ?? null"
+      [problems]="form.problems ?? []"
+      [failure]="form.failure ?? null"
+      [conflict]="form.conflict ?? null"
+      [blocked]="form.blocked ?? null"
+      [saving]="form.saving ?? false"
+      [waiting]="form.saving ?? false"
+      [removable]="form.removable ?? false"
+      [removeRefusal]="form.removeRefusal ?? null"
+    />
+  </div>
+  }
 </main>

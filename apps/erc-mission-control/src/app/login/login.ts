@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 import { AuthSession, SignInResult } from '../auth/auth-session';
 import { Button } from '../ui/button';
+import { Field } from '../ui/field';
 import { Page } from '../ui/page';
 
 const ERROR_MESSAGES: Record<Exclude<SignInResult, 'ok' | 'cancelled'>, string> = {
@@ -16,7 +17,7 @@ const ERROR_MESSAGES: Record<Exclude<SignInResult, 'ok' | 'cancelled'>, string> 
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Button, Page],
+  imports: [ReactiveFormsModule, Button, Field, Page],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

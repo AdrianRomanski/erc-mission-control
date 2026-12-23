@@ -89,17 +89,21 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
-input:is([type='text'], [type='email'], [type='password'], :not([type])) {
+input:is([type='text'], [type='email'], [type='password'], :not([type])),
+select,
+textarea {
   box-sizing: border-box;
   min-height: var(--control-min-height);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
   color: var(--color-text);
 
   &:focus-visible {
@@ -112,10 +116,35 @@ input:is([type='text'], [type='email'], [type='password'], :not([type])) {
   }
 
   &:disabled {
-    background: var(--color-disabled-bg);
+    background-color: var(--color-disabled-bg);
     color: var(--color-disabled-fg);
     cursor: not-allowed;
   }
+}
+
+/* Drawn here, not by the browser: WebKit's own select is grey, like a disabled field. */
+select {
+  appearance: none;
+  padding-right: calc(var(--space-3) * 3);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%),
+    linear-gradient(-45deg, transparent 50%, currentcolor 50%);
+  background-position:
+    right calc(var(--space-3) + var(--space-1) + 1px) center,
+    right var(--space-3) center;
+  background-repeat: no-repeat;
+  background-size: calc(var(--space-1) + 1px) calc(var(--space-1) + 1px);
+  text-overflow: ellipsis;
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* Headings and messages that scripts move the focus to. */
+[tabindex='-1']:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 input::placeholder {

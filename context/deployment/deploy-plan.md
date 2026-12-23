@@ -250,3 +250,32 @@ signed-out reads of `config/currentEdition`, `editions` and `schedule`, and a si
   `npx firebase hosting:clone erc-mission-control:live erc-mission-control:live --version 143fae22f90160ff`,
   then `git show 409ace9:firestore.rules > firestore.rules` and
   `npx firebase deploy --only firestore:rules --project erc-mission-control`.
+
+## Competition editing rollout (S-09) — prepared, not yet run
+
+Change `competition-editing` (issue #8). Owner runs every step; nothing below has been executed.
+
+### What goes live
+
+- `firestore.rules`: the head judge can correct the current edition's teams, tasks and runs. Every
+  edit raises the edition's `revision` by one; a changed rule raises the task's `rulesVersion`.
+  Past editions stay unchangeable. No index, no Cloud Function and no data migration.
+- Hosting: "Edit competition" on the head judge's home.
+
+### Steps
+
+1. Deploy the app and the rules together:
+   `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive`
+2. After the first import, the head judge renames a task that has many runs, then renames it back.
+   One such edit writes every run of the task, and that size is proven only on the emulator.
+
+### Verification
+
+- Both renames report "Saved", and a judge's open schedule shows each new name without a reload.
+- A judge who isn't head judge sees no "Edit competition", and `/competition/edit` sends them home.
+
+### Rollback
+
+- Roll back both together: clone the Hosting release that was live before this one, and deploy
+  `firestore.rules` from its commit. The older app can read edited data.
+- A wrong edit: correct it again in the app. There is no edit history.

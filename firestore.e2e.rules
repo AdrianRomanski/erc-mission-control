@@ -30,13 +30,39 @@ service cloud.firestore {
 
     // Competition editions (S-08, FR-001). Every jury member reads teams, tasks with their rules,
     // and the schedule with its pairings (FR-005, FR-006). An import creates an edition with all
-    // its content in one transaction; after that nothing here changes, so a later import can never
-    // overwrite a past edition. Editing opens with S-09.
+    // its content in one transaction, so a later import can never overwrite a past edition. The
+    // head judge corrects the current edition (S-09, FR-002); past ones never change.
     match /editions/{editionId} {
       function createdWithEdition() {
         return isHeadJudge()
           && !exists(editionPath(editionId))
           && existsAfter(editionPath(editionId));
+      }
+
+      // Every edit raises the edition's revision by one in the same transaction, so an edit based
+      // on data someone else has changed meanwhile is refused.
+      function editsEdition() {
+        return isHeadJudge()
+          && isCurrent()
+          && getAfter(editionPath(editionId)).data.get('revision', 0)
+            == get(editionPath(editionId)).data.get('revision', 0) + 1;
+      }
+
+      function isCurrent() {
+        return get(/databases/$(database)/documents/config/currentEdition).data.editionId
+          == editionId;
+      }
+
+      function changesAny(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+      }
+
+      // Scores will say which version of a task's rules they were given under. A change to the
+      // rules always gets a new version, and nothing else does; missing means 1.
+      function keepsRulesVersion() {
+        return request.resource.data.get('rulesVersion', 1)
+          == resource.data.get('rulesVersion', 1)
+            + (changesAny(['items', 'timeDeductions']) ? 1 : 0);
       }
 
       allow read: if hasJudgeRole();
@@ -46,18 +72,27 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.createdAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isHeadJudge()
+        && isCurrent()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision'])
+        && request.resource.data.revision == resource.data.get('revision', 0) + 1;
 
       match /teams/{teamId} {
         allow read: if hasJudgeRole();
-        allow create: if createdWithEdition();
+        allow create: if createdWithEdition() || editsEdition();
+        allow update, delete: if editsEdition();
       }
       match /tasks/{taskId} {
         allow read: if hasJudgeRole();
         allow create: if createdWithEdition();
+        allow update: if editsEdition() && keepsRulesVersion();
       }
       match /schedule/{runId} {
         allow read: if hasJudgeRole();
-        allow create: if createdWithEdition();
+        allow create: if createdWithEdition() || editsEdition();
+        // Another team or task is another run, or one team's score could end up under another's.
+        allow update: if editsEdition() && !changesAny(['taskId', 'teamId']);
+        allow delete: if editsEdition();
       }
     }
 

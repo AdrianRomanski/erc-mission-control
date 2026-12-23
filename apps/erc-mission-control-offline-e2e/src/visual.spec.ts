@@ -46,6 +46,10 @@ test.describe('visual gate', () => {
       page.getByTestId('ks-schedule-waiting').getByTestId('schedule-loading'),
     ).toHaveText(/Waiting for a connection/);
 
+    await expect(page.getByTestId('ks-edit-loading').getByTestId('edit-status')).toHaveText(
+      /Waiting for a connection/,
+    );
+
     // One picture per section, not one of the page: text edges differ by a few pixels between this
     // machine and the CI runner, and on a page that keeps growing they add up past maxDiffPixels.
     const sections = await page

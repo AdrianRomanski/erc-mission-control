@@ -49,7 +49,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
 | S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
 | S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | done |
-| S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | proposed |
+| S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | in-progress |
 | S-10 | judge-invites-and-access-reset         | head judge can invite judges by email and create or reset access on site             | S-01, F-02    | FR-003                      | proposed |
 | S-11 | task-main-judge-approval               | task main judge can review, correct, bulk-approve and see missing submissions        | S-03, F-02    | FR-012, FR-014              | proposed |
 | S-12 | head-judge-approval-and-audit          | head judge can give final approval and change scores with a reason; history shown    | S-11          | FR-015, FR-018              | proposed |
@@ -220,9 +220,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** F-01, F-02, S-02, S-03, S-04, S-05, S-06, S-07, S-10, S-11, S-12, S-13, S-14
 - **Blockers:** —
 - **Unknowns:**
-  - Resolved 2026-12-13: when a rule changes mid-event, the head judge decides what happens to already-submitted or approved scores. Does the head judge decide once per rule change (recalculate or keep), or per affected score? — Owner: user. Block: no.
+  - Resolved 2026-12-13: when a rule changes mid-event, the head judge decides what happens to already-submitted or approved scores. Resolved 2026-12-22: once per rule change (recalculate or keep), for all affected scores. S-02 builds the question, because no scores exist before it (`context/changes/probing-run-scoring/plan.md`).
 - **Risk:** Mid-event rule edits can silently change approved results, so a rule change must never touch existing scores without the head judge's explicit decision.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-10: Judge invites and on-site access reset
 
@@ -303,7 +303,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 | S-06       | qualification-checker-scoring          | Qualification scoring with two checkers and gap review             | no                    | After S-02; threshold 50% |
 | S-07       | next-team-and-day-schedule             | Next-team countdown and day schedule with pairings                 | no                    | After S-01 |
 | S-08       | competition-import                     | Import competition from the app's template                         | no                    | After S-01; plan after S-02's plan |
-| S-09       | competition-editing                    | Edit imported competition data                                     | no                    | After S-08; head judge decides on rule changes |
+| S-09       | competition-editing                    | Edit imported competition data                                     | no                    | After S-08; the decision on existing scores ships with S-02 |
 | S-10       | judge-invites-and-access-reset         | Invite judges and reset access on site                             | no                    | After S-01, F-02; pick email provider |
 | S-11       | task-main-judge-approval               | Task main judge review and bulk approval                           | no                    | After S-03, F-02 |
 | S-12       | head-judge-approval-and-audit          | Head judge final approval, reasoned overrides, change history      | no                    | After S-11 |
@@ -319,7 +319,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 5. **What are `target_scale.qps` and `target_scale.data_volume`?** — Owner: user. Block: roadmap-wide (non-blocking at ~20 judges).
 6. **What are the acceptance criteria for US-01?** — Owner: user. Block: S-02 (non-blocking; resolve before `/10x-plan probing-run-scoring`).
 7. ~~Which team totals and rankings can a normal judge see (FR-016)?~~ **Resolved 2026-12-13:** only for the task(s) they are judging.
-8. ~~What happens to already-submitted or approved scores when the head judge changes a rule mid-event (FR-002)?~~ **Resolved 2026-12-13:** the head judge decides. Granularity is a non-blocking unknown in S-09.
+8. ~~What happens to already-submitted or approved scores when the head judge changes a rule mid-event (FR-002)?~~ **Resolved 2026-12-13:** the head judge decides. **2026-12-22:** one decision per rule change, for all affected scores.
 9. **What does the product understand that a generic scoring tool doesn't?** — Owner: user. Block: no.
 
 ## Parked

@@ -77,6 +77,7 @@ describe('ScorePage', () => {
   let endListener: (code: string) => void;
   const confirm = vi.fn<() => boolean>();
   let ids: number;
+  const user = signal<{ uid: string; email: string; role: string } | null>(null);
   const submit = vi.fn<(key: ScoreKey, score: StoredScore) => Promise<void>>();
 
   async function render(first: Partial<RunSheet> | null = {}, stored: RemoteScore = NONE) {
@@ -86,7 +87,7 @@ describe('ScorePage', () => {
         { provide: CONFIRM, useValue: confirm },
         {
           provide: AuthSession,
-          useValue: { user: signal({ uid: 'u1', email: 'Jo.Judge@example.test', role: 'judge' }) },
+          useValue: { user },
         },
         {
           provide: ScoreGateway,
@@ -154,6 +155,7 @@ describe('ScorePage', () => {
     localStorage.clear();
     confirm.mockReset().mockReturnValue(true);
     ids = 0;
+    user.set({ uid: 'u1', email: 'Jo.Judge@example.test', role: 'judge' });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     submit.mockReset().mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
   });
@@ -475,6 +477,69 @@ describe('ScorePage', () => {
     expect(text('score-total')).toBe('Total: 140 pts');
     expect(item(FIND, 'input').disabled).toBe(true);
     expect(get('score-submit')).toBeNull();
+  });
+
+  describe('with another judge on the run', () => {
+    const GINA = { email: 'gina.google@example.test', name: 'Gina Google' };
+    const run = { ...SHEET.run!, judges: [{ email: JO, name: 'Jo Judge' }, GINA] };
+    const ginaSignsIn = async (settle: () => Promise<unknown>) => {
+      user.set({ uid: 'u2', email: GINA.email, role: 'judge' });
+      await settle();
+      sheet({ ...SHEET, run });
+    };
+
+    it('names them, and says that the scores are separate', async () => {
+      const { text } = await render({ run });
+      expect(text('score-other-judge')).toBe(
+        "Gina Google scores this run too. You don't see each other's scores.",
+      );
+    });
+
+    it('leaves them nothing when they sign in while the page is open in another tab', async () => {
+      const { get, text, settle, type, click } = await render({ run });
+      // Not a time yet, so only this page has it.
+      await type(get('score-seconds'), '45');
+      await click(get('score-submit'));
+      expect(get('score-problems')).not.toBeNull();
+
+      await ginaSignsIn(settle);
+      await settle();
+      expect(text('score-other-judge')).toContain('Jo Judge scores this run too.');
+      expect(get('score-seconds')!.value).toBe('');
+      expect(get('score-problems')).toBeNull();
+
+      await type(get('score-minutes'), '8');
+      const { entries } = TestBed.inject(LocalScores).get({ ...KEY, uid: 'u2' })!;
+      expect(entries.seconds).toBe(480);
+    });
+
+    it('does not tell them about a score of the first that could not be sent', async () => {
+      const { get, settle, fill, click } = await render({ run });
+      await fill();
+      await click(get('score-submit'));
+      await ginaSignsIn(settle);
+      refuse(new Error('the queue is full'));
+      await settle();
+      expect(get('score-team')).not.toBeNull();
+      expect(get('score-not-queued')).toBeNull();
+      // Jo finds it, not submitted.
+      expect(TestBed.inject(LocalScores).get(KEY)?.changed).toBe(true);
+    });
+
+    it('says nothing on a run with one judge', async () => {
+      const { get } = await render();
+      expect(get('score-team')).not.toBeNull();
+      expect(get('score-other-judge')).toBeNull();
+    });
+
+    it('says nothing any more once the judge is taken off the run', async () => {
+      const { get, type, settle } = await render({ run });
+      await type(get('score-minutes'), '5');
+      sheet({ ...SHEET, run: { ...SHEET.run!, judges: [GINA] } });
+      await settle();
+      expect(get('score-blocked')).not.toBeNull();
+      expect(get('score-other-judge')).toBeNull();
+    });
   });
 
   it('does not offer a form to someone who is not a judge of the run', async () => {

@@ -43,7 +43,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | F-02 | cloud-functions-runtime                | (foundation) server-side functions can be deployed with spend alerts in place        | —             | Access Control, NFR GDPR    | done        |
 | S-01 | judge-sign-in                          | judge can sign in once on a device and stay signed in for the event                  | —             | FR-004                      | in-progress |
 | S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | in-progress |
-| S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | proposed |
+| S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | in-progress |
 | S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
@@ -145,7 +145,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Separated from S-02 to keep the north star small. It must land before S-11, because reconciling two scores is the main judge's job.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-04: Science tasks scoring
 
@@ -247,6 +247,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - A score carries its own rules, points and total, written by the judge's device; the security rules check who writes it, not the numbers. Approval must recalculate from the entries and compare the rules with the task (version 1) or `ruleChanges/{version}`. — Owner: `/10x-plan`. Block: yes.
+  - A task main judge can be one of a run's two judges. May they see the other score before giving their own? If so, the scoring page's "You don't see each other's scores" (S-03) is wrong for them. A replaced judge's score also stays, so a run can have three. — Owner: user. Block: no.
   - What happens when a judge's offline submission syncs after the main judge has already approved? (see Open Roadmap Question 2) — Owner: user. Block: no.
 - **Risk:** Approval locks submissions for normal judges, which is the first privileged state change. Bulk approval keeps the main judge from becoming a bottleneck.
 - **Status:** proposed

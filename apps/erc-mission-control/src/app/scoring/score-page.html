@@ -6,6 +6,11 @@
     <p class="score__run">
       {{ view.run.taskName }}, {{ view.run.startsAt | date: 'd MMM, HH:mm' }}
     </p>
+    @if (otherJudge(); as other) {
+    <p class="score__run" data-testid="score-other-judge">
+      {{ other }} scores this run too. You don't see each other's scores.
+    </p>
+    }
   </header>
 
   @if (storageFailed()) {

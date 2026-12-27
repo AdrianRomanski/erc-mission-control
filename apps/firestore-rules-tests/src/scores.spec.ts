@@ -126,11 +126,6 @@ describe('submitting a score', () => {
     await assertSucceeds(submit(db, JO, next));
   });
 
-  it('is allowed to both judges of a run, each with their own score', async () => {
-    await assertSucceeds(submit(as(JO), JO));
-    await assertSucceeds(submit(as(TOM), TOM));
-  });
-
   it('takes an email in another case than the schedule’s', async () => {
     await assertSucceeds(submit(as(JO, { email: 'Jo@Example.test' }), JO));
   });
@@ -256,6 +251,56 @@ it('a judge can ask for their own score before it exists, and not for another’
   const own = await assertSucceeds(getDoc(doc(as(JO), scorePath(JO))));
   expect(own.exists()).toBe(false);
   await assertFails(getDoc(doc(as(JO), scorePath(TOM))));
+});
+
+describe('two judges of one run', () => {
+  const result = (total: number) => ({ items: [], net: total, timePercent: 0, total });
+  const JOS = { submissionId: 'jo-first', result: result(72) };
+  const TOMS = { submissionId: 'tom-first', result: result(180) };
+
+  beforeEach(async () => {
+    await assertSucceeds(submit(as(JO), JO, JOS));
+    await assertSucceeds(submit(as(TOM), TOM, TOMS));
+  });
+
+  /** As each judge reads their own. */
+  async function totals() {
+    const [jo, tom] = await Promise.all(
+      [JO, TOM].map((judge) => getDoc(doc(as(judge), scorePath(judge)))),
+    );
+    return { jo: jo.data()?.['result'].total, tom: tom.data()?.['result'].total };
+  }
+
+  it('each keep what they sent, also after the other corrects theirs', async () => {
+    expect(await totals()).toEqual({ jo: 72, tom: 180 });
+    const correction = { submissionId: 'jo-second', replaces: 'jo-first', result: result(80) };
+    await assertSucceeds(submit(as(JO), JO, correction));
+    expect(await totals()).toEqual({ jo: 80, tom: 180 });
+  });
+
+  it('cannot replace the other’s score, not even by naming it', async () => {
+    const forged = { submissionId: 'forged', replaces: 'jo-first' };
+    // Under Jo's id, signed as Jo and as Tom.
+    await assertFails(submit(as(TOM), JO, forged));
+    const signed = { ...forged, judgeUid: TOM.uid, judgeEmail: TOM.email };
+    await assertFails(submit(as(TOM), JO, signed));
+    // The same by Jo.
+    await assertSucceeds(submit(as(JO), JO, { submissionId: 'jo-second', replaces: 'jo-first' }));
+  });
+
+  it('can still give the first score after the other’s is approved', async () => {
+    await pastTheRules(async (db) => {
+      await deleteDoc(doc(db, scorePath(TOM)));
+      await updateDoc(doc(db, scorePath(JO)), { status: 'approved' });
+    });
+    await assertSucceeds(submit(as(TOM), TOM, TOMS));
+  });
+
+  it('can still correct their own when the other’s is approved', async () => {
+    await pastTheRules((db) => updateDoc(doc(db, scorePath(TOM)), { status: 'approved' }));
+    await assertFails(submit(as(TOM), TOM, { submissionId: 'tom-2', replaces: 'tom-first' }));
+    await assertSucceeds(submit(as(JO), JO, { submissionId: 'jo-2', replaces: 'jo-first' }));
+  });
 });
 
 describe('the mark on a run', () => {

@@ -100,7 +100,12 @@ export function editFields(
     return [textField('judges', 'email', 'email', true), textField('judges', 'name', 'text', true)];
   }
   const type = itemTypeOf(cells['type'] ?? '');
-  const columns: Record<string, TemplateColumn> = TEMPLATE[target].columns;
+  let columns: Record<string, TemplateColumn> = TEMPLATE[target].columns;
+  if (target === 'items') {
+    // What an item is compared with decides what its unit and bands mean, so it is asked for first.
+    const { unit, bands, compareWith, ...others } = TEMPLATE.items.columns;
+    columns = { ...others, compareWith, unit, bands };
+  }
   return Object.entries(columns).flatMap(([column, { required }]): EditField[] => {
     const field = textField(target, column, 'text', required);
     if (target === 'items') {

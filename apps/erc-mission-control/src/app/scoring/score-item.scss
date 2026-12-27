@@ -85,6 +85,7 @@ details[open] > summary::before {
 
 .item__choice {
   display: flex;
+  flex-basis: 100%;
   gap: var(--space-2);
 
   button {
@@ -105,20 +106,14 @@ details[open] > summary::before {
 .item__entry {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.item__entry--choice .item__value {
-  flex-basis: 100%;
-}
-
-.item__entry--labelled .item__more {
-  // Next to the field, not to its label.
-  margin-top: var(--space-5);
+:host > .item__more {
+  align-self: flex-start;
 }
 
 .item__more {
-  align-self: flex-start;
   padding-inline: var(--space-1);
 }

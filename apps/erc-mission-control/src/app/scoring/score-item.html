@@ -22,18 +22,11 @@
 </p>
 }
 
-<div
-  class="item__entry"
-  [class.item__entry--choice]="item().type === 'yesNo'"
-  [class.item__entry--labelled]="item().type === 'bands' || item().type === 'percent'"
->
-  <div
-    appField
-    #value="appField"
-    class="item__value"
-    [name]="name() + '-value'"
-    [error]="error('value')"
-  >
+<div appField #value="appField" [name]="name() + '-value'" [error]="error('value')">
+  @if (numberLabel(); as label) {
+  <label [for]="name() + '-value'">{{ label }}</label>
+  }
+  <div class="item__entry">
     @switch (item().type) { @case ('yesNo') {
     <div
       class="item__choice"
@@ -66,14 +59,13 @@
       </button>
     </div>
     } @case ('manual') @case ('bands') @case ('percent') {
-    <label [for]="name() + '-value'">{{ numberLabel() }}</label>
     <input
       appNumberInput
       decimal
       class="item__number"
       data-testid="item-value"
       [id]="name() + '-value'"
-      [value]="number()"
+      [value]="unsigned(entry().value)"
       [disabled]="locked()"
       [attr.aria-invalid]="!!error('value') || null"
       [attr.aria-describedby]="value.describedBy()"
@@ -91,21 +83,20 @@
       [describedBy]="value.describedBy()"
       (valueChange)="enter($event)"
     ></div>
-    } }
+    } } @if (item().type !== 'manual' && !overriding() && !locked()) {
+    <button
+      appButton
+      variant="quiet"
+      type="button"
+      class="item__more"
+      data-testid="item-change-points"
+      [id]="name() + '-change'"
+      (click)="changePoints()"
+    >
+      Change points
+    </button>
+    }
   </div>
-  @if (item().type !== 'manual' && !overriding() && !locked()) {
-  <button
-    appButton
-    variant="quiet"
-    type="button"
-    class="item__more"
-    data-testid="item-change-points"
-    [id]="name() + '-change'"
-    (click)="changePoints()"
-  >
-    Change points
-  </button>
-  }
 </div>
 @if (comparison(); as comparison) {
 <p class="item__note" role="status" data-testid="item-comparison">{{ comparison }}</p>

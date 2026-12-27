@@ -75,14 +75,19 @@ export class ScoreItem {
         return each;
     }
   });
+  /** What is typed in; a count and a yes or no go by the title instead. */
   protected readonly numberLabel = computed(() => {
     const { type, unit, compareWith } = this.item();
-    if (type === 'manual') {
-      return this.takesOff() ? 'Points to take off' : 'Points';
+    switch (type) {
+      case 'manual':
+        return this.takesOff() ? 'Points to take off' : 'Points';
+      case 'percent':
+        return 'Percent to take off';
+      case 'bands':
+        return `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
+      default:
+        return null;
     }
-    return type === 'percent'
-      ? 'Percent to take off'
-      : `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
   });
   /** "> 25 g: 10 pts", one for each band. */
   protected readonly bands = computed(() => {
@@ -98,16 +103,17 @@ export class ScoreItem {
       return null;
     }
     const [value, compared] = [this.entry().value, this.compared()];
-    if (value && compared === null) {
+    if (!value) {
+      return `Points go by the difference from ${compareWith}.`;
+    }
+    if (compared === null) {
       return `Enter the measurement for ${compareWith} too.`;
     }
-    if (value && compared === 0) {
+    if (compared === 0) {
       return `No points: ${compareWith} is 0.`;
     }
     const difference = measuredDifference(value, compared);
-    return difference === null
-      ? `Points go by the difference from ${compareWith}.`
-      : `Difference from ${compareWith} (${compared} ${unit}): ${difference} ${unit}.`;
+    return `Difference from ${compareWith} (${compared} ${unit}): ${difference} ${unit}.`;
   });
   protected readonly points = computed(() => {
     const { points, max } = this.result();
@@ -143,13 +149,9 @@ export class ScoreItem {
     this.entryChange.emit({ ...this.entry(), value });
   }
 
-  protected readonly number = computed(() => {
-    const { value } = this.entry();
-    return this.item().type === 'manual' ? this.unsigned(value) : value;
-  });
-
+  /** A percentage to take off is stored as typed; its points are the negative part. */
   protected enterNumber(value: number | null): void {
-    this.enter(this.item().type === 'manual' ? this.signed(value) : value);
+    this.enter(this.item().type === 'percent' ? value : this.signed(value));
   }
 
   /** What is typed for an item that takes points off has no minus. */

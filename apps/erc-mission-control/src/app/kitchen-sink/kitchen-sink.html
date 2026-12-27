@@ -201,26 +201,10 @@
     <app-ks-edit-page [section]="page.section" [show]="page.show" />
   </div>
   } @for (form of editForms; track form.name) {
-  <div class="ks__row" [attr.data-testid]="'ks-edit-form-' + form.name">
-    <h2>Competition editing form: {{ form.label }}</h2>
-    <app-edit-form
-      [heading]="form.heading"
-      [target]="form.target"
-      [action]="form.action"
-      [opened]="form.opened"
-      [competition]="editCompetition"
-      [note]="form.note ?? null"
-      [problems]="form.problems ?? []"
-      [failure]="form.failure ?? null"
-      [conflict]="form.conflict ?? null"
-      [blocked]="form.blocked ?? null"
-      [saving]="form.saving ?? false"
-      [waiting]="form.saving ?? false"
-      [asking]="form.asking ?? false"
-      [removable]="form.removable ?? false"
-      [removeRefusal]="form.removeRefusal ?? null"
-    />
-  </div>
+  <ng-container
+    [ngTemplateOutlet]="editForm"
+    [ngTemplateOutletContext]="{ form, competition: editCompetition }"
+  />
   }
 
   <div class="ks__row" data-testid="ks-stepper">
@@ -248,5 +232,33 @@
     <h2>Scoring: {{ score.label }}</h2>
     <app-ks-score-state editionId="ks" runId="ks-run" [state]="score" />
   </div>
+  } @for (form of measurementForms; track form.name) {
+  <ng-container
+    [ngTemplateOutlet]="editForm"
+    [ngTemplateOutletContext]="{ form, competition: measurementCompetition }"
+  />
   }
+
+  <ng-template #editForm let-form="form" let-competition="competition">
+    <div class="ks__row" [attr.data-testid]="'ks-edit-form-' + form.name">
+      <h2>Competition editing form: {{ form.label }}</h2>
+      <app-edit-form
+        [heading]="form.heading"
+        [target]="form.target"
+        [action]="form.action"
+        [opened]="form.opened"
+        [competition]="competition"
+        [note]="form.note ?? null"
+        [problems]="form.problems ?? []"
+        [failure]="form.failure ?? null"
+        [conflict]="form.conflict ?? null"
+        [blocked]="form.blocked ?? null"
+        [saving]="form.saving ?? false"
+        [waiting]="form.saving ?? false"
+        [asking]="form.asking ?? false"
+        [removable]="form.removable ?? false"
+        [removeRefusal]="form.removeRefusal ?? null"
+      />
+    </div>
+  </ng-template>
 </main>

@@ -76,7 +76,7 @@ const TASK: CompetitionTask = {
 /** One item is enough where only the message matters. */
 const SHORT_TASK: CompetitionTask = { ...TASK, timeDeductions: [], items: [TASK.items[0]] };
 /** The science tasks' items: measurements, a comparison and a percentage. */
-const SCIENCE_TASK: CompetitionTask = {
+export const SCIENCE_TASK: CompetitionTask = {
   id: 'sampling',
   name: 'Sampling',
   timeDeductions: [],

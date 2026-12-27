@@ -58,7 +58,7 @@
         No
       </button>
     </div>
-    } @case ('manual') @case ('bands') @case ('percent') {
+    } @case ('manual') @case ('bands') @case ('formula') @case ('percent') {
     <input
       appNumberInput
       decimal
@@ -100,9 +100,36 @@
 </div>
 @if (comparison(); as comparison) {
 <p class="item__note" role="status" data-testid="item-comparison">{{ comparison }}</p>
+} @if (zeroNote(); as note) {
+<p class="item__note" data-testid="item-zero">{{ note }}</p>
 } @if (warning(); as warning) {
 <p class="item__warning" role="status" data-testid="item-warning">{{ warning }}</p>
-} @if (overriding()) {
+} @if (overriding()) { @if (eitherSign()) {
+<div class="item__choice" role="group" [attr.aria-label]="'Your points for ' + item().title">
+  <button
+    appButton
+    type="button"
+    data-testid="item-plus"
+    [variant]="minus() ? 'secondary' : 'primary'"
+    [attr.aria-pressed]="!minus()"
+    [disabled]="locked()"
+    (click)="setMinus(false)"
+  >
+    Add points
+  </button>
+  <button
+    appButton
+    type="button"
+    data-testid="item-minus"
+    [variant]="minus() ? 'primary' : 'secondary'"
+    [attr.aria-pressed]="minus()"
+    [disabled]="locked()"
+    (click)="setMinus(true)"
+  >
+    Take points off
+  </button>
+</div>
+}
 <div
   appField
   #changed="appField"

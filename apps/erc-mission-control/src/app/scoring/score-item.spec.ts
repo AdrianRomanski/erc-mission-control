@@ -119,6 +119,74 @@ describe('ScoreItem', () => {
     expect(early.get('item-comparison')?.textContent).toBe('Enter the measurement for W too.');
   });
 
+  const MASS: Partial<ScoringItem> = {
+    type: 'formula',
+    points: 30,
+    minPoints: -50,
+    maxCount: null,
+    unit: 'kg',
+    formula: [
+      { op: '<=', limit: 75, start: 15, step: 1, per: 1, count: 'full' },
+      { op: '>', limit: 75, start: 0, step: -1, per: 0.5, count: 'started' },
+    ],
+  };
+
+  it('turns a mass into a bonus or a penalty, and says how', async () => {
+    const { get, type } = await render(MASS);
+    const lines = [...get('item-bands')!.children].map((line) => line.textContent?.trim());
+    expect(lines).toEqual([
+      '<= 75 kg: 15 pts, +1 for each full 1 kg below',
+      '> 75 kg: 0 pts, −1 for each started 0.5 kg above',
+    ]);
+    expect(get('item-zero')?.textContent).toContain('0 kg means not measured');
+    await type('item-value', '70.5');
+    expect(get('item-points')?.textContent).toBe('19 of 30 pts');
+    expect(get('item-zero')).toBeNull();
+    await type('item-value', '80');
+    expect(get('item-points')?.textContent).toBe('−10 of 30 pts');
+  });
+
+  it('warns that 0 is the best distance, not a missing one', async () => {
+    const waypoint: Partial<ScoringItem> = {
+      ...MASS,
+      minPoints: 0,
+      unit: 'm',
+      formula: [{ op: '>=', limit: 0, start: 30, step: -6, per: 1, count: 'rounded' }],
+    };
+    const { get, type, click, entry } = await render(waypoint);
+    expect(get('item-points')?.textContent).toBe('0 of 30 pts');
+    await type('item-value', '0');
+    expect(get('item-points')?.textContent).toBe('30 of 30 pts');
+    expect(get('item-zero')?.textContent).toContain('0 m is a real measurement');
+    await click('item-change-points');
+    // It can't be worth less than 0, so there is nothing to choose.
+    expect(get('item-minus')).toBeNull();
+    await type('item-override', '0');
+    expect(entry().override).toBe(0);
+    expect(get('item-zero')).toBeNull();
+  });
+
+  it('takes the judge’s own points above or below 0, starting on the calculated side', async () => {
+    const { get, type, click, entry } = await render(MASS, { value: 80 });
+    await click('item-change-points');
+    expect(get('item-minus')?.getAttribute('aria-pressed')).toBe('true');
+    await type('item-override', '4');
+    expect(entry().override).toBe(-4);
+    await click('item-plus');
+    expect(entry().override).toBe(4);
+    expect(get('item-points')?.textContent).toBe('4 of 30 pts');
+    await click('item-minus');
+    await type('item-override', '');
+    expect(entry().override).toBeNull();
+    await type('item-override', '7');
+    expect(entry().override).toBe(-7);
+
+    // Opened again later, it still says which side.
+    const again = await render(MASS, { value: 70, override: -7 });
+    expect(again.get('item-minus')?.getAttribute('aria-pressed')).toBe('true');
+    expect((again.get('item-override') as HTMLInputElement).value).toBe('7');
+  });
+
   it('takes a percentage without a minus', async () => {
     const { get, type, entry } = await render({ type: 'percent', points: -100, maxCount: null });
     await type('item-value', '12.5');

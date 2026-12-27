@@ -53,6 +53,7 @@ describe('KitchenSink', () => {
       'edition',
       'add-bands',
       'comparison',
+      'add-formula',
     ].map((state) => `ks-edit-form-${state}`),
   ])('renders %s', async (testId) => {
     const el = await render();

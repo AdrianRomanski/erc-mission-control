@@ -82,6 +82,16 @@ describe('EditForm', () => {
     expect(el.textContent).toContain('Points below each difference');
   });
 
+  it('asks for a unit, a formula and the lowest points', async () => {
+    const opened = { taskId: 'sampling', type: 'formula', ruleId: 'O/SCI-999' };
+    const { get, el } = await render('items', { action: 'add', opened });
+    for (const column of ['unit', 'formula', 'minPoints']) {
+      expect(get(`field-${column}`)).not.toBeNull();
+    }
+    expect(get('field-bands')).toBeNull();
+    expect(el.textContent).toContain('each step away from it');
+  });
+
   it('refuses a blank new judge instead of saving the run without one', async () => {
     const { get, type, click, saved } = await render('schedule');
     expect(get('field-judge2').value).not.toBe('');

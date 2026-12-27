@@ -190,6 +190,35 @@ export const KS_MEASUREMENT_FORMS: KsForm[] = [
     },
     removable: true,
   },
+  {
+    name: 'add-formula',
+    label: 'Add an item with a formula, with problems',
+    heading: 'Add an item to Sampling',
+    target: 'items',
+    action: 'add',
+    opened: {
+      taskId: 'sampling',
+      ruleId: 'O/ADP-010',
+      title: 'Rover mass',
+      description: 'Up to 75 kg a bonus, above it a penalty.',
+      type: 'formula',
+      points: '30',
+      unit: 'kg',
+      formula: '<75: 15 +1 per full 1; >75: 0 -1 per started 0.5',
+    },
+    problems: [
+      {
+        message: 'Lowest points is needed for type "formula"; it may be 0',
+        column: 'minPoints',
+        where: null,
+      },
+      {
+        message: 'Formula leaves out some measurements, e.g. exactly at a limit',
+        column: 'formula',
+        where: null,
+      },
+    ],
+  },
 ];
 
 export const KS_EDIT_FORMS: KsForm[] = [

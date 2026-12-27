@@ -53,6 +53,9 @@ const HELP: Record<string, string> = {
   'items.requires': 'Counts only when this rule has its maximum.',
   'items.warnAt': 'Warn the judge from this occurrence.',
   'items.unit': 'What the judge measures in, for example g or cm.',
+  'items.formula':
+    'Points at a limit, and what each step away from it adds or takes off, for example <=75: 15 +1 per full 1; >75: 0 -1 per started 0.5. full: only whole steps count. started: a part of a step counts too. At the end instead, rounded: whole points, or exact: with fractions. A measurement of 0 gives 0 points, unless a line starts with >=0.',
+  'items.minPoints': 'The fewest that the formula gives: 0 or negative.',
   'items.compareWith': 'The points then go by the difference between the two measurements.',
   'schedule.date': 'YYYY-MM-DD.',
   'schedule.start': `HH:MM, venue time (${VENUE_TIME_ZONE}).`,
@@ -80,6 +83,10 @@ const TYPE_HELP: Record<ItemType, { type: string; points: string; maxCount?: str
   bands: {
     type: 'The judge enters a measurement, and its band gives the points.',
     points: 'The most that the bands give.',
+  },
+  formula: {
+    type: 'The judge enters a measurement, and each step of it gives or takes points.',
+    points: 'The most that the formula gives.',
   },
   percent: {
     type: 'The judge enters a percentage, taken off the points of the scored items.',
@@ -179,10 +186,13 @@ export function editFields(
           : 'Points above a limit (>) or from it on (>=), for example >0: 5; >=25: 10.';
         return [{ ...field, help: bandsHelp, required: true }];
       }
+      case 'formula':
+      case 'minPoints':
+        return [{ ...field, required: true }];
       case 'compareWith':
         return ruleSelect((item) => item.type === 'bands' && !item.compareWith);
       case 'requires':
-        return ruleSelect((item) => item.points > 0);
+        return ruleSelect((item) => item.points > 0 && item.type !== 'formula');
       default:
         return [field];
     }

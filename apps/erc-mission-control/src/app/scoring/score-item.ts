@@ -9,12 +9,15 @@ import {
   output,
 } from '@angular/core';
 import {
+  type FormulaLine,
   type ItemEntry,
   type ItemResult,
   MAX_FEEDBACK,
   measuredDifference,
   type ScoreProblem,
   type ScoringItem,
+  countsZero,
+  pointsRange,
 } from '@erc-mission-control/data-access';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
@@ -25,6 +28,18 @@ import { Stepper } from '../ui/stepper';
 export function pointsText(points: number): string {
   const amount = `${points}`.replace('-', '−');
   return `${amount} ${Math.abs(points) === 1 ? 'pt' : 'pts'}`;
+}
+
+/** "15 pts, +1 for each full 1 kg below", with a real minus sign. */
+function formulaText({ op, start, step, per, count }: FormulaLine, unit: string): string {
+  if (step === 0) {
+    return pointsText(start);
+  }
+  const change = `${step > 0 ? '+' : '−'}${Math.abs(step)}`;
+  const part = { full: 'full ', started: 'started ', rounded: '', exact: '' }[count];
+  const side = op.startsWith('<') ? 'below' : 'above';
+  const ending = count === 'rounded' ? ', rounded' : '';
+  return `${pointsText(start)}, ${change} for each ${part}${per} ${unit} ${side}${ending}`;
 }
 
 /** One scored item: its rule, what the judge measured, the points, and the feedback (FR-007 to 009). */
@@ -56,6 +71,15 @@ export class ScoreItem {
 
   /** An item that only costs points; they are entered without the minus. */
   protected readonly takesOff = computed(() => this.result().max <= 0);
+  private readonly range = computed(() => pointsRange(this.item()));
+  /** It can be worth more or less than 0, and a phone's number keyboard has no minus. */
+  protected readonly eitherSign = computed(() => this.range().min < 0 && this.range().max > 0);
+  /** Whether the judge's own points take off. Until there are some, like the calculated ones. */
+  protected readonly minus = linkedSignal<number, boolean>({
+    source: () => this.entry().override ?? 0,
+    computation: (own, previous) =>
+      own === 0 ? (previous?.value ?? this.result().calculated < 0) : own < 0,
+  });
   protected readonly maxCount = computed(() => this.item().maxCount ?? Infinity);
   protected readonly worth = computed(() => {
     const { type, points, maxCount } = this.item();
@@ -71,6 +95,8 @@ export class ScoreItem {
         return `Up to ${-points}% off the points of the scored items`;
       case 'bands':
         return `Up to ${each}`;
+      case 'formula':
+        return `${this.range().min} to ${each}`.replace('-', '−');
       default:
         return each;
     }
@@ -85,17 +111,31 @@ export class ScoreItem {
         return 'Percent to take off';
       case 'bands':
         return `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
+      case 'formula':
+        return `Measured (${unit})`;
       default:
         return null;
     }
   });
-  /** "> 25 g: 10 pts", one for each band. */
+  /** "> 25 g: 10 pts", one for each band or line of the formula. */
   protected readonly bands = computed(() => {
-    const { bands, unit } = this.item();
-    return (bands ?? []).map(({ op, limit, points }) => ({
-      from: `${op} ${limit} ${unit}`,
-      points: pointsText(points),
-    }));
+    const { bands, formula, unit } = this.item();
+    return [
+      ...(bands ?? []).map((band) => ({ ...band, text: pointsText(band.points) })),
+      ...(formula ?? []).map((line) => ({ ...line, text: formulaText(line, unit ?? '') })),
+    ].map(({ op, limit, text }) => ({ from: `${op} ${limit} ${unit}`, points: text }));
+  });
+  /** 0 is easily typed for "not reached", where it is the best there is. */
+  protected readonly zeroNote = computed(() => {
+    const { type, formula, unit } = this.item();
+    const { value, override } = this.entry();
+    if (type !== 'formula' || value || override !== null) {
+      return null;
+    }
+    if (!countsZero(formula ?? [])) {
+      return `0 ${unit} means not measured, and gives no points.`;
+    }
+    return `0 ${unit} is a real measurement. If there is none, change the points to 0.`;
   });
   protected readonly comparison = computed(() => {
     const { compareWith, unit } = this.item();
@@ -156,7 +196,8 @@ export class ScoreItem {
 
   /** What is typed for an item that takes points off has no minus. */
   protected signed(points: number | null): number | null {
-    return points !== null && this.takesOff() ? 0 - points : points;
+    const takesOff = this.eitherSign() ? this.minus() : this.takesOff();
+    return points !== null && takesOff ? 0 - points : points;
   }
 
   protected unsigned(points: number | null): number | null {
@@ -167,7 +208,14 @@ export class ScoreItem {
     this.entryChange.emit({ ...this.entry(), override: this.signed(points) });
   }
 
+  protected setMinus(minus: boolean): void {
+    const points = this.unsigned(this.entry().override);
+    this.minus.set(minus);
+    this.override(points);
+  }
+
   protected changePoints(): void {
+    this.minus.set(this.result().calculated < 0);
     this.overriding.set(true);
     this.focusOn('override');
   }

@@ -5,7 +5,7 @@ import {
   TEMPLATE,
   parseCompetition,
 } from '../../../libs/data-access/src/lib/competition';
-import { sampleRows } from '../../../libs/data-access/src/lib/competition.sample';
+import { type SampleRows, sampleRows } from '../../../libs/data-access/src/lib/competition.sample';
 import {
   CURRENT_EDITION_PATH,
   EDITIONS_COLLECTION,
@@ -69,9 +69,13 @@ export async function resetEditions(firestore: Firestore): Promise<void> {
 export const COMPETITION_DAY = '2026-09-10';
 
 /** Starts again with E2E_EDITION holding a whole competition, stored as the import stores it. */
-export async function seedCompetition(firestore: Firestore): Promise<void> {
+export async function seedCompetition(
+  firestore: Firestore,
+  change: (rows: SampleRows) => void = () => undefined,
+): Promise<void> {
   await resetEditions(firestore);
   const rows = sampleRows();
+  change(rows);
   rows.schedule.forEach((row) => (row[0] = COMPETITION_DAY));
   // Enough teams that finding one matters.
   for (let n = 3; n <= 40; n++) {

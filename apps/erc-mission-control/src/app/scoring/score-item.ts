@@ -31,15 +31,15 @@ export function pointsText(points: number): string {
 }
 
 /** "15 pts, +1 for each full 1 kg below", with a real minus sign. */
-function formulaText({ op, start, step, per, count }: FormulaLine, unit: string): string {
+function formulaText({ op, limit, start, step, per, count }: FormulaLine, unit: string): string {
   if (step === 0) {
     return pointsText(start);
   }
   const change = `${step > 0 ? '+' : '−'}${Math.abs(step)}`;
   const part = { full: 'full ', started: 'started ', rounded: '', exact: '' }[count];
-  const side = op.startsWith('<') ? 'below' : 'above';
+  const side = op.startsWith('<') ? ' below' : limit > 0 ? ' above' : '';
   const ending = count === 'rounded' ? ', rounded' : '';
-  return `${pointsText(start)}, ${change} for each ${part}${per} ${unit} ${side}${ending}`;
+  return `${pointsText(start)}, ${change} for each ${part}${per} ${unit}${side}${ending}`;
 }
 
 /** One scored item: its rule, what the judge measured, the points, and the feedback (FR-007 to 009). */
@@ -129,7 +129,8 @@ export class ScoreItem {
   protected readonly zeroNote = computed(() => {
     const { type, formula, unit } = this.item();
     const { value, override } = this.entry();
-    if (type !== 'formula' || value || override !== null) {
+    // The message about a missing measurement says the same.
+    if (type !== 'formula' || value || override !== null || this.error('value')) {
       return null;
     }
     if (!countsZero(formula ?? [])) {

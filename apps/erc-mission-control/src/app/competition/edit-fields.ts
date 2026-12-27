@@ -110,8 +110,8 @@ export function editFields(
   let columns: Record<string, TemplateColumn> = TEMPLATE[target].columns;
   if (target === 'items') {
     // What an item is compared with decides what its unit and bands mean, so it is asked for first.
-    const { unit, bands, compareWith, ...others } = TEMPLATE.items.columns;
-    columns = { ...others, compareWith, unit, bands };
+    const { unit, bands, compareWith, formula, minPoints, ...others } = TEMPLATE.items.columns;
+    columns = { ...others, compareWith, unit, bands, formula, minPoints };
   }
   return Object.entries(columns).flatMap(([column, { required }]): EditField[] => {
     const field = textField(target, column, 'text', required);

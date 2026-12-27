@@ -8,7 +8,7 @@ import {
   venueInstant,
 } from './competition';
 import { maxTaskPoints } from './scoring';
-import { type SampleRows, sampleRows } from './competition.sample';
+import { type SampleRows, addSampling, sampleRows } from './competition.sample';
 
 function workbook(change: (rows: SampleRows) => void = () => undefined): WorkbookSheets {
   const rows = sampleRows();
@@ -127,7 +127,7 @@ describe('parseCompetition', () => {
     expect(found).toEqual([
       'Teams 3: Team name is empty',
       'Teams 3: Team ID "t01" is used twice',
-      'Items 2: Type "bonus" must be per unit, yes/no, penalty, manual',
+      'Items 2: Type "bonus" must be per unit, yes/no, penalty, manual, bands, percent off',
       'Schedule 3: End must be after Start, on the same day',
       'Schedule 3: Team ID "T02" is not in the Teams sheet',
     ]);
@@ -244,7 +244,7 @@ describe('parseCompetition', () => {
 
   it("doesn't report the rows that require a rule with a problem of its own", () => {
     expect(problems(workbook((r) => (r.items[1][4] = 'per unti')))).toEqual([
-      'Items 3: Type "per unti" must be per unit, yes/no, penalty, manual',
+      'Items 3: Type "per unti" must be per unit, yes/no, penalty, manual, bands, percent off',
     ]);
   });
 
@@ -333,5 +333,145 @@ describe('summaries', () => {
 
   it('lists each judge once, by name', () => {
     expect(competitionJudges(parsed()).map((j) => j.name)).toEqual(['Gina Google', 'Jo Judge']);
+  });
+});
+
+describe('measurements and percentages', () => {
+  const sampling = (change: (items: CellValue[][]) => void = () => undefined) =>
+    workbook((rows) => {
+      addSampling(rows);
+      change(rows.items.filter(([taskId]) => taskId === 'sampling'));
+    });
+  const UNIT = 9;
+  const BANDS = 10;
+  const COMPARE = 11;
+
+  it('are read with their unit, bands and comparison', () => {
+    const items = parsed(sampling()).tasks[2].items;
+    expect(items[0]).toMatchObject({
+      type: 'bands',
+      points: 25,
+      unit: 'g',
+      bands: [
+        { op: '>', limit: 0, points: 5 },
+        { op: '>', limit: 25, points: 10 },
+        { op: '>', limit: 50, points: 15 },
+        { op: '>', limit: 75, points: 20 },
+        { op: '>', limit: 100, points: 25 },
+      ],
+      compareWith: null,
+    });
+    expect(items.find(({ ruleId }) => ruleId === 'O/SCI-240-1')).toMatchObject({
+      compareWith: 'O/SCI-210-1',
+      unit: 'g',
+      bands: [{ op: '<', limit: 1 }, { limit: 10 }, { limit: 50 }, { limit: 500, points: 1 }],
+    });
+  });
+
+  it('may be written the way people type them', () => {
+    const [item] = parsed(sampling(([row]) => (row[BANDS] = ' ≥0,5:5 ;> 25 : 25; '))).tasks[2]
+      .items;
+    expect(item).toMatchObject({
+      bands: [
+        { op: '>=', limit: 0.5, points: 5 },
+        { op: '>', limit: 25, points: 25 },
+      ],
+    });
+  });
+
+  it('are not needed in a file made from an earlier template', () => {
+    const sheets = workbook();
+    sheets['Items'] = sheets['Items'].map((row) => row.slice(0, UNIT));
+    expect(problems(sheets)).toEqual([]);
+    // Any other missing column could hide data.
+    sheets['Items'] = sheets['Items'].map((row) => row.slice(0, UNIT - 1));
+    expect(problems(sheets)).toContain('Items 1: Column "Warn at count" is missing');
+  });
+
+  it.each<[string, (items: CellValue[][]) => void, string]>([
+    ['no unit', ([row]) => (row[UNIT] = null), 'Unit is needed for type "bands"'],
+    ['no bands', ([row]) => (row[BANDS] = null), 'Bands are needed for type "bands"'],
+    ['only semicolons', ([row]) => (row[BANDS] = ';'), 'Bands are needed for type "bands"'],
+    [
+      'a thousands separator',
+      ([row]) => (row[BANDS] = '>0: 5; >1,000: 25'),
+      'Bands ">1,000: 25" is unclear; write it without a thousands separator',
+    ],
+    [
+      'bands written as ranges',
+      ([row]) => (row[BANDS] = '1-25: 5'),
+      'Bands "1-25: 5" must look like >25: 10',
+    ],
+    [
+      'a limit twice',
+      ([row]) => (row[BANDS] = '>5: 5; >=5: 25'),
+      'Bands must go up, in both the limit and points, from more than 0',
+    ],
+    [
+      'fewer points for more',
+      ([row]) => (row[BANDS] = '>5: 25; >10: 5'),
+      'Bands must go up, in both the limit and points, from more than 0',
+    ],
+    [
+      'other points than the best band',
+      ([row]) => (row[5] = 30),
+      'Points must be 25, the most that the bands give',
+    ],
+    [
+      'a difference without a comparison',
+      ([row]) => (row[BANDS] = '<5: 25'),
+      'Bands "<5: 25" must start with > or >=; < is only for Compare with',
+    ],
+    [
+      'bands that go up for a comparison',
+      (items) => items[3].splice(UNIT, 3, null, items[3][BANDS], 'O/SCI-210-1'),
+      'Bands ">=5: 5" must start with <, because a smaller difference is better',
+    ],
+    [
+      'a comparison of a weight with a length',
+      (items) => {
+        items[6][UNIT] = 'g';
+        items[6][COMPARE] = 'O/SCI-210-4';
+      },
+      'Unit must be cm, like "O/SCI-210-4", or empty',
+    ],
+    ['bands for a count', (items) => (items[9][BANDS] = '>0: 1'), 'Bands must be empty for type'],
+    [
+      'more than 100 percent',
+      (items) => (items[15][5] = -120),
+      'Points must be from -100 to -1 for percent off',
+    ],
+    [
+      'a positive percentage',
+      (items) => (items[15][5] = 20),
+      'Points must be from -100 to -1 for percent off',
+    ],
+  ])('refuse %s', (_case, change, message) => {
+    const found = problems(sampling(change));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(message);
+  });
+
+  it.each(['O/SCI-220', 'O/SCI-240-2', 'O/SCI-240-1', 'O/SCI-999'])(
+    'refuse a comparison with %s, which measures nothing itself',
+    (ruleId) => {
+      const found = problems(
+        sampling((items) => {
+          items.find((row) => row[1] === 'O/SCI-240-1')![COMPARE] = ruleId;
+        }),
+      );
+      expect(found).toEqual([
+        expect.stringContaining(`Compare with "${ruleId}" must be a bands rule in task "sampling"`),
+      ]);
+    },
+  );
+
+  it('refuse a second percentage in a task', () => {
+    const sheets = sampling();
+    const row = sheets['Items'][sheets['Items'].length - 1];
+    sheets['Items'].push(row.map((cell, i) => (i === 1 ? 'O/SCI-941' : cell)));
+    expect(problems(sheets)).toEqual([
+      expect.stringContaining('Task "sampling" already has a rule of type "percent off"'),
+    ]);
   });
 });

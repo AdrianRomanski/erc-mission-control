@@ -13,6 +13,7 @@ Views: `apps/erc-mission-control/src/app/scoring/score-item.html` and the measur
 | C3 | `edit-fields.ts`: "Compare with" came after Unit and Bands, and choosing it removed Unit from above it | The head judge fills in a unit that then disappears, and the page jumps | Fixed: it comes first, because it decides what the other two mean |
 | C4 | `kitchen-sink/edit-state.ts`: the form's measurement fields had no row | Nobody would see them break | Fixed: `ks-edit-form-add-bands` and `ks-edit-form-comparison` |
 | C5 | The bands take two lines on a phone, on every measured item | A longer page to scroll during a run | Kept: FR-007 wants the rule in sight |
+| C6 | `score-item.ts`: "≥" isn't in the bundled font | Each device drew it in another font; CI's screenshot gate caught it | Fixed: `>=`, as in the import file; rule added to `AGENTS.md` |
 
 Entry points: both views are behind the existing guards; this change adds no route.
 

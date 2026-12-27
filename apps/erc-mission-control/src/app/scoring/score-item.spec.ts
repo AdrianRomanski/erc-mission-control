@@ -90,7 +90,7 @@ describe('ScoreItem', () => {
   it('turns a measurement into points, and shows the bands', async () => {
     const { get, type, entry } = await render(WEIGHT);
     expect(get('item-bands')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '> 0 g: 5 pts≥ 25 g: 25 pts',
+      '> 0 g: 5 pts>= 25 g: 25 pts',
     );
     expect(get('item-comparison')).toBeNull();
     await type('item-value', '24,9');

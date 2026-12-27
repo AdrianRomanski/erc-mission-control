@@ -60,6 +60,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - No literal colours (`#hex`, `rgb[a](`, `hsl[a](`, `oklch(`) in `src/app/**` styles, `style` bindings (templates and `host:`) or `styles:` — `ui-literals:check` runs before `lint` and fails it.
 - Shared components live in `apps/erc-mission-control/src/app/ui/`. Check there before creating a component; add new shared pieces there as attribute-selector components on native elements (`button[appButton]`, `a[appButton]`, `main[appPage]`).
 - Every shared component gets a row in the kitchen sink, `/__kitchen-sink` (development and emulator builds only). A view's non-happy states (loading, empty, error, offline) go there too, fed by a fake data source and a fixed clock (pattern: `kitchen-sink/schedule-state.ts`).
+- Text uses only characters of the bundled Noto Sans (the `unicode-range`s in `styles.scss`): others, such as ≥, look different on each device and fail the screenshot gate in CI.
 - Focus-visible, disabled and error states come from tokens, never per-view overrides.
 - A bar stuck to the bottom gets the class `app-bottom-bar`, or the focused control hides behind it. A button that disappears when used hands the focus to what replaces it.
 - Screenshot gate: `apps/erc-mission-control-offline-e2e/src/visual.spec.ts`. Update a baseline only with an explained visual delta.

@@ -93,7 +93,7 @@ export class ScoreItem {
   protected readonly bands = computed(() => {
     const { bands, unit } = this.item();
     return (bands ?? []).map(({ op, limit, points }) => ({
-      from: `${op === '>=' ? '≥' : op} ${limit} ${unit}`,
+      from: `${op} ${limit} ${unit}`,
       points: pointsText(points),
     }));
   });

@@ -1,15 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import {
-  type Competition,
-  type CompetitionEdit as Edit,
-  type EditCells,
-  applyEdit,
-  parseCompetition,
-} from '@erc-mission-control/data-access';
+import { type Competition, applyEdit, parseCompetition } from '@erc-mission-control/data-access';
 import { signal } from '@angular/core';
 import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { Clock } from '../schedule/clock';
 import { CompetitionEdit } from './competition-edit';
 import {
@@ -35,11 +29,18 @@ function sample(noRuns = false): Competition {
 }
 
 function edition(competition = sample()): LoadedEdition {
-  return { editionId: 'e1', name: 'ERC', revision: 0, rulesVersions: {}, competition };
+  return {
+    editionId: 'e1',
+    name: 'ERC',
+    revision: 0,
+    rulesVersions: {},
+    scoredRuns: [],
+    competition,
+  };
 }
 
 describe('CompetitionEdit', () => {
-  type Save = (id: string, edit: Edit, opened: EditCells | null) => Promise<SaveResult>;
+  type Save = CompetitionEditGateway['save'];
   const load = vi.fn<() => Promise<LoadedEdition | null>>();
   const save = vi.fn<Save>();
   const confirm = vi.fn<(message: string) => boolean>();
@@ -108,6 +109,8 @@ describe('CompetitionEdit', () => {
         cells: { id: 'T01', name: 'Alpha', origin: 'Poland, Wrocław' },
       },
       { id: 'T01', name: 'Rover Team Alpha', origin: 'Poland, Wrocław' },
+      '',
+      null,
     );
     expect(text('edit-status')).toBe('Saved: Alpha.');
     expect(document.activeElement).toBe(row('teams T01'));
@@ -148,7 +151,76 @@ describe('CompetitionEdit', () => {
 
     await type('field-type', 'manual', 'change');
     await click(get('edit-save'));
+    await click(get('edit-keep'));
     expect(text('edit-status')).toBe('Saved: O/PRB-010 Find probes.');
+  });
+
+  it('asks once what a change of points does to the scores already given', async () => {
+    const { get, row, click, type, text } = await render('tasks');
+    await click(row('items probing\nO/PRB-010'));
+    await type('field-points', '30');
+    await click(get('edit-save'));
+    expect(save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(get('edit-question'));
+    expect(get('field-points').disabled).toBe(true);
+    expect(get('edit-save')).toBeUndefined();
+
+    await click(get('edit-undecided'));
+    expect(get('field-points').disabled).toBe(false);
+    expect(get('field-points').value).toBe('30');
+
+    // The answer isn't asked again when the same edit is saved again.
+    save.mockRejectedValueOnce(new SaveError({ code: 'unavailable' }, true));
+    await click(get('edit-save'));
+    await click(get('edit-recalculate'));
+    expect(save.mock.calls[0][4]).toBe('recalculate');
+    await click(get('edit-save'));
+    expect(save.mock.calls[1][4]).toBe('recalculate');
+    expect(text('edit-status')).toBe('Saved: O/PRB-010 Find probes.');
+  });
+
+  it('asks again after the change itself was changed', async () => {
+    const { get, row, click, type } = await render('tasks');
+    await click(row('items probing\nO/PRB-010'));
+    await type('field-points', '30');
+    save.mockRejectedValueOnce(new SaveError({ code: 'unavailable' }, false));
+    await click(get('edit-save'));
+    await click(get('edit-keep'));
+    await type('field-points', '20');
+    await click(get('edit-save'));
+    expect(get('edit-question')).toBeDefined();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask about a text change, and asks when an item is deleted', async () => {
+    const { get, row, click, type } = await render('tasks');
+    await click(row('items probing\nO/PRB-010'));
+    await type('field-title', 'Find all probes');
+    await click(get('edit-save'));
+    expect(save.mock.calls[0][4]).toBeNull();
+
+    await click(row('items probing\nO/PRB-110'));
+    await click(get('edit-remove'));
+    await click(get('edit-keep'));
+    expect(save.mock.calls[1][1].action).toBe('remove');
+    expect(save.mock.calls[1][4]).toBe('keep');
+  });
+
+  it('asks when someone else’s edit made this one matter', async () => {
+    const { get, row, click, type } = await render('tasks');
+    await click(row('items probing\nO/PRB-010'));
+    await type('field-title', 'Find all probes');
+    save.mockResolvedValueOnce({ kind: 'undecided', edition: edition() });
+    await click(get('edit-save'));
+    expect(get('edit-question')).toBeDefined();
+  });
+
+  it('says that a run with a score cannot be deleted', async () => {
+    load.mockResolvedValue({ ...edition(), scoredRuns: [RUN_1] });
+    const { get, text, row, click } = await render('schedule');
+    await click(row(`schedule ${RUN_1}`));
+    expect(get('edit-remove')).toBeUndefined();
+    expect(text('edit-remove-refusal')).toBe("Can't be deleted. This run already has a score.");
   });
 
   it('says why a row cannot be deleted', async () => {
@@ -228,6 +300,8 @@ describe('CompetitionEdit', () => {
     expect(save).toHaveBeenCalledWith(
       'e1',
       expect.objectContaining({ action: 'add', key: 'new-run' }),
+      null,
+      '',
       null,
     );
   });

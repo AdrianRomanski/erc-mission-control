@@ -10,6 +10,7 @@ import {
   nextSlotFor,
   otherJudges,
 } from '@erc-mission-control/data-access';
+import { ScoreLink } from '../scoring/score-link';
 import { Button } from '../ui/button';
 import { Clock } from './clock';
 import { ScheduleGateway } from './schedule-gateway';
@@ -17,7 +18,7 @@ import { ScheduleGateway } from './schedule-gateway';
 type LoadState =
   | { kind: 'loading'; offline: boolean }
   | { kind: 'error'; code: string }
-  | { kind: 'ready'; slots: ScheduleSlot[]; fromCache: boolean };
+  | { kind: 'ready'; slots: ScheduleSlot[]; editionId: string | null; fromCache: boolean };
 
 /**
  * How long data may stay unconfirmed by the server before the view says so. Firestore's
@@ -43,7 +44,7 @@ interface SlotRow {
  */
 @Component({
   selector: 'app-today-schedule',
-  imports: [Button, DatePipe],
+  imports: [Button, DatePipe, ScoreLink],
   templateUrl: './today-schedule.html',
   styleUrl: './today-schedule.scss',
 })
@@ -64,6 +65,12 @@ export class TodaySchedule {
   protected readonly slots = computed(() => {
     const state = this.state();
     return state.kind === 'ready' ? state.slots : [];
+  });
+
+  /** Needed to open a run's score. */
+  protected readonly editionId = computed(() => {
+    const state = this.state();
+    return state.kind === 'ready' ? state.editionId : null;
   });
 
   /** Data so far comes only from this device's cache (or an empty cache), not the server. */
@@ -151,7 +158,7 @@ export class TodaySchedule {
           this.state.set(
             fromCache && slots.length === 0 && !serverAnswered
               ? { kind: 'loading', offline: true }
-              : { kind: 'ready', slots, fromCache },
+              : { kind: 'ready', slots, editionId, fromCache },
           );
         },
         (code) => {

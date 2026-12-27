@@ -216,9 +216,37 @@
       [blocked]="form.blocked ?? null"
       [saving]="form.saving ?? false"
       [waiting]="form.saving ?? false"
+      [asking]="form.asking ?? false"
       [removable]="form.removable ?? false"
       [removeRefusal]="form.removeRefusal ?? null"
     />
+  </div>
+  }
+
+  <div class="ks__row" data-testid="ks-stepper">
+    <h2>Stepper</h2>
+    <h3>Nothing entered</h3>
+    <div appStepper label="Probes, empty" inputId="ks-stepper-empty" [value]="null"></div>
+    <h3>At its maximum</h3>
+    <div appStepper label="Probes, all" inputId="ks-stepper-max" [value]="3" [max]="3"></div>
+    <h3>Invalid</h3>
+    <div appStepper label="Probes, invalid" inputId="ks-stepper-bad" [value]="null" invalid></div>
+    <h3>Disabled</h3>
+    <div appStepper label="Probes, off" inputId="ks-stepper-off" [value]="1" disabled></div>
+  </div>
+
+  <div class="ks__row" data-testid="ks-number-input">
+    <h2>Number input</h2>
+    <div class="ks__field">
+      <label for="ks-number">Points</label>
+      <input appNumberInput decimal id="ks-number" [value]="7.5" />
+    </div>
+  </div>
+
+  @for (score of scores; track score.name) {
+  <div class="ks__row" [attr.data-testid]="'ks-score-' + score.name">
+    <h2>Scoring: {{ score.label }}</h2>
+    <app-ks-score-state editionId="ks" runId="ks-run" [state]="score" />
   </div>
   }
 </main>

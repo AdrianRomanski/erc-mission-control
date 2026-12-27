@@ -40,6 +40,15 @@ ul {
   }
 }
 
+.form__question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-tint);
+}
+
 .form__status:empty {
   display: none;
 }

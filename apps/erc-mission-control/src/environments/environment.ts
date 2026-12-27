@@ -6,6 +6,7 @@ import { Environment } from './environment.model';
  */
 export const environment: Environment = {
   syncProbe: false,
+  serviceWorker: true,
   firebase: {
     firebase: {
       apiKey: 'AIzaSyA6smq86EVxKc36VAxtd_2_G6AbjeFGaoI',

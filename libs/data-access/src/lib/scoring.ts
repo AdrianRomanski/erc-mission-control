@@ -1,0 +1,365 @@
+// Points for one task run, from what the judge entered (FR-008, FR-009). Pure: no Angular, no Firebase.
+//
+// A score keeps the rules it was given under. When the head judge changes a rule, their answer is
+// stored next to the task and applied here when a score is read; a stored score is never rewritten
+// (context/changes/probing-run-scoring/plan.md).
+import type { CompetitionItem, CompetitionTask, ItemType, TimeDeduction } from './competition';
+
+export const SCORES_SUBCOLLECTION = 'scores';
+/** Under a task: one document per rules version, holding the head judge's answer. */
+export const RULE_CHANGES_SUBCOLLECTION = 'ruleChanges';
+
+/** The part of an item that decides points, and its title, so an old score stays readable. */
+export interface ScoringItem {
+  ruleId: string;
+  title: string;
+  type: ItemType;
+  points: number;
+  maxCount: number | null;
+  requires: string | null;
+}
+
+export interface ScoringRules {
+  /** The task's `rulesVersion`. */
+  version: number;
+  timeDeductions: TimeDeduction[];
+  items: ScoringItem[];
+}
+
+export interface ItemEntry {
+  ruleId: string;
+  /** A count, 1 or 0 for yes/no, or the points of a manual item. Null until entered. */
+  value: number | null;
+  /** The judge's own points instead of the calculated ones. */
+  override: number | null;
+  feedback: string;
+}
+
+export interface ScoreEntries {
+  /** How long the run took. */
+  seconds: number | null;
+  items: ItemEntry[];
+}
+
+export interface ItemResult {
+  ruleId: string;
+  calculated: number;
+  /** `calculated`, or the judge's override. */
+  points: number;
+  max: number;
+  /** Below the maximum, so the judge has to say why. */
+  feedbackNeeded: boolean;
+  /** Counts for nothing now, because the item it requires isn't at its maximum. */
+  requirementUnmet: boolean;
+}
+
+export interface TaskResult {
+  items: ItemResult[];
+  /** Sum of the items, before the time cut. */
+  net: number;
+  timePercent: number;
+  total: number;
+}
+
+export type ProblemField = 'seconds' | 'value' | 'override' | 'feedback';
+
+export interface ScoreProblem {
+  /** Null for the run's time. */
+  ruleId: string | null;
+  field: ProblemField;
+  message: string;
+}
+
+/** What the head judge decided for the scores given before a rule change. */
+export type RuleDecision = 'keep' | 'recalculate';
+
+export interface RuleChange extends ScoringRules {
+  /** `noEffect`: only texts changed, so nobody was asked. */
+  decision: RuleDecision | 'noEffect';
+}
+
+export const MAX_FEEDBACK = 2_000;
+
+/** Adding fractions in binary leaves tails such as 2.0999999999999996. */
+function clean(value: number): number {
+  return Number(value.toFixed(6)) + 0;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function scoringItem(item: CompetitionItem): ScoringItem {
+  return {
+    ruleId: item.ruleId,
+    title: item.title,
+    type: item.type,
+    points: item.points,
+    maxCount: 'maxCount' in item ? item.maxCount : null,
+    requires: 'requires' in item ? item.requires : null,
+  };
+}
+
+export function scoringRules(task: CompetitionTask, version: number): ScoringRules {
+  return { version, timeDeductions: task.timeDeductions, items: task.items.map(scoringItem) };
+}
+
+/** Whether two versions of a task's rules give every score the same points. */
+export function sameScoring(a: CompetitionTask, b: CompetitionTask): boolean {
+  const content = (task: CompetitionTask) =>
+    JSON.stringify(
+      task.items
+        .map(scoringItem)
+        .map(({ ruleId, type, points, maxCount, requires }) => [
+          ruleId,
+          type,
+          points,
+          maxCount,
+          requires,
+        ])
+        .sort(([x], [y]) => String(x).localeCompare(String(y))),
+    );
+  return sameSteps(a.timeDeductions, b.timeDeductions) && content(a) === content(b);
+}
+
+/** The lowest and highest points an item can have. A penalty without a cap has no lowest. */
+export function pointsRange({ type, points, maxCount }: ScoringItem): { min: number; max: number } {
+  switch (type) {
+    case 'perUnit':
+      return { min: 0, max: clean(points * (maxCount ?? 0)) };
+    case 'penalty':
+      return { min: maxCount === null ? -Infinity : clean(points * maxCount), max: 0 };
+    default:
+      return { min: Math.min(0, points), max: Math.max(0, points) };
+  }
+}
+
+/** The most points a team can get in a task. */
+export function maxTaskPoints(task: CompetitionTask): number {
+  return clean(task.items.reduce((sum, item) => sum + pointsRange(scoringItem(item)).max, 0));
+}
+
+export function blankEntry(ruleId: string): ItemEntry {
+  return { ruleId, value: null, override: null, feedback: '' };
+}
+
+export function entryFor(entries: ScoreEntries, ruleId: string): ItemEntry {
+  return entries.items.find((entry) => entry.ruleId === ruleId) ?? blankEntry(ruleId);
+}
+
+function calculate(item: ScoringItem, value: number): number {
+  const { min, max } = pointsRange(item);
+  switch (item.type) {
+    case 'perUnit':
+    case 'penalty':
+      return clean(item.points * clamp(value, 0, item.maxCount ?? Infinity));
+    case 'yesNo':
+      return value > 0 ? item.points : 0;
+    case 'manual':
+      return clamp(value, min, max);
+  }
+}
+
+/** The percent cut for a run of this length. A run of exactly the limit has no cut. */
+export function timePercent(steps: readonly TimeDeduction[], seconds: number | null): number {
+  return steps.reduce(
+    (percent, step) =>
+      seconds !== null && seconds > step.afterSeconds ? Math.max(percent, step.percent) : percent,
+    0,
+  );
+}
+
+export function scoreTask(rules: ScoringRules, entries: ScoreEntries): TaskResult {
+  const results = new Map<string, ItemResult>();
+
+  const resultOf = (item: ScoringItem): ItemResult => {
+    const known = results.get(item.ruleId);
+    if (known) {
+      return known;
+    }
+    const { min, max } = pointsRange(item);
+    const { value, override } = entryFor(entries, item.ruleId);
+    // The import refuses circular requirements, so this ends.
+    const required = rules.items.find(({ ruleId }) => ruleId === item.requires);
+    const needs = required ? resultOf(required) : null;
+    const requirementUnmet = !!needs && needs.points < needs.max;
+    const calculated = requirementUnmet ? 0 : calculate(item, value ?? 0);
+    const points = override === null ? calculated : clamp(override, min, max);
+    const result = {
+      ruleId: item.ruleId,
+      calculated,
+      points,
+      max,
+      feedbackNeeded: points < max,
+      requirementUnmet,
+    };
+    results.set(item.ruleId, result);
+    return result;
+  };
+
+  const items = rules.items.map(resultOf);
+  const net = clean(items.reduce((sum, { points }) => sum + points, 0));
+  const percent = timePercent(rules.timeDeductions, entries.seconds);
+  // As in the score sheet, a negative sum is cut too.
+  return { items, net, timePercent: percent, total: clean((net * (100 - percent)) / 100) };
+}
+
+/** Penalties are entered as points to take off, so the range is said without a minus. */
+function rangeMessage(min: number, max: number): string {
+  const most = max > 0 ? max : -min;
+  return Number.isFinite(most) ? `Must be from 0 to ${most}` : 'Must be 0 or more';
+}
+
+/** Everything that still has to be entered before the score can be submitted (FR-009). */
+export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): ScoreProblem[] {
+  const problems: ScoreProblem[] = [];
+  if (rules.timeDeductions.length > 0 && entries.seconds === null) {
+    problems.push({ ruleId: null, field: 'seconds', message: 'Enter how long the run took' });
+  }
+  const { items } = scoreTask(rules, entries);
+  rules.items.forEach((item, index) => {
+    const { ruleId, type } = item;
+    const { value, override, feedback } = entryFor(entries, ruleId);
+    const result = items[index];
+    const { min, max } = pointsRange(item);
+    const outside = (points: number | null) => points !== null && (points < min || points > max);
+    if (outside(override) || (type === 'manual' && outside(value))) {
+      const field = outside(override) ? 'override' : 'value';
+      problems.push({ ruleId, field, message: rangeMessage(min, max) });
+      return;
+    }
+    // No penalty is the normal case, and an item that can't count needs no measurement.
+    const optional = type === 'penalty' || result.requirementUnmet || override !== null;
+    if (value === null && !optional) {
+      const message = {
+        perUnit: 'Enter a count',
+        yesNo: 'Choose yes or no',
+        manual: 'Enter points',
+      };
+      problems.push({ ruleId, field: 'value', message: message[type as keyof typeof message] });
+    } else if (result.feedbackNeeded && feedback.trim() === '') {
+      const message = result.max > 0 ? 'Say why points were lost' : 'Say what the penalty is for';
+      problems.push({ ruleId, field: 'feedback', message });
+    }
+  });
+  return problems;
+}
+
+function sameItem(a: ScoringItem | undefined, b: ScoringItem | undefined): boolean {
+  const content = (item: ScoringItem | undefined) =>
+    item && [item.title, item.type, item.points, item.maxCount, item.requires];
+  return JSON.stringify(content(a)) === JSON.stringify(content(b));
+}
+
+function sameSteps(a: readonly TimeDeduction[], b: readonly TimeDeduction[]): boolean {
+  const content = (steps: readonly TimeDeduction[]) =>
+    JSON.stringify(steps.map(({ afterSeconds, percent }) => [afterSeconds, percent]));
+  return content(a) === content(b);
+}
+
+/**
+ * The rules that apply to a score given under `rules`, after the head judge's answers to later
+ * changes, in version order. A change without an answer keeps the score as it is.
+ *
+ * Each change holds the whole task as it was then. Only what that change changed is applied, or
+ * recalculating for one item would undo an earlier "keep" for another.
+ */
+export function rulesAfter(rules: ScoringRules, changes: readonly RuleChange[]): ScoringRules {
+  const find = (items: readonly ScoringItem[], ruleId: string) =>
+    items.find((item) => item.ruleId === ruleId);
+  // The rules may already mix versions, so what the task was then comes first.
+  let before: ScoringRules = changes.find(({ version }) => version === rules.version) ?? rules;
+  let current = rules;
+  const later = changes
+    .filter(({ version }) => version > rules.version)
+    .sort((a, b) => a.version - b.version);
+  for (const change of later) {
+    if (change.decision === 'recalculate') {
+      const kept = current;
+      const previous = before;
+      current = {
+        version: change.version,
+        timeDeductions: sameSteps(previous.timeDeductions, change.timeDeductions)
+          ? kept.timeDeductions
+          : change.timeDeductions,
+        items: change.items.flatMap((item) =>
+          sameItem(find(previous.items, item.ruleId), item)
+            ? (find(kept.items, item.ruleId) ?? [])
+            : item,
+        ),
+      };
+      // Deleted by a change that was answered with "keep".
+      const gone = kept.items.filter(
+        ({ ruleId }) => !find(previous.items, ruleId) && !find(change.items, ruleId),
+      );
+      current.items.push(...gone);
+    }
+    before = change;
+  }
+  return current;
+}
+
+/**
+ * The entries of a score given under `from`, for use under `to`. A count means nothing for an item
+ * that became, say, manual, so such an item keeps the points it had, within its new range.
+ */
+export function entriesAfter(
+  entries: ScoreEntries,
+  from: ScoringRules,
+  to: ScoringRules,
+): ScoreEntries {
+  const types = new Map(to.items.map(({ ruleId, type }) => [ruleId, type]));
+  const changed = from.items.filter(({ ruleId, type }) => (types.get(ruleId) ?? type) !== type);
+  if (changed.length === 0) {
+    return entries;
+  }
+  const { items } = scoreTask(from, entries);
+  return {
+    ...entries,
+    items: entries.items.map((entry) =>
+      (entry.value !== null || entry.override !== null) &&
+      changed.some(({ ruleId }) => ruleId === entry.ruleId)
+        ? {
+            ...entry,
+            value: null,
+            override: items.find(({ ruleId }) => ruleId === entry.ruleId)?.points ?? 0,
+          }
+        : entry,
+    ),
+  };
+}
+
+export interface StoredScore {
+  runId: string;
+  taskId: string;
+  teamId: string;
+  judgeUid: string;
+  judgeEmail: string;
+  judgeName: string;
+  rulesVersion: number;
+  rules: { timeDeductions: TimeDeduction[]; items: ScoringItem[] };
+  entries: ScoreEntries;
+  result: TaskResult;
+  /** S-11 adds approval; a judge can change a score only while it is `submitted`. */
+  status: string;
+  /** New with every submission, so a device can recognise its own. */
+  submissionId: string;
+  /** The submission this one is based on; the rules refuse it when another one is stored. */
+  replaces: string | null;
+}
+
+/** The judge comes first, so rules can tell whose a score is before it exists. */
+export function scoreId(uid: string, runId: string): string {
+  return `${uid}~${runId}`;
+}
+
+/** What a score is worth now. Recalculated only when the head judge decided so. */
+export function effectiveScore(
+  score: Pick<StoredScore, 'rulesVersion' | 'rules' | 'entries' | 'result'>,
+  changes: readonly RuleChange[],
+): { rules: ScoringRules; entries: ScoreEntries; result: TaskResult } {
+  const given: ScoringRules = { version: score.rulesVersion, ...score.rules };
+  const rules = rulesAfter(given, changes);
+  const entries = entriesAfter(score.entries, given, rules);
+  return { rules, entries, result: rules === given ? score.result : scoreTask(rules, entries) };
+}

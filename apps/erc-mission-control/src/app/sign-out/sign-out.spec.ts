@@ -1,21 +1,26 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AuthSession } from './auth-session';
-import { CONFIRM, SIGN_OUT_CONFIRMATION, injectSignOut } from './sign-out';
+import { AuthSession } from '../auth/auth-session';
+import { LocalScores } from '../scoring/local-scores';
+import { CONFIRM } from '../ui/confirm';
+import { SIGN_OUT_CONFIRMATION, injectSignOut } from './sign-out';
 
 describe('injectSignOut', () => {
   const confirm = vi.fn<(message: string) => boolean>();
+  const unsent = vi.fn<(uid: string) => unknown[]>();
   const signOut = vi.fn<() => Promise<void>>(async () => undefined);
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     confirm.mockReset();
     signOut.mockClear();
+    unsent.mockReset().mockReturnValue([]);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: CONFIRM, useValue: confirm },
-        { provide: AuthSession, useValue: { signOut } },
+        { provide: AuthSession, useValue: { signOut, user: () => ({ uid: 'u1' }) } },
+        { provide: LocalScores, useValue: { unsent } },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -34,6 +39,14 @@ describe('injectSignOut', () => {
     expect(confirm).toHaveBeenCalledWith(SIGN_OUT_CONFIRMATION);
     expect(signOut).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('warns that scores have not reached the jury', async () => {
+    unsent.mockReturnValue([{}, {}]);
+    await TestBed.runInInjectionContext(() => injectSignOut())();
+
+    expect(unsent).toHaveBeenCalledWith('u1');
+    expect(confirm.mock.calls[0][0]).toMatch(/^2 scores have not reached the jury yet/);
   });
 
   it('signs out and goes to /login once confirmed', async () => {

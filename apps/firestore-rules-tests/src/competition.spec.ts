@@ -147,6 +147,17 @@ function edit(
   return batch.commit();
 }
 
+/** The answer about existing scores, which every rule change carries. */
+function decision(decidedBy = HEAD_UID) {
+  return {
+    decision: 'keep',
+    timeDeductions: [],
+    items: [{ ruleId: 'R1', points: 30 }],
+    decidedAt: serverTimestamp(),
+    decidedBy,
+  };
+}
+
 /** Every kind of write an edit can make. All are allowed in the current edition. */
 const WRITES: [string, (b: WriteBatch, db: Db, path: string) => void][] = [
   ['add a team', (b, db, path) => b.set(doc(db, `${path}/teams/T02`), { name: 'New' })],
@@ -155,11 +166,13 @@ const WRITES: [string, (b: WriteBatch, db: Db, path: string) => void][] = [
   ['rename a task', (b, db, path) => b.update(doc(db, `${path}/tasks/probing`), { name: 'New' })],
   [
     'change rules',
-    (b, db, path) =>
+    (b, db, path) => {
       b.update(doc(db, `${path}/tasks/probing`), {
         items: [{ ruleId: 'R1', points: 30 }],
         rulesVersion: 2,
-      }),
+      });
+      b.set(doc(db, `${path}/tasks/probing/ruleChanges/2`), decision());
+    },
   ],
   ['add a run', (b, db, path) => b.set(doc(db, `${path}/schedule/run-2`), RUN)],
   [
@@ -371,7 +384,14 @@ describe('editing the current edition', () => {
   it('gives changed rules, and only them, a new version', async () => {
     const db = as('headJudge');
     const task = doc(db, `${LIVE}/tasks/probing`);
-    const update = (data: Record<string, unknown>) => edit(db, (batch) => batch.update(task, data));
+    const update = (data: Record<string, unknown>) =>
+      edit(db, (batch) => {
+        batch.update(task, data);
+        // The answer, where the rules would take one, so that only the version can be wrong.
+        if (data['rulesVersion'] === 2 && !('name' in data)) {
+          batch.set(doc(task, 'ruleChanges/2'), decision());
+        }
+      });
     const items = [{ ruleId: 'R1', points: 30 }];
     const timeDeductions = [{ afterSeconds: 450, percent: 10 }];
 
@@ -430,20 +450,5 @@ describe('editing the current edition', () => {
     const db = as('headJudge');
     await assertSucceeds(edit(db, (b) => b.delete(doc(db, `${LIVE}/schedule/run-1`))));
     await assertSucceeds(importInto(db, 'new'));
-  });
-});
-
-// A rule change must never touch a score. Until scoring opens them (S-02), nobody can write any.
-describe('scores', () => {
-  it.each(JUDGE_ROLES)('are closed to role %s', async (role) => {
-    const path = `${LIVE}/scores/score-1`;
-    await testEnv.withSecurityRulesDisabled((context) =>
-      setDoc(doc(context.firestore(), path), { points: 40 }),
-    );
-    const score = doc(as(role), path);
-    await assertFails(getDoc(score));
-    await assertFails(updateDoc(score, { points: 0 }));
-    await assertFails(deleteDoc(score));
-    await assertFails(setDoc(doc(as(role), `${LIVE}/scores/new`), { points: 1 }));
   });
 });

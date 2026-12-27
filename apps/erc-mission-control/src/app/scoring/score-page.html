@@ -1,0 +1,164 @@
+<main appPage width="wide">
+  <a routerLink="/" class="score__back" data-testid="score-back">Back to your day</a>
+  @if (view(); as view) {
+  <header>
+    <h1 data-testid="score-team">{{ view.run.teamName }}</h1>
+    <p class="score__run">
+      {{ view.run.taskName }}, {{ view.run.startsAt | date: 'd MMM, HH:mm' }}
+    </p>
+  </header>
+
+  @if (storageFailed()) {
+  <p class="score__alert" role="alert" data-testid="score-storage">
+    This device can't store your entries. Don't close or reload this page until the score is sent.
+  </p>
+  } @if (blocked(); as blocked) {
+  <div class="score__alert" role="alert" data-testid="score-blocked">
+    <p>{{ blocked }}</p>
+    @if (unsent()) {
+    <p>The jury doesn't have what you entered here. It stays on this device.</p>
+    }
+  </div>
+  } @else if (conflict()) {
+  <div class="score__alert" role="alert" data-testid="score-conflict">
+    <p>
+      You submitted another score for this run from another device: {{ storedTotal() }}. This device
+      has {{ total() }}.
+    </p>
+    <div class="score__actions">
+      <button
+        appButton
+        variant="secondary"
+        type="button"
+        data-testid="score-keep-mine"
+        (click)="keepMine()"
+      >
+        Keep this one
+      </button>
+      <button
+        appButton
+        variant="secondary"
+        type="button"
+        data-testid="score-use-stored"
+        (click)="useStored()"
+      >
+        Use the submitted one
+      </button>
+    </div>
+  </div>
+  } @else if (status() === 'refused') {
+  <p class="score__alert" role="alert" data-testid="score-refused">
+    The jury doesn't have this score. It is still on this device. Send it again, or tell the task
+    main judge.
+  </p>
+  } @if (notQueued()) {
+  <p class="score__alert" role="alert" data-testid="score-not-queued">
+    This device couldn't send the score. It is still here. Submit it again.
+  </p>
+  }
+
+  <form class="score__form" novalidate (submit)="$event.preventDefault(); submit()">
+    @if (timed()) {
+    <fieldset class="score__time">
+      <legend>How long did the run take?</legend>
+      <div appField #timeField="appField" [name]="id + '-time'" [error]="timeError()">
+        <div class="score__time-parts">
+          <input
+            appNumberInput
+            [id]="id + '-minutes'"
+            data-testid="score-minutes"
+            [max]="999"
+            [value]="time().minutes"
+            [disabled]="!!blocked()"
+            [attr.aria-invalid]="!!timeError() || null"
+            [attr.aria-describedby]="timeField.describedBy()"
+            (valueChange)="enterTime({ minutes: $event })"
+          />
+          <label [for]="id + '-minutes'">min</label>
+          <input
+            appNumberInput
+            [id]="id + '-seconds'"
+            data-testid="score-seconds"
+            [max]="9999"
+            [value]="time().seconds"
+            [disabled]="!!blocked()"
+            (valueChange)="enterTime({ seconds: $event })"
+          />
+          <label [for]="id + '-seconds'">s</label>
+        </div>
+      </div>
+    </fieldset>
+    } @for (row of items(); track row.item.ruleId) {
+    <app-score-item
+      data-testid="score-item"
+      [attr.data-rule]="row.item.ruleId"
+      [item]="row.item"
+      [name]="row.name"
+      [entry]="row.entry"
+      [result]="row.result"
+      [description]="row.description"
+      [warnAt]="row.warnAt"
+      [problem]="row.problem"
+      [locked]="!!blocked()"
+      (entryChange)="enterItem($event)"
+    />
+    }
+
+    <footer class="score__bar app-bottom-bar">
+      <div>
+        <p class="score__total" data-testid="score-total">Total: {{ total() }}</p>
+        @if (result()?.timePercent) {
+        <p class="score__cut" data-testid="score-cut">
+          {{ result()?.net }} − {{ result()?.timePercent }}% for time
+        </p>
+        } @if (problems().length > 0) {
+        <p class="score__problems" role="alert" data-testid="score-problems">
+          {{ problems().length === 1 ? '1 thing is' : problems().length + ' things are' }} missing.
+        </p>
+        }
+        <p
+          class="score__status"
+          role="status"
+          tabindex="-1"
+          [id]="id + '-status'"
+          data-testid="score-status"
+          [attr.data-status]="status()"
+        >
+          {{ statusLabel() }}
+        </p>
+      </div>
+      @if (canSubmit()) {
+      <button appButton type="submit" data-testid="score-submit">{{ submitLabel() }}</button>
+      }
+    </footer>
+    @if (canDiscard()) {
+    <button
+      appButton
+      variant="quiet"
+      type="button"
+      class="score__discard"
+      data-testid="score-discard"
+      (click)="discard()"
+    >
+      Discard what I entered
+    </button>
+    }
+  </form>
+  } @else { @switch (nothing()) { @case ('failed') {
+  <div class="score__alert" role="alert" data-testid="score-failed">
+    <p>This run couldn't be loaded.</p>
+    <button appButton variant="secondary" type="button" data-testid="score-retry" (click)="retry()">
+      Try again
+    </button>
+  </div>
+  } @case ('missing') {
+  <p data-testid="score-missing">This run isn't in the schedule any more.</p>
+  } @case ('notAssigned') {
+  <p data-testid="score-not-assigned">You're not a judge of this run.</p>
+  } @default {
+  <p class="score__run" role="status" data-testid="score-loading">
+    @if (nothing() === 'waiting') { This run isn't on this device yet. Waiting for a connection… }
+    @else { Loading the run… }
+  </p>
+  } } }
+</main>

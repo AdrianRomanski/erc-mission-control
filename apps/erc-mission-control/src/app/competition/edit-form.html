@@ -18,7 +18,7 @@
     <select
       #control
       [id]="field.id"
-      [disabled]="saving()"
+      [disabled]="locked()"
       [attr.data-changed]="storedColumn(field) ? '' : null"
       [attr.aria-invalid]="field.error ? 'true' : null"
       [attr.aria-describedby]="described.describedBy()"
@@ -37,7 +37,7 @@
       rows="6"
       [id]="field.id"
       [value]="value(field)"
-      [disabled]="saving()"
+      [disabled]="locked()"
       [attr.data-changed]="storedColumn(field) ? '' : null"
       [attr.aria-invalid]="field.error ? 'true' : null"
       [attr.aria-describedby]="described.describedBy()"
@@ -51,7 +51,7 @@
       [type]="field.kind"
       [id]="field.id"
       [value]="value(field)"
-      [disabled]="saving()"
+      [disabled]="locked()"
       [attr.data-changed]="storedColumn(field) ? '' : null"
       [attr.aria-invalid]="field.error ? 'true' : null"
       [attr.aria-describedby]="described.describedBy()"
@@ -83,6 +83,52 @@
     }
   </div>
 
+  @if (asking()) {
+  <div
+    class="form__question"
+    role="group"
+    tabindex="-1"
+    [attr.aria-labelledby]="id + '-question'"
+    data-testid="edit-question"
+  >
+    <p [id]="id + '-question'">
+      <strong>This changes points. What happens to the scores already given in this task?</strong>
+    </p>
+    <p>
+      Your answer applies to all of them, also to scores still waiting on a judge's phone. If you
+      recalculate, a new item counts as 0. The answer can't be changed later.
+    </p>
+    <div class="form__actions">
+      <button
+        appButton
+        variant="secondary"
+        type="button"
+        data-testid="edit-keep"
+        (click)="decided.emit('keep')"
+      >
+        Keep all scores
+      </button>
+      <button
+        appButton
+        variant="secondary"
+        type="button"
+        data-testid="edit-recalculate"
+        (click)="decided.emit('recalculate')"
+      >
+        Recalculate all scores
+      </button>
+      <button
+        appButton
+        variant="quiet"
+        type="button"
+        data-testid="edit-undecided"
+        (click)="decided.emit(null)"
+      >
+        Back to the form
+      </button>
+    </div>
+  </div>
+  } @else {
   <div class="form__actions">
     @if (blocked(); as blocked) {
     <button appButton type="button" data-testid="edit-leave" (click)="cancelled.emit()">
@@ -121,6 +167,7 @@
     </button>
     } }
   </div>
+  }
   <p class="form__status" role="status" data-testid="edit-waiting">
     @if (saving() && waiting()) { Waiting for a connection… } @else if (latestShown() && !saving())
     { Latest version loaded. Check it and save. }

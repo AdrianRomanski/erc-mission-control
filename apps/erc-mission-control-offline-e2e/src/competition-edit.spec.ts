@@ -89,13 +89,15 @@ test('a renamed team changes in its runs, and one with runs stays', async ({ pag
   expect(await stored(`/schedule/${RUN_1}`)).toMatchObject({ teamName: 'Alpha' });
 });
 
-test('a changed rule gets a new version', async ({ page }) => {
+test('a changed rule gets a new version and an answer about scores', async ({ page }) => {
   await openEditing(page, 'tasks');
   await editButton(page, 'O/PRB-010 Find probes').click();
   await page.getByTestId('field-points').fill('30');
   await page.getByTestId('edit-save').click();
+  await page.getByTestId('edit-recalculate').click();
   await expect(page.getByTestId('edit-status')).toHaveText('Saved: O/PRB-010 Find probes.');
   expect(await stored('/tasks/probing')).toMatchObject({ rulesVersion: 2, order: 0 });
+  expect(await stored('/tasks/probing/ruleChanges/2')).toMatchObject({ decision: 'recalculate' });
 });
 
 test('a team is added and deleted', async ({ page }) => {

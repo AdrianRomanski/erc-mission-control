@@ -3,6 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import type { ScheduleSlot } from '@erc-mission-control/data-access';
 import { Clock } from './clock';
+import { provideRouter } from '@angular/router';
+import { AuthSession } from '../auth/auth-session';
+import { ScoreGateway } from '../scoring/score-gateway';
 import { ScheduleGateway, type ScheduleSnapshot } from './schedule-gateway';
 import { OFFLINE_NOTE_DELAY_MS, TodaySchedule } from './today-schedule';
 
@@ -72,7 +75,7 @@ describe('TodaySchedule', () => {
   }
 
   async function push(slots: ScheduleSlot[], fromCache = false) {
-    gateway.last.next({ slots, fromCache });
+    gateway.last.next({ slots, editionId: null, fromCache });
     await fixture.whenStable();
   }
 
@@ -83,6 +86,9 @@ describe('TodaySchedule', () => {
     await TestBed.configureTestingModule({
       imports: [TodaySchedule],
       providers: [
+        provideRouter([]),
+        { provide: AuthSession, useValue: { user: () => null } },
+        { provide: ScoreGateway, useValue: {} },
         { provide: ScheduleGateway, useValue: gateway },
         { provide: Clock, useValue: { now, refresh } },
       ],
@@ -208,7 +214,7 @@ describe('TodaySchedule', () => {
 
     /** Pushes a snapshot and renders synchronously, so fake time controls the delay. */
     function pushNow(slots: ScheduleSlot[], fromCache: boolean) {
-      gateway.last.next({ slots, fromCache });
+      gateway.last.next({ slots, editionId: null, fromCache });
       fixture.detectChanges();
     }
 
@@ -349,5 +355,27 @@ describe('TodaySchedule', () => {
     fixture.destroy();
 
     expect(gateway.last.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('opens the score of the next team and of every own run, not of others', async () => {
+    await render();
+    gateway.last.next({
+      slots: [
+        slot('done', '08:00', '08:30'),
+        slot('next', '09:00', '09:30'),
+        slot('theirs', '10:00', '10:30', [TOM, ANA]),
+      ],
+      editionId: 'e1',
+      fromCache: false,
+    });
+    await fixture.whenStable();
+
+    const links = [...el.querySelectorAll('[data-testid="score-link"]')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/score/e1/next',
+      '/score/e1/done',
+      '/score/e1/next',
+    ]);
+    expect(links[0].getAttribute('aria-label')).toBe('Score this run: Team next');
   });
 });

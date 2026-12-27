@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
 import { AuthSession } from '../auth/auth-session';
+import { CONFIRM } from '../ui/confirm';
 import { CompetitionGateway, type EditionImport } from './competition-gateway';
-import { CompetitionImport, MAX_FILE_BYTES } from './competition-import';
+import { CompetitionImport, MAX_FILE_BYTES, SCORES_CONFIRMATION } from './competition-import';
 import { buildTemplate } from './template';
 
 const FILLED = () => new File([buildTemplate({ ...sampleRows() })], 'erc.xlsx');
@@ -12,6 +13,8 @@ const FILLED = () => new File([buildTemplate({ ...sampleRows() })], 'erc.xlsx');
 describe('CompetitionImport', () => {
   const user = signal<{ uid: string } | null>(null);
   const importEdition = vi.fn<(edition: EditionImport) => Promise<string>>();
+  const hasScores = vi.fn<() => Promise<boolean>>();
+  const confirmation = vi.fn<(message: string) => boolean>();
   let ids = 0;
 
   async function render() {
@@ -50,16 +53,20 @@ describe('CompetitionImport', () => {
   beforeEach(() => {
     ids = 0;
     user.set({ uid: 'head-1' });
+    hasScores.mockReset().mockResolvedValue(false);
+    confirmation.mockReset().mockReturnValue(true);
     importEdition.mockReset().mockImplementation(async ({ name }) => name);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: AuthSession, useValue: { user } },
+        { provide: CONFIRM, useValue: confirmation },
         {
           provide: CompetitionGateway,
           useValue: {
             newEditionId: () => `edition-${++ids}`,
             currentEditionName: async () => 'ERC 2026',
+            currentEditionHasScores: hasScores,
             importEdition,
           },
         },
@@ -83,6 +90,20 @@ describe('CompetitionImport', () => {
     });
     expect(get('import-done')?.textContent).toContain('"ERC 2027" is imported');
     expect(document.activeElement).toBe(get('import-done')?.querySelector('h2'));
+  });
+
+  it('asks before leaving scores behind, and only then', async () => {
+    const { get, choose, confirm } = await render();
+    await choose(FILLED(), 'import-preview');
+    hasScores.mockResolvedValue(true);
+    confirmation.mockReturnValueOnce(false);
+    await confirm('ERC 2027');
+    expect(confirmation).toHaveBeenCalledWith(SCORES_CONFIRMATION);
+    expect(importEdition).not.toHaveBeenCalled();
+    expect(get('import-preview')).not.toBeNull();
+
+    await confirm('ERC 2027');
+    expect(importEdition).toHaveBeenCalledTimes(1);
   });
 
   it('lists the problems of a rejected file, then accepts the corrected one', async () => {

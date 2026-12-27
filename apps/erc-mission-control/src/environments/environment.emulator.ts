@@ -2,6 +2,7 @@ import { Environment } from './environment.model';
 
 export const environment: Environment = {
   syncProbe: true,
+  serviceWorker: true,
   firebase: {
     firebase: {
       projectId: 'demo-erc-mission-control',

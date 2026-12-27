@@ -279,3 +279,46 @@ Change `competition-editing` (issue #8). Owner runs every step; nothing below ha
 - Roll back both together: clone the Hosting release that was live before this one, and deploy
   `firestore.rules` from its commit. The older app can read edited data.
 - A wrong edit: correct it again in the app. There is no edit history.
+
+## Probing scoring rollout (S-02) — prepared, not yet run
+
+Change `probing-run-scoring` (issue #10). Owner runs every step; nothing below has been executed. It can
+go out together with S-09.
+
+### What goes live
+
+- `firestore.rules`: a judge writes and reads their own score of a run they are assigned to, in the
+  current edition. A change of points needs the head judge's answer, stored with it. A run with a score
+  can't be deleted. No index, no Cloud Function and no data migration.
+- Hosting: "Score this run" on home, the scoring screen, and a **service worker**, so that the app opens
+  without a network. A device needs one visit online after the deploy before that works.
+
+### Steps
+
+1. Deploy the app and the rules together:
+   `npx firebase deploy --only hosting,firestore:rules --project erc-mission-control --non-interactive`
+2. On each kind of judge device: sign in, wait on home for half a minute, switch on airplane mode, close
+   the app and open it again. Score a run, submit it ("Waiting to sync"), then switch airplane mode off
+   ("Sent to the jury").
+
+### Verification
+
+- `curl -sI https://erc-mission-control.web.app/ngsw-worker.js` shows `cache-control: no-cache`.
+- Google sign-in still works on a phone that has the service worker (`/__/auth/handler` bypasses it).
+- Unauthenticated read of `editions/<id>/scores/<any>` → `403`.
+
+### After later deploys
+
+An open app keeps its version until it is reloaded. Home shows "A new version of the app is ready" once
+the new one is on the device. Avoid deploys during runs.
+
+### Rollback
+
+- **Don't clone a Hosting release from before the service worker.** Devices would keep the version they
+  have: the SPA rewrite answers `ngsw.json` with a page, so the worker never learns that it is gone.
+  Instead, deploy the older commit with Angular's `safety-worker.js` in it, named `ngsw-worker.js`:
+  `git checkout <sha>`, copy `node_modules/@angular/service-worker/safety-worker.js` to
+  `apps/erc-mission-control/public/ngsw-worker.js`, add the `ngsw-worker.js` header from this
+  `firebase.json`, then deploy Hosting. It removes the worker from each device at its next visit.
+- Rules: deploy `firestore.rules` from the same commit. Scores already stored stay, but no app reads
+  them. Scores still waiting on phones are refused; they stay on the device.

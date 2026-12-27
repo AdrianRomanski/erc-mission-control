@@ -1,7 +1,7 @@
 import { Component, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthSession } from '../auth/auth-session';
-import { injectSignOut } from '../auth/sign-out';
+import { injectSignOut } from '../sign-out/sign-out';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';
 

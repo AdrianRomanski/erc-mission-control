@@ -4,10 +4,10 @@ import {
   TEMPLATE,
   type WorkbookSheets,
   competitionJudges,
-  maxTaskPoints,
   parseCompetition,
   venueInstant,
 } from './competition';
+import { maxTaskPoints } from './scoring';
 import { type SampleRows, sampleRows } from './competition.sample';
 
 function workbook(change: (rows: SampleRows) => void = () => undefined): WorkbookSheets {

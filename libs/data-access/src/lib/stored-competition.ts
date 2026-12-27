@@ -69,7 +69,7 @@ function toTeam({ id, data }: StoredDocument): CompetitionTeam {
   return allText([name, origin]) ? { id, name: name!, origin: origin! } : malformed('team', id);
 }
 
-function toTask({ id, data }: StoredDocument): CompetitionTask {
+export function toTask({ id, data }: StoredDocument): CompetitionTask {
   const { name, timeDeductions, items } = data as Partial<CompetitionTask>;
   const valid =
     typeof name === 'string' &&
@@ -88,7 +88,7 @@ function isItem(value: Partial<CompetitionItem> | null): value is CompetitionIte
   );
 }
 
-function toRun({ id, data }: StoredDocument): CompetitionRun {
+export function toRun({ id, data }: StoredDocument): CompetitionRun {
   const slot = data as Partial<StoredSlot<{ toDate(): Date }>>;
   const { startsAt, endsAt, taskId, taskName, teamId, teamName, teamOrigin, judges } = slot;
   const valid =

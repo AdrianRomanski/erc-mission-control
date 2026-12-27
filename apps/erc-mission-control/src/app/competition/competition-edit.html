@@ -41,8 +41,8 @@
   } @case ('ready') {
   <p class="edit__hint">
     Judges see changes at once. @if (section() === 'schedule') { Times are venue time ({{ timeZone
-    }}). } @if (section() === 'tasks') { Changing a rule here doesn't recalculate points already
-    given. }
+    }}). } @if (section() === 'tasks') { If a change affects points, you decide what happens to the
+    scores already given. }
   </p>
 
   <div class="edit__filters">
@@ -178,6 +178,7 @@
     [unconfirmed]="open.unconfirmed"
     [blocked]="open.blocked"
     [saving]="open.saving"
+    [asking]="!!open.asking"
     [waiting]="slow()"
     [removable]="isRemovable(open)"
     [removeRefusal]="open.removeRefusal"
@@ -185,5 +186,6 @@
     (cancelled)="cancel()"
     (removed)="remove()"
     (latestLoaded)="rebase()"
+    (decided)="decide($event)"
   />
 </ng-template>

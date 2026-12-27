@@ -6,6 +6,7 @@ const isCI = !!process.env['CI'];
 /** These replace the current edition every other spec reads, so they run last, one at a time. */
 const IMPORT_SPEC = /competition-import\.spec\.ts/;
 const EDIT_SPEC = /competition-edit\.spec\.ts/;
+const SCORE_SPEC = /(scoring|cold-start)\.spec\.ts/;
 
 /**
  * Emulator e2e (offline sync + sign-in): runs the emulator build of the app (port 4300)
@@ -22,6 +23,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4300',
     trace: 'on-first-retry',
+    // The outages use page.route, which can't see requests that a service worker answers.
+    serviceWorkers: 'block',
   },
   webServer: [
     {
@@ -49,12 +52,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: [IMPORT_SPEC, EDIT_SPEC],
+      testIgnore: [IMPORT_SPEC, EDIT_SPEC, SCORE_SPEC],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'mobile-webkit',
-      testIgnore: [IMPORT_SPEC, EDIT_SPEC],
+      testIgnore: [IMPORT_SPEC, EDIT_SPEC, SCORE_SPEC],
       use: { ...devices['iPhone 13'] },
     },
     {
@@ -83,6 +86,22 @@ export default defineConfig({
       testMatch: EDIT_SPEC,
       dependencies: ['edit-chromium'],
       fullyParallel: false,
+      use: { ...devices['iPhone 13'] },
+    },
+    {
+      name: 'score-chromium',
+      testMatch: SCORE_SPEC,
+      dependencies: ['edit-mobile-webkit'],
+      fullyParallel: false,
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'score-mobile-webkit',
+      testMatch: SCORE_SPEC,
+      dependencies: ['score-chromium'],
+      fullyParallel: false,
+      workers: 1,
       use: { ...devices['iPhone 13'] },
     },
   ],

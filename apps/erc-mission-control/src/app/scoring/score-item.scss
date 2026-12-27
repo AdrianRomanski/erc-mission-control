@@ -1,0 +1,109 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+p,
+h3 {
+  margin: 0;
+}
+
+h3 {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.item__header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.item__rule {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.item__points {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.item__worth,
+.item__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-min-height);
+  color: var(--color-primary);
+  cursor: pointer;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  // Drawn here: the browser's own arrow isn't in the bundled font, so its size differs by device.
+  &::before {
+    width: var(--space-2);
+    height: var(--space-3);
+    background: currentcolor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    content: '';
+  }
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.item__description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.item__choice {
+  display: flex;
+  gap: var(--space-2);
+
+  button {
+    flex: 1;
+  }
+}
+
+.item__number {
+  width: 8rem;
+}
+
+.item__warning {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* "Change points" goes next to the entry when it fits: eleven items make a long page on a phone. */
+.item__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.item__entry--choice .item__value {
+  flex-basis: 100%;
+}
+
+.item__more {
+  align-self: flex-start;
+  padding-inline: var(--space-1);
+}

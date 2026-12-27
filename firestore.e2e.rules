@@ -57,12 +57,33 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
       }
 
-      // Scores will say which version of a task's rules they were given under. A change to the
-      // rules always gets a new version, and nothing else does; missing means 1.
+      // Scores say which version of a task's rules they were given under. A change to the rules
+      // always gets a new version, and nothing else does; missing means 1.
       function keepsRulesVersion() {
         return request.resource.data.get('rulesVersion', 1)
           == resource.data.get('rulesVersion', 1)
             + (changesAny(['items', 'timeDeductions']) ? 1 : 0);
+      }
+
+      function taskPath(taskId) {
+        return /databases/$(database)/documents/editions/$(editionId)/tasks/$(taskId);
+      }
+
+      function runPath(runId) {
+        return /databases/$(database)/documents/editions/$(editionId)/schedule/$(runId);
+      }
+
+      // The judge comes first in a score's id, so its owner is known before it exists.
+      function scorePath(runId) {
+        return /databases/$(database)/documents/editions/$(editionId)
+          /scores/$(request.auth.uid + '~' + runId);
+      }
+
+      // Runs name their judges by email. Only a verified one counts: a user can change their own.
+      function isAssigned(run) {
+        return hasJudgeRole()
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.lower() in run.judgeEmails;
       }
 
       allow read: if hasJudgeRole();
@@ -85,14 +106,87 @@ service cloud.firestore {
       match /tasks/{taskId} {
         allow read: if hasJudgeRole();
         allow create: if createdWithEdition();
-        allow update: if editsEdition() && keepsRulesVersion();
+        allow update: if editsEdition()
+          && keepsRulesVersion()
+          && (!changesAny(['items', 'timeDeductions'])
+            || existsAfter(/databases/$(database)/documents/editions/$(editionId)/tasks/$(taskId)
+              /ruleChanges/$(string(request.resource.data.rulesVersion))));
+
+        // What the head judge decided about the scores given before a rule change (S-02). Stored
+        // with the change itself, once and for good.
+        match /ruleChanges/{version} {
+          allow read: if hasJudgeRole();
+          allow create: if editsEdition()
+            && version == string(getAfter(taskPath(taskId)).data.rulesVersion)
+            && getAfter(taskPath(taskId)).data.rulesVersion
+              == get(taskPath(taskId)).data.get('rulesVersion', 1) + 1
+            && request.resource.data.keys().hasOnly(
+              ['decision', 'timeDeductions', 'items', 'decidedAt', 'decidedBy'])
+            && request.resource.data.decision in ['keep', 'recalculate', 'noEffect']
+            && request.resource.data.timeDeductions is list
+            && request.resource.data.items is list
+            && request.resource.data.decidedAt == request.time
+            && request.resource.data.decidedBy == request.auth.uid;
+        }
       }
       match /schedule/{runId} {
         allow read: if hasJudgeRole();
         allow create: if createdWithEdition() || editsEdition();
         // Another team or task is another run, or one team's score could end up under another's.
-        allow update: if editsEdition() && !changesAny(['taskId', 'teamId']);
-        allow delete: if editsEdition();
+        allow update: if editsEdition() && !changesAny(['taskId', 'teamId', 'hasScores']);
+        // A judge marks the run together with their score, and nothing else on it.
+        allow update: if isCurrent()
+          && isAssigned(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasScores'])
+          && request.resource.data.hasScores == true
+          && existsAfter(scorePath(runId));
+        // A score must not lose its run.
+        allow delete: if editsEdition() && !resource.data.get('hasScores', false);
+      }
+
+      // One judge's score for one run (S-02). Only its judge reads and writes it, while they are
+      // assigned to the run and until it is approved (S-11). Rules can't add up points; whoever
+      // approves a score sees the entries behind them.
+      match /scores/{scoreId} {
+        function score() {
+          return request.resource.data;
+        }
+
+        function submits() {
+          return score().keys().hasOnly(['runId', 'taskId', 'teamId', 'judgeUid', 'judgeEmail',
+              'judgeName', 'rulesVersion', 'rules', 'entries', 'result', 'status', 'submissionId',
+              'replaces', 'submittedAt'])
+            && scoreId == request.auth.uid + '~' + score().runId
+            && isCurrent()
+            && isAssigned(get(runPath(score().runId)).data)
+            && getAfter(runPath(score().runId)).data.hasScores == true
+            && score().taskId == get(runPath(score().runId)).data.taskId
+            && score().teamId == get(runPath(score().runId)).data.teamId
+            && score().judgeUid == request.auth.uid
+            && score().judgeEmail == request.auth.token.email.lower()
+            && score().judgeName is string
+            && score().rulesVersion is int
+            && score().rulesVersion >= 1
+            && score().rulesVersion
+              <= get(taskPath(score().taskId)).data.get('rulesVersion', 1)
+            && score().rules is map
+            && score().entries is map
+            && score().result.total is number
+            && score().status == 'submitted'
+            && score().submissionId is string
+            && score().submittedAt == request.time;
+        }
+
+        allow get: if hasJudgeRole() && scoreId.split('~')[0] == request.auth.uid;
+        // Each submission names the one it replaces, so an outdated device can't overwrite a newer
+        // one, not even with the second of two queued submissions.
+        allow create: if submits() && score().replaces == null;
+        allow update: if resource.data.status == 'submitted'
+          && submits()
+          && score().replaces == resource.data.submissionId;
+        // The same submission again: the device resends it when the server's answer was lost.
+        allow update: if submits()
+          && score().diff(resource.data).affectedKeys().hasOnly(['submittedAt']);
       }
     }
 

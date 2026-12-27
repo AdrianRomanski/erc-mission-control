@@ -8,6 +8,8 @@ import {
   FIXED_COLUMNS,
   type EditCells,
   type EditProblem,
+  RULE_CHANGES_SUBCOLLECTION,
+  type RuleDecision,
   SCHEDULE_SUBCOLLECTION,
   type StoredDocument,
   TASKS_SUBCOLLECTION,
@@ -18,7 +20,9 @@ import {
   fromStored,
   hasChanges,
   rowLabel,
+  scoringRules,
   toStoredSlot,
+  errorCode,
 } from '@erc-mission-control/data-access';
 import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
 import {
@@ -30,6 +34,7 @@ import {
   getDocFromServer,
   getDocsFromServer,
   runTransaction,
+  serverTimestamp,
 } from 'firebase/firestore';
 
 /** The current edition as it was at one revision. */
@@ -40,14 +45,20 @@ export interface LoadedEdition {
   revision: number;
   /** Task id to the version of its rules; 1 until they are changed for the first time. */
   rulesVersions: Record<string, number>;
+  /** Runs that have a score, so they can't be deleted. */
+  scoredRuns: string[];
   competition: Competition;
 }
+
+export const SCORED_RUN = 'This run already has a score';
 
 export type SaveResult =
   | { kind: 'saved'; edition: LoadedEdition }
   | { kind: 'problems'; edition: LoadedEdition; problems: EditProblem[] }
   /** Someone else changed the same row; `cells` is what is stored now, null when it was deleted. */
   | { kind: 'conflict'; edition: LoadedEdition; cells: EditCells | null }
+  /** The change affects points, and nobody said what happens to the scores already given. */
+  | { kind: 'undecided'; edition: LoadedEdition }
   | { kind: 'editionChanged' };
 
 export class SaveError extends Error {
@@ -61,7 +72,7 @@ export class SaveError extends Error {
   ) {
     super('saving the edit failed');
     this.name = 'SaveError';
-    this.code = codeOf(reason);
+    this.code = errorCode(reason) ?? '';
     this.maybeStored = maybeStored;
   }
 }
@@ -122,6 +133,7 @@ export class CompetitionEditGateway {
           rulesVersions: Object.fromEntries(
             tasks.map(({ id, data }) => [id, Number(data['rulesVersion'] ?? 1)]),
           ),
+          scoredRuns: runs.filter(({ data }) => data['hasScores'] === true).map(({ id }) => id),
           competition: fromStored({ teams, tasks, runs }),
         };
       }
@@ -134,12 +146,16 @@ export class CompetitionEditGateway {
   /**
    * Checks the edit against what is stored now and commits it, all or nothing. `opened` is the row
    * as the form opened it (null for a new one): if someone else changed that row since, nothing is
-   * written. Safe to call again after a lost answer. Throws a `SaveError`.
+   * written. `decision` says what happens to the scores already given when the edit affects points;
+   * `decidedBy` is the head judge's uid. Safe to call again after a lost answer. Throws a
+   * `SaveError`.
    */
   async save(
     editionId: string,
     edit: CompetitionEdit,
     opened: EditCells | null,
+    decidedBy: string,
+    decision: RuleDecision | null = null,
   ): Promise<SaveResult> {
     let expired = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -161,16 +177,19 @@ export class CompetitionEditGateway {
         if ('kind' in checked) {
           return checked;
         }
+        if (!decision && checked.changes.tasks.some(({ scoringChanged }) => scoringChanged)) {
+          return { kind: 'undecided', edition: latest };
+        }
         maybeStored = false;
         // The SDK repeats an unanswered commit itself, and then finds the edition 'moved'.
-        const outcome = await this.commit(latest, checked.changes, () => {
+        const outcome = await this.commit(latest, checked.changes, { decision, decidedBy }, () => {
           // Given up on and reported as not saved, so it must not be stored after all.
           if (expired) {
             throw new Error('saving took too long');
           }
           maybeStored = true;
         }).catch((error: unknown) => {
-          maybeStored &&= !REFUSED.includes(codeOf(error));
+          maybeStored &&= !REFUSED.includes(errorCode(error) ?? '');
           throw error;
         });
         if (outcome === 'saved') {
@@ -198,6 +217,7 @@ export class CompetitionEditGateway {
   private commit(
     { editionId, revision, rulesVersions }: LoadedEdition,
     changes: CompetitionChanges,
+    { decision, decidedBy }: { decision: RuleDecision | null; decidedBy: string },
     committing: () => void,
   ): Promise<'saved' | 'editionChanged' | 'moved'> {
     const edition = this.edition(editionId);
@@ -209,6 +229,13 @@ export class CompetitionEditGateway {
       if (revisionOf((await transaction.get(edition)).data()) !== revision) {
         return 'moved';
       }
+      // A judge's score marks its run without raising the revision.
+      for (const id of changes.runs.removed) {
+        const run = await transaction.get(doc(edition, SCHEDULE_SUBCOLLECTION, id));
+        if (run.data()?.['hasScores'] === true) {
+          return 'moved';
+        }
+      }
       transaction.update(edition, { revision: revision + 1 });
       write(
         transaction,
@@ -216,11 +243,21 @@ export class CompetitionEditGateway {
         changes.teams,
         ({ name, origin }) => ({ name, origin }),
       );
-      for (const { task, rulesChanged } of changes.tasks) {
+      for (const { task, rulesChanged, scoringChanged } of changes.tasks) {
         const { id, ...content } = task;
-        transaction.update(doc(edition, TASKS_SUBCOLLECTION, id), {
-          ...content,
-          ...(rulesChanged ? { rulesVersion: rulesVersions[id] + 1 } : {}),
+        const stored = doc(edition, TASKS_SUBCOLLECTION, id);
+        if (!rulesChanged) {
+          transaction.update(stored, content);
+          continue;
+        }
+        const { version, ...rules } = scoringRules(task, rulesVersions[id] + 1);
+        transaction.update(stored, { ...content, rulesVersion: version });
+        // Scores aren't touched: the answer is applied when one is read, also one that syncs later.
+        transaction.set(doc(stored, RULE_CHANGES_SUBCOLLECTION, String(version)), {
+          ...rules,
+          decision: scoringChanged ? decision : 'noEffect',
+          decidedAt: serverTimestamp(),
+          decidedBy,
         });
       }
       write(
@@ -233,10 +270,6 @@ export class CompetitionEditGateway {
       return 'saved';
     });
   }
-}
-
-function codeOf(error: unknown): string {
-  return typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
 }
 
 function revisionOf(edition: Record<string, unknown> | undefined): number {
@@ -277,6 +310,10 @@ function check(
   if (edit.action === 'remove') {
     if (!stored) {
       return { kind: 'saved', edition };
+    }
+    if (edit.target === 'schedule' && edition.scoredRuns.includes(edit.key)) {
+      const message = `${SCORED_RUN}, so it can't be deleted`;
+      return { kind: 'problems', edition, problems: [{ message, column: null, where: null }] };
     }
   } else if (edit.action === 'add' && stored) {
     // A run's id is random, so it can only be this form's own earlier attempt.

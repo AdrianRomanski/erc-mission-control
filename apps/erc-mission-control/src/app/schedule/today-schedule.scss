@@ -79,6 +79,15 @@ p {
   }
 }
 
+.today__score {
+  margin-top: var(--space-4);
+}
+
+.today__slot-score {
+  grid-column: 2;
+  margin-top: var(--space-2);
+}
+
 .today__list {
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -111,7 +120,7 @@ p {
 .today__time {
   display: flex;
   flex-direction: column;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
   font-variant-numeric: tabular-nums;
 }
 

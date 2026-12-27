@@ -42,7 +42,7 @@ export interface StoredSlot<T> {
 const MINUTE_MS = 60_000;
 
 /** Whether the judge with this email is assigned to the slot (case-insensitive). */
-export function isAssigned(slot: ScheduleSlot, email: string): boolean {
+export function isAssigned(slot: Pick<ScheduleSlot, 'judges'>, email: string): boolean {
   const wanted = email.trim().toLowerCase();
   return wanted !== '' && slot.judges.some((judge) => judge.email.toLowerCase() === wanted);
 }

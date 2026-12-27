@@ -21,7 +21,7 @@ import {
 export interface ScheduleSnapshot {
   slots: ScheduleSlot[];
   /** The edition the slots belong to; null when nothing is imported yet. */
-  editionId?: string | null;
+  editionId: string | null;
   /** True while the slots come from this device's offline cache, not yet confirmed by the server. */
   fromCache: boolean;
 }

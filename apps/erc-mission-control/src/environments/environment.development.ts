@@ -3,6 +3,7 @@ import { Environment } from './environment.model';
 /** `nx serve` (development build): the default local emulators from firebase.json. */
 export const environment: Environment = {
   syncProbe: false,
+  serviceWorker: false,
   firebase: {
     firebase: {
       projectId: 'demo-erc-mission-control',

@@ -48,7 +48,15 @@
       <dd data-testid="next-team-other-judge">{{ next.with || 'No other judge' }}</dd>
     </div>
   </dl>
-  } @else {
+  @if (editionId(); as editionId) {
+  <app-score-link
+    class="today__score"
+    prominent
+    [editionId]="editionId"
+    [runId]="next.slot.id"
+    [team]="next.slot.teamName"
+  />
+  } } @else {
   <p class="today__empty" data-testid="next-team-none">
     @if (hasOwnRuns()) { You have no more runs today. } @else { You have no runs today. }
   </p>
@@ -80,6 +88,14 @@
       </span>
       <span class="today__slot-task">{{ row.slot.taskName }}</span>
       <span class="today__slot-judges" data-testid="schedule-slot-judges">{{ row.judges }}</span>
+      @if (row.mine && editionId(); as editionId) {
+      <app-score-link
+        class="today__slot-score"
+        [editionId]="editionId"
+        [runId]="row.slot.id"
+        [team]="row.slot.teamName"
+      />
+      }
     </li>
     }
   </ol>

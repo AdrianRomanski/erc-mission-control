@@ -30,6 +30,8 @@ export default defineConfig({
     baseURL,
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
+    // page.route can't see requests that a service worker answers.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: isCI

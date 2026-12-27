@@ -1,7 +1,7 @@
 ---
 change_id: navigation-and-remaining-tasks-scoring
 title: Judges score navigation, maintenance, presentation and mass
-status: implementing
+status: impl_reviewed
 created: 2026-12-27
 updated: 2026-12-27
 archived_at: null

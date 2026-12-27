@@ -181,21 +181,21 @@ public, so no real row is committed. Every limit is tested on both sides.
 
 #### Automated
 
-- [ ] 1.1 Library tests pass, including refusals and a file without the new columns
+- [x] 1.1 Library tests pass, including refusals and a file without the new columns — ced953f
 
 ### Phase 2: Points
 
 #### Automated
 
-- [ ] 2.1 Library tests pass, with points worked out by hand as expected values
-- [ ] 2.2 Formulas equal the private score sheet in every row (owner's machine only)
+- [x] 2.1 Library tests pass, with points worked out by hand as expected values — ced953f
+- [x] 2.2 Formulas equal the private score sheet in every row (owner's machine only) — ced953f
 
 ### Phase 3: Screens
 
 #### Automated
 
-- [ ] 3.1 App unit tests and lint pass
-- [ ] 3.2 Screenshot gate passes, with only explained changes
+- [x] 3.1 App unit tests and lint pass — 4997eeb
+- [x] 3.2 Screenshot gate passes, with only explained changes — 6ff98cc
 
 #### Manual
 
@@ -205,7 +205,7 @@ public, so no real row is committed. Every limit is tested on both sides.
 
 #### Automated
 
-- [ ] 4.1 Offline e2e passes on both engines
+- [x] 4.1 Offline e2e passes on both engines — 6ff98cc
 
 ### Phase 5: Reviews and docs
 

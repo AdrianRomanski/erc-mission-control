@@ -169,7 +169,8 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** F-02, S-03, S-04, S-06, S-07, S-08, S-09, S-10, S-11, S-12, S-13, S-14
 - **Blockers:** —
 - **Unknowns:**
-  - Exact navigation, maintenance and presentation formulas and checklists from the current rulebook. — Owner: user. Block: no.
+  - Resolved 2026-12-27 for the last edition: the formulas come from its score sheet (`context/changes/navigation-and-remaining-tasks-scoring/research.md`). They are data in the import file, so the 2027 numbers need no code.
+  - What does the percentage beside each waypoint distance in the score sheet mean? No rule text explains it. Until then a judge changes the points. — Owner: user. Block: no.
 - **Risk:** Runs in parallel with S-04 (a capacity lever for separate agent runs). Presentation checklists test the "not slower than Excel" guardrail on a phone.
 - **Status:** in-progress
 

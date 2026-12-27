@@ -44,12 +44,12 @@ Rules only; no names or results were copied. Sheets `07A`, `07B`, `08`, `10` and
   each *started* half kilogram costs a point: 75.2 kg gives -1. The drone's penalty counts *full* half kilograms:
   5.3 kg gives 0. The waypoint rounds the points, and half a point goes up: 0.25 m gives 29.
 - **0 means different things.** A mass of 0 is "not weighed" and gives 0. A distance of 0 is a perfect waypoint and gives 30.
-- **The percentage beside each distance is in no rule text.** The sheet holds 0, 50, 80 and 100%, and 50% is common.
-  A waypoint that wasn't reached has 0%. What gives 50% or 80% isn't written down.
+- **The percentage beside each distance is in no rule text.** It isn't only 0 or 100%.
+  A waypoint that wasn't reached has 0%. What gives a value in between isn't written down.
 - "Back to start" (`O/NAV-030`, `O/NAV-040`) counts only if *at least one* waypoint was reached. `requires` means
   another rule at its *maximum*, so it can't say this.
 - Autonomy bonuses in Maintenance and all of Presentation are marks up to a maximum, which exist.
-- The sheets add a radio-frequency penalty to some teams' totals. It has no rule ID, and the import file has no item for it.
+- The sheets have a radio-frequency penalty. It has no rule ID, and the import file has no item for it.
 
 ### Import and stored data
 

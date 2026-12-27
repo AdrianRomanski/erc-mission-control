@@ -32,3 +32,10 @@ Security: no findings. The rules are unchanged, and the new text is escaped by A
 | F5 | Observation | A reading next to a weight of 0 gave no reason for its 0 points | Fixed: "No points: … is 0." |
 | F6 | Observation | Six cleanups: one number input instead of two, one list of rules in the form, fewer lookups, shorter tests | Fixed |
 | F7 | Observation | "The keyboard never goes behind the total" failed 5 times in 10 on `main` too, in WebKit | Fixed: the test waits for the scroll; 15 of 15 |
+
+## Second cleanup pass (2026-12-27, PR #26)
+
+Four reviewers, one each for reuse, simplification, efficiency and altitude. Nothing to change for efficiency.
+Fixed: number and list parsing shared in the import, one table of "what is missing" messages for each item type,
+flatter `entriesAfter` and comparison text, one display path for typed numbers. Skipped: one range check for
+both points and percentages, because it was longer than the two it replaced.

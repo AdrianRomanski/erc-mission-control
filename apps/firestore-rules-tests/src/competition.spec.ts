@@ -183,6 +183,8 @@ describe('reading editions', () => {
     const db = as(role);
     await Promise.all(documents.map((path) => assertSucceeds(getDoc(doc(db, path)))));
     await Promise.all(lists.map((path) => assertSucceeds(getDocs(collection(db, path)))));
+    // The rules open the pointer itself, not its collection.
+    await assertFails(getDocs(collection(db, 'config')));
   });
 
   it.each(OUTSIDERS)('denies %s every get and list', async (_, outsider) => {
@@ -252,7 +254,7 @@ describe('past editions', () => {
   });
 
   // The same writes succeed in the current edition ("lets only the head judge ...").
-  it.each(WRITES)('refuse to %s, also with the next revision', async (_, write) => {
+  it.each(WRITES)('refuse to %s, with the next revision', async (_, write) => {
     const db = as('headJudge');
     await assertFails(edit(db, (b) => write(b, db, PAST), 1, PAST));
   });
@@ -365,6 +367,14 @@ describe('editing the current edition', () => {
     const db = as('headJudge');
     await assertFails(edit(db, (b) => b.set(doc(db, `${path}/tasks/new`), TASK), 1, path));
     await assertFails(edit(db, (b) => b.delete(doc(db, `${path}/tasks/probing`)), 1, path));
+  });
+
+  it.each(NOT_HEAD_JUDGE)('cannot have a task added or deleted by %s', async (_, user) => {
+    const db = user.db();
+    for (const revision of [1, null]) {
+      await assertFails(edit(db, (b) => b.set(doc(db, `${LIVE}/tasks/new`), TASK), revision));
+      await assertFails(edit(db, (b) => b.delete(doc(db, `${LIVE}/tasks/probing`)), revision));
+    }
   });
 
   it('cannot give a run to another team or task', async () => {

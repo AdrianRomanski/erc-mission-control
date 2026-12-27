@@ -204,6 +204,13 @@ and a broken edit and a changed cache input in Phase 2. All scratch copies stay 
 The size tests add roughly 10 seconds locally, and more on the CI runner. If they come near 30 s in CI,
 raise that file's timeout; don't shrink the data.
 
+## Addendum (2026-12-27, from the implementation review)
+
+- Phase 1 says the judge roles can list the pointer. They can't, and needn't: the rules open only the
+  document `config/currentEdition`, so listing `config` is refused for everyone. The tests now say so.
+- Judges' edits are also tried without the next `revision`. With it, the edition's rule refuses the whole
+  batch and hides a gap in the rule for teams, tasks or runs.
+
 ## References
 
 - Research: `context/changes/testing-large-edits-and-access/research.md`

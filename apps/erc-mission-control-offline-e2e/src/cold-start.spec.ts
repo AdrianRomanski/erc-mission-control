@@ -1,11 +1,11 @@
 import { workspaceRoot } from '@nx/devkit';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
-import { VISUAL_TIMEZONE, seedCompetition, withFirestore } from './schedule-fixture';
-import { fillScore, freezeDay, signInAsJo, storedScores } from './score-steps';
+import { E2E_EDITION, VISUAL_TIMEZONE, seedCompetition, withFirestore } from './schedule-fixture';
+import { RUN_1, fillScore, freezeDay, signInAsJo, storedScores } from './score-steps';
 
 /**
  * The app opens and scores a run with no network at all. It has its own app server, which the test
@@ -53,10 +53,8 @@ test.afterEach(async () => {
   }
 });
 
-test('the app opens without a network, and a run never opened before is scored', async ({
-  page,
-  context,
-}) => {
+/** Signs in online and leaves every file and what scoring needs on the device. */
+async function prepareDevice(page: Page): Promise<void> {
   await freezeDay(page);
   await signInAsJo(page, origin);
   // Every file is on the device once the worker controls a page and its cache is filled.
@@ -64,6 +62,31 @@ test('the app opens without a network, and a run never opened before is scored',
   await page.reload();
   await expect(page.getByTestId('next-team-name')).toHaveText('Rover Team Alpha');
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+}
+
+test('the app opens the next morning, with an expired token and no network', async ({
+  page,
+  context,
+}) => {
+  await prepareDevice(page);
+  await stopServer();
+  await context.setOffline(true);
+  await page.close();
+
+  const reopened = await context.newPage();
+  // ID tokens last an hour of real time.
+  await reopened.clock.setFixedTime(new Date(Date.now() + 12 * 60 * 60_000));
+  await reopened.goto(`${origin}/score/${E2E_EDITION.id}/${RUN_1}`);
+  await fillScore(reopened);
+  await reopened.getByTestId('score-submit').click();
+  await expect(reopened.getByTestId('score-status')).toHaveText('Waiting to sync');
+});
+
+test('the app opens without a network, and a run never opened before is scored', async ({
+  page,
+  context,
+}) => {
+  await prepareDevice(page);
 
   await stopServer();
   await context.setOffline(true);

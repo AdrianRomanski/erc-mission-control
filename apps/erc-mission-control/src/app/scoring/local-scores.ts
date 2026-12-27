@@ -1,4 +1,12 @@
-import { DOCUMENT, DestroyRef, Injectable, type Signal, inject, signal } from '@angular/core';
+import {
+  DOCUMENT,
+  DestroyRef,
+  Injectable,
+  type Signal,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import type { ScoreEntries, ScoringRules } from '@erc-mission-control/data-access';
 
 const PREFIX = 'erc.score.';
@@ -52,18 +60,23 @@ function storageKey({ uid, editionId, runId }: ScoreKey): string {
 export class LocalScores {
   private readonly window = inject(DOCUMENT).defaultView;
   private readonly scores = signal<ReadonlyMap<string, LocalScore>>(this.readAll());
-  private readonly failedState = signal(false);
+  /** Keys the device refused to store; the only copy of those scores is on this page. */
+  private readonly unstored = signal<ReadonlySet<string>>(new Set());
   private askedToPersist = false;
 
-  /** The device refused to store the last change, so it lives only as long as this page. */
-  readonly failed: Signal<boolean> = this.failedState.asReadonly();
+  /** The device refused to store some entries, so they live only as long as this page. */
+  readonly failed: Signal<boolean> = computed(() => this.unstored().size > 0);
 
   constructor() {
     // Another tab of the app changed a score.
     const onStorage = ({ key }: StorageEvent) => {
-      if (key === null || key.startsWith(PREFIX)) {
-        this.scores.set(this.readAll());
+      if (key !== null && !key.startsWith(PREFIX)) {
+        return;
       }
+      const stored = this.readAll();
+      // What this page alone has must not give way to an older copy.
+      this.unstored().forEach((name) => stored.set(name, this.scores().get(name)!));
+      this.scores.set(stored);
     };
     this.window?.addEventListener('storage', onStorage);
     inject(DestroyRef).onDestroy(() => this.window?.removeEventListener('storage', onStorage));
@@ -83,13 +96,9 @@ export class LocalScores {
   save(score: LocalScore): void {
     const key = storageKey(keyOf(score));
     this.scores.update((scores) => new Map(scores).set(key, score));
-    try {
-      this.window!.localStorage.setItem(key, JSON.stringify(score));
-      this.failedState.set(false);
-    } catch (error) {
-      console.error('storing a score on this device failed', error);
-      this.failedState.set(true);
-    }
+    // Those that failed before may fit now.
+    const failed = [...new Set([...this.unstored(), key])].filter((name) => !this.write(name));
+    this.unstored.set(new Set(failed));
     if (!this.askedToPersist) {
       this.askedToPersist = true;
       // Asks the browser not to clear this app's data when the device runs out of space.
@@ -97,8 +106,19 @@ export class LocalScores {
     }
   }
 
+  private write(name: string): boolean {
+    try {
+      this.window!.localStorage.setItem(name, JSON.stringify(this.scores().get(name)));
+      return true;
+    } catch (error) {
+      console.error('storing a score on this device failed', error);
+      return false;
+    }
+  }
+
   remove(key: ScoreKey): void {
     const name = storageKey(key);
+    this.unstored.update((names) => new Set([...names].filter((other) => other !== name)));
     this.scores.update((scores) => new Map([...scores].filter(([k]) => k !== name)));
     try {
       this.window?.localStorage.removeItem(name);

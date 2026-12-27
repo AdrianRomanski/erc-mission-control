@@ -61,7 +61,11 @@ describe('ScoreGateway', () => {
 
   it('reports a score with where it is', () => {
     const seen: RemoteScore[] = [];
-    gateway().watchScore(KEY, (score) => seen.push(score));
+    gateway().watchScore(
+      KEY,
+      (score) => seen.push(score),
+      () => undefined,
+    );
     const next = listeners.get('editions/e1/scores/u1~r1')!;
     next(snapshot('u1~r1', null, true));
     next(snapshot('u1~r1', { submissionId: 's' }, true, true));

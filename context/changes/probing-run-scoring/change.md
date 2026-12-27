@@ -1,7 +1,7 @@
 ---
 change_id: probing-run-scoring
 title: Probing run scoring with calculated points and required feedback
-status: implementing
+status: implemented
 created: 2026-12-22
 updated: 2026-12-27
 archived_at: null

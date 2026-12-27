@@ -5,12 +5,12 @@ import { AuthSession } from './auth-session';
 
 export const SIGN_OUT_CONFIRMATION = "Sign out of this device? You'll need to sign in again.";
 
-/** For a judge with scores that the jury doesn't have: they sync only while the judge is signed in. */
+/** For a judge with scores that the jury doesn't have: nothing is sent while the judge is signed out. */
 export function unsentConfirmation(count: number): string {
   const scores = count === 1 ? '1 score has' : `${count} scores have`;
   return (
-    `${scores} not reached the jury yet. They stay on this device, but are sent only after you ` +
-    'sign in here again, which needs a connection. Sign out anyway?'
+    `${scores} not reached the jury yet. They stay on this device; sign in here again, with a ` +
+    'connection, to send them. Sign out anyway?'
   );
 }
 

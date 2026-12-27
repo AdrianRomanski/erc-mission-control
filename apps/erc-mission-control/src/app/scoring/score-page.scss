@@ -71,6 +71,10 @@ h1 {
   }
 }
 
+.score__discard {
+  align-self: flex-start;
+}
+
 .score__bar {
   position: sticky;
   bottom: 0;

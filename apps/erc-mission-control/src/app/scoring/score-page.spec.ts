@@ -8,6 +8,7 @@ import {
   scoringRules,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
+import { CONFIRM } from '../auth/sign-out';
 import { LocalScores, type ScoreKey } from './local-scores';
 import { type RemoteScore, type RunSheet, ScoreGateway } from './score-gateway';
 import { ScorePage } from './score-page';
@@ -73,6 +74,8 @@ describe('ScorePage', () => {
   let sheet: (sheet: RunSheet) => void;
   let remote: (score: RemoteScore) => void;
   let refuse: (error: unknown) => void;
+  let endListener: (code: string) => void;
+  const confirm = vi.fn<() => boolean>();
   let ids: number;
   const submit = vi.fn<(key: ScoreKey, score: StoredScore) => Promise<void>>();
 
@@ -80,6 +83,7 @@ describe('ScorePage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: CONFIRM, useValue: confirm },
         {
           provide: AuthSession,
           useValue: { user: signal({ uid: 'u1', email: 'Jo.Judge@example.test', role: 'judge' }) },
@@ -88,8 +92,9 @@ describe('ScorePage', () => {
           provide: ScoreGateway,
           useValue: {
             newSubmissionId: () => `s${++ids}`,
-            watchScore: (_: ScoreKey, next: typeof remote) => {
+            watchScore: (_: ScoreKey, next: typeof remote, error: typeof endListener) => {
               remote = next;
+              endListener = error;
               next(stored);
               return () => undefined;
             },
@@ -147,6 +152,7 @@ describe('ScorePage', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    confirm.mockReset().mockReturnValue(true);
     ids = 0;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     submit.mockReset().mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
@@ -236,10 +242,89 @@ describe('ScorePage', () => {
     await settle();
 
     expect(text('score-status')).toBe('Not accepted');
-    expect(text('score-refused')).toContain("the jury doesn't have it");
+    expect(text('score-refused')).toContain("The jury doesn't have this score");
     expect(text('score-total')).toBe('Total: 140 pts');
     await click(get('score-submit'));
     expect(last()).toMatchObject({ submissionId: 's2', replaces: null });
+  });
+
+  it('says that nothing is on its way when the device could not queue the score', async () => {
+    const { get, text, fill, click, settle } = await render({}, { ...NONE, fromCache: true });
+    await fill();
+    await click(get('score-submit'));
+    refuse({ code: 'unavailable' });
+    await vi.waitFor(async () => {
+      await settle();
+      expect(get('score-not-queued')).not.toBeNull();
+    });
+    expect(text('score-status')).toBe('Not submitted yet');
+    await click(get('score-submit'));
+    expect(text('score-status')).toBe('Waiting to sync');
+    expect(last()).toMatchObject({ submissionId: 's2', replaces: null });
+  });
+
+  it('says that a score is refused when the judge may not even read it any more', async () => {
+    const { get, text, fill, click, answer, settle } = await render();
+    await fill();
+    await click(get('score-submit'));
+    await answer(held(last(), true));
+    endListener('permission-denied');
+    refuse({ code: 'permission-denied' });
+    await vi.waitFor(async () => {
+      await settle();
+      expect(text('score-status')).toBe('Not accepted');
+    });
+  });
+
+  it('discards an accidental change to a sent score, after asking', async () => {
+    const { get, text, item, fill, click, answer } = await render();
+    await fill();
+    await click(get('score-submit'));
+    await answer(held(last()));
+    expect(get('score-discard')).toBeNull();
+    await click(item(CONTACT, '[data-step="more"]'));
+    confirm.mockReturnValueOnce(false);
+    await click(get('score-discard'));
+    expect(text('score-total')).toBe('Total: 120 pts');
+    await click(get('score-discard'));
+    expect(text('score-total')).toBe('Total: 140 pts');
+    expect(text('score-status')).toBe('Sent to the jury');
+    expect(TestBed.inject(LocalScores).unsent('u1')).toEqual([]);
+  });
+
+  it('keeps a submission on its way when a later change is discarded', async () => {
+    const { get, text, item, fill, click, answer } = await render();
+    await fill();
+    await click(get('score-submit'));
+    await answer(held(last(), true));
+    await click(item(CONTACT, '[data-step="more"]'));
+    await click(get('score-discard'));
+    expect(text('score-status')).toBe('Waiting to sync');
+    refuse({ code: 'permission-denied' });
+    await answer(NONE);
+    expect(text('score-status')).toBe('Not accepted');
+    expect(text('score-total')).toBe('Total: 140 pts');
+  });
+
+  it('does not read an emptied time as a run of no time', async () => {
+    const { get, text, fill, type, click } = await render();
+    await fill();
+    await type(get('score-minutes'), '');
+    await click(get('score-submit'));
+    expect(submit).not.toHaveBeenCalled();
+    expect(text('score-problems')).toBe('1 thing is missing.');
+  });
+
+  it('takes a time in seconds alone, and refuses one next to minutes', async () => {
+    const { get, text, fill, type } = await render();
+    await fill();
+    await type(get('score-minutes'), '');
+    await type(get('score-seconds'), '495');
+    expect(get('score-seconds')!.value).toBe('495');
+    expect(text('score-total')).toBe('Total: 126 pts');
+    await type(get('score-minutes'), '8');
+    expect(text('score-total')).toBe('Total: 140 pts');
+    expect(TestBed.inject(LocalScores).get(KEY)?.entries.seconds).toBeNull();
   });
 
   it('says that a refusal arrived even when Firestore never showed the write', async () => {

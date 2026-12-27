@@ -71,6 +71,34 @@ describe('LocalScores', () => {
     expect(scores.failed()).toBe(false);
   });
 
+  it('keeps warning, and keeps the entries, until that score itself is stored', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const scores = fresh();
+    const setItem = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key.endsWith('r1')) {
+        throw new Error('QuotaExceededError');
+      }
+      setItem.call(this, key, value);
+    });
+    scores.save(score());
+    scores.save(score({}, 'r2'));
+    expect(scores.failed()).toBe(true);
+    // Another tab changes the other score.
+    window.dispatchEvent(new StorageEvent('storage', { key: 'erc.score.u1.e1.r2' }));
+    expect(scores.get(keyOf(score()))).toEqual(score());
+
+    // Room again: the next save of any score stores this one too.
+    full.mockRestore();
+    scores.save(score({}, 'r2'));
+    expect(scores.failed()).toBe(false);
+    expect(fresh().unsent('u1')).toHaveLength(2);
+  });
+
   it('skips a damaged entry and keeps the others', () => {
     fresh().save(score());
     localStorage.setItem('erc.score.u1.e1.bad', '{"uid":"u1"}');

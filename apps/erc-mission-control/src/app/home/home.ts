@@ -8,6 +8,7 @@ import { ScoreGateway } from '../scoring/score-gateway';
 import { UnsentScores } from '../scoring/unsent-scores';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';
+import { UpdateNotice } from './app-update';
 
 /**
  * Role-aware home: the judge's day (next team and schedule) for every role, then a role section
@@ -15,7 +16,7 @@ import { Page } from '../ui/page';
  */
 @Component({
   selector: 'app-home',
-  imports: [Button, Page, RouterLink, TodaySchedule, UnsentScores],
+  imports: [Button, Page, RouterLink, TodaySchedule, UnsentScores, UpdateNotice],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

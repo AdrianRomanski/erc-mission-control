@@ -62,7 +62,11 @@ export class ScoreGateway {
     return doc(collection(this.firestore, EDITIONS_COLLECTION)).id;
   }
 
-  watchScore(key: ScoreKey, next: (score: RemoteScore) => void): Stop {
+  watchScore(
+    key: ScoreKey,
+    next: (score: RemoteScore) => void,
+    error: (code: string) => void,
+  ): Stop {
     return onSnapshot(
       this.scoreRef(key),
       WITH_METADATA,
@@ -72,8 +76,7 @@ export class ScoreGateway {
           pending: snapshot.metadata.hasPendingWrites,
           fromCache: snapshot.metadata.fromCache,
         }),
-      // Without an answer the score stays "waiting", which is what this device knows.
-      (error) => console.error('score listener failed', error.code),
+      (reason) => error(reason.code),
     );
   }
 

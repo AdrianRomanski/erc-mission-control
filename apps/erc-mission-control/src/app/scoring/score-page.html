@@ -48,8 +48,12 @@
   </div>
   } @else if (status() === 'refused') {
   <p class="score__alert" role="alert" data-testid="score-refused">
-    The server didn't accept this score, so the jury doesn't have it. It is still on this device.
-    Send it again, or tell the task main judge.
+    The jury doesn't have this score. It is still on this device. Send it again, or tell the task
+    main judge.
+  </p>
+  } @if (notQueued()) {
+  <p class="score__alert" role="alert" data-testid="score-not-queued">
+    This device couldn't send the score. It is still here. Submit it again.
   </p>
   }
 
@@ -57,28 +61,28 @@
     @if (timed()) {
     <fieldset class="score__time">
       <legend>How long did the run take?</legend>
-      <div appField #time="appField" [name]="id + '-time'" [error]="timeError()">
+      <div appField #timeField="appField" [name]="id + '-time'" [error]="timeError()">
         <div class="score__time-parts">
           <input
             appNumberInput
             [id]="id + '-minutes'"
             data-testid="score-minutes"
             [max]="999"
-            [value]="minutes()"
+            [value]="time().minutes"
             [disabled]="!!blocked()"
             [attr.aria-invalid]="!!timeError() || null"
-            [attr.aria-describedby]="time.describedBy()"
-            (valueChange)="enterTime($event, seconds())"
+            [attr.aria-describedby]="timeField.describedBy()"
+            (valueChange)="enterTime({ minutes: $event })"
           />
           <label [for]="id + '-minutes'">min</label>
           <input
             appNumberInput
             [id]="id + '-seconds'"
             data-testid="score-seconds"
-            [max]="59"
-            [value]="seconds()"
+            [max]="9999"
+            [value]="time().seconds"
             [disabled]="!!blocked()"
-            (valueChange)="enterTime(minutes(), $event)"
+            (valueChange)="enterTime({ seconds: $event })"
           />
           <label [for]="id + '-seconds'">s</label>
         </div>
@@ -125,6 +129,17 @@
     <p class="score__problems" role="alert" data-testid="score-problems">
       {{ problems().length === 1 ? '1 thing is' : problems().length + ' things are' }} missing.
     </p>
+    } @if (canDiscard()) {
+    <button
+      appButton
+      variant="quiet"
+      type="button"
+      class="score__discard"
+      data-testid="score-discard"
+      (click)="discard()"
+    >
+      Discard what I entered
+    </button>
     }
   </form>
   } @else { @switch (nothing()) { @case ('failed') {

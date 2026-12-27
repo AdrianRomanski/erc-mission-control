@@ -34,6 +34,12 @@ describe('scoreStatus', () => {
   ] as const)('is %s', (status, device, server, sending) => {
     expect(scoreStatus(device, server, sending)).toBe(status);
   });
+
+  it('is refused when the server said so, unless it has the score after all', () => {
+    expect(scoreStatus(submitted(), null, null, 'mine')).toBe('refused');
+    expect(scoreStatus(submitted(), remote('mine'), null, 'mine')).toBe('sent');
+    expect(scoreStatus(submitted(), null, null, 'earlier')).toBe('waiting');
+  });
 });
 
 describe('isConflict', () => {

@@ -23,12 +23,14 @@ export const STATUS_LABELS: Record<ScoreStatus, string> = {
 
 /**
  * Compares what this device submitted with what Firestore shows. `sending` is a submission handed to
- * Firestore on this page, whose first snapshot may still be on its way.
+ * Firestore on this page, whose first snapshot may still be on its way. `refused` is one that the
+ * server refused, for when it doesn't let the judge read the score either.
  */
 export function scoreStatus(
   local: LocalScore | null,
   remote: RemoteScore | null,
   sending: string | null = null,
+  refused: string | null = null,
 ): ScoreStatus {
   if (!local) {
     return !remote?.score ? 'none' : remote.pending ? 'waiting' : 'sent';
@@ -43,6 +45,9 @@ export function scoreStatus(
   }
   if (confirmed) {
     return 'sent';
+  }
+  if (refused === id) {
+    return 'refused';
   }
   // Only the server can say that it doesn't have it.
   return sending !== id && remote && !remote.fromCache ? 'refused' : 'waiting';

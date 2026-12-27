@@ -15,6 +15,12 @@ import { ScoreLink } from './score-link';
     @if (scores().length > 0) {
       <section aria-labelledby="unsent-heading" data-testid="unsent-scores">
         <h2 id="unsent-heading">Not with the jury yet</h2>
+        @if (storageFailed()) {
+          <p role="alert" class="unsent__alert" data-testid="unsent-storage">
+            This device can't store your entries. Don't close or reload this page until they are
+            sent.
+          </p>
+        }
         <ul>
           @for (score of scores(); track score.editionId + score.run.id) {
             <li data-testid="unsent-score">
@@ -39,6 +45,7 @@ export class UnsentScores {
   private readonly session = inject(AuthSession);
   private readonly locals = inject(LocalScores);
 
+  protected readonly storageFailed = this.locals.failed;
   protected readonly scores = computed(() => {
     const uid = this.session.user()?.uid;
     return uid ? this.locals.unsent(uid) : [];

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -26,6 +27,7 @@ import {
   scoringRules,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
+import { CONFIRM } from '../auth/sign-out';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { NumberInput } from '../ui/number-input';
@@ -38,8 +40,30 @@ import { injectScore } from './score-watch';
 
 /** How long the run may be missing from an offline device before the page says so. */
 export const WAITING_DELAY_MS = 3_000;
+export const DISCARD_CONFIRMATION =
+  "Discard what you entered on this device? The jury doesn't have it, and it can't be brought back.";
 
 let pages = 0;
+
+interface TimeParts {
+  minutes: number | null;
+  seconds: number | null;
+}
+
+/** Null while it can't be a run's time: only a few seconds, or more than 59 next to minutes. */
+function totalSeconds({ minutes, seconds }: TimeParts): number | null {
+  if (minutes === null) {
+    // A stopwatch may show only seconds, e.g. 495.
+    return seconds !== null && seconds > 59 ? seconds : null;
+  }
+  return (seconds ?? 0) > 59 ? null : minutes * 60 + (seconds ?? 0);
+}
+
+/** Whether the server answered no, rather than this device failing to queue the write. */
+function isRefusal(error: unknown): boolean {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
+  return typeof code === 'string' && code !== 'unavailable' && code !== 'unknown';
+}
 
 /** What the judge sees and edits: their own copy, else the stored score, else a blank one. */
 interface View {
@@ -63,6 +87,7 @@ export class ScorePage {
   private readonly locals = inject(LocalScores);
   private readonly session = inject(AuthSession);
   private readonly injector = inject(Injector);
+  private readonly confirm = inject(CONFIRM);
 
   /** Prefixes every id, so that the kitchen sink can show several of these pages. */
   protected readonly id = `score-${++pages}`;
@@ -205,8 +230,24 @@ export class ScorePage {
       };
     });
   });
-  protected readonly minutes = computed(() => part(this.view(), (s) => Math.floor(s / 60)));
-  protected readonly seconds = computed(() => part(this.view(), (s) => s % 60));
+  /** The two time fields as typed. Kept apart from the stored total, or an emptied one reads as 0. */
+  protected readonly time = linkedSignal({
+    source: () => this.view()?.entries.seconds ?? null,
+    computation: (total: number | null, previous?: { value: TimeParts }): TimeParts =>
+      previous && totalSeconds(previous.value) === total
+        ? previous.value
+        : total === null
+          ? { minutes: null, seconds: null }
+          : { minutes: Math.floor(total / 60), seconds: total % 60 },
+  });
+  /** The device couldn't even queue the last submission. */
+  protected readonly notQueued = signal(false);
+  /** Offered while this device has something that the jury doesn't. */
+  protected readonly canDiscard = computed(
+    () =>
+      ['draft', 'changed', 'refused'].includes(this.status()) &&
+      (!this.conflict() || !!this.blocked()),
+  );
   protected readonly canSubmit = computed(() => {
     const status = this.status();
     return !this.blocked() && !this.conflict() && status !== 'waiting' && status !== 'sent';
@@ -251,9 +292,10 @@ export class ScorePage {
     this.attempt.update((n) => n + 1);
   }
 
-  protected enterTime(minutes: number | null, seconds: number | null): void {
-    const both = minutes === null && seconds === null;
-    this.edit({ seconds: both ? null : (minutes ?? 0) * 60 + (seconds ?? 0) });
+  protected enterTime(change: Partial<TimeParts>): void {
+    const time = { ...this.time(), ...change };
+    this.time.set(time);
+    this.edit({ seconds: totalSeconds(time) });
   }
 
   protected enterItem(entry: ItemEntry): void {
@@ -335,6 +377,7 @@ export class ScorePage {
       submissionId,
       replaces,
     };
+    const before = this.base();
     // The device copy comes first: Firestore forgets a write the server refuses.
     this.locals.save({
       uid: key.uid,
@@ -349,10 +392,18 @@ export class ScorePage {
     });
     this.watched.setSending(submissionId);
     this.checked.set(false);
+    this.notQueued.set(false);
     this.gateway.submit(key, score).catch((error: unknown) => {
       console.error('the score was not accepted', error);
-      // From here on the stored score decides, not this promise: see scoreStatus.
-      this.watched.setSending(null);
+      const local = this.locals.get(key);
+      if (!isRefusal(error) && local?.submission?.id === submissionId) {
+        // It never left Firestore's queue on this device, so nothing is on its way.
+        this.locals.save({ ...local, ...before, changed: true });
+        this.watched.setSending(null);
+        this.notQueued.set(true);
+      } else {
+        this.watched.setRefused(submissionId);
+      }
     });
   }
 
@@ -371,6 +422,22 @@ export class ScorePage {
     if (local && stored) {
       this.locals.save({ ...local, changed: true, basedOn: stored.submissionId, submission: null });
     }
+  }
+
+  protected discard(): void {
+    const [key, local, remote] = [this.key(), this.local(), this.watched.remote()];
+    if (!key || !local || !this.confirm(DISCARD_CONFIRMATION)) {
+      return;
+    }
+    if (remote?.score && remote.pending && local.submission) {
+      // The earlier submission is still on its way; this copy is needed if it's refused.
+      const { rulesVersion: version, rules, entries } = remote.score;
+      this.locals.save({ ...local, rules: { version, ...rules }, entries, changed: false });
+    } else {
+      this.locals.remove(key);
+    }
+    this.checked.set(false);
+    this.notQueued.set(false);
   }
 
   protected useStored(): void {
@@ -393,9 +460,4 @@ export class ScorePage {
       { injector: this.injector },
     );
   }
-}
-
-function part(view: View | null, of: (seconds: number) => number): number | null {
-  const seconds = view?.entries.seconds ?? null;
-  return seconds === null ? null : of(seconds);
 }

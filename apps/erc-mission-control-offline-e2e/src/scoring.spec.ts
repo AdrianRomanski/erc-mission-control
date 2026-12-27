@@ -99,3 +99,39 @@ test('a score the server refuses stays on the device, and home says so', async (
   await unsent.getByTestId('score-link').click();
   await expect(page.getByTestId('score-total')).toHaveText('Total: 72 pts');
 });
+
+test('two devices of one judge: the later one asks, and never overwrites', async ({
+  page,
+  browser,
+}) => {
+  await page.route(EMULATOR_ROUTE, (route) => route.abort());
+  await page.getByTestId('next-team').getByTestId('score-link').click();
+  await fillScore(page);
+  await page.getByTestId('score-submit').click();
+  // A second submission in the queue must not slip past the first one's refusal.
+  await page.getByTestId('score-minutes').fill('7');
+  await page.getByTestId('score-submit').click();
+  await expect(page.getByTestId('score-status')).toHaveText('Waiting to sync');
+
+  const context = await browser.newContext({ timezoneId: VISUAL_TIMEZONE });
+  const other = await context.newPage();
+  await freezeDay(other);
+  await signInAsJo(other);
+  await other.getByTestId('next-team').getByTestId('score-link').click();
+  await fillScore(other);
+  await other.getByTestId('score-submit').click();
+  await expect(other.getByTestId('score-status')).toHaveText('Sent to the jury');
+
+  await page.unroute(EMULATOR_ROUTE);
+  await expect(page.getByTestId('score-conflict')).toContainText(
+    'another device: 72 pts. This device has 80 pts.',
+    { timeout: 30_000 },
+  );
+  expect((await storedScores())[0]['result'].total).toBe(72);
+
+  await page.getByTestId('score-keep-mine').click();
+  await page.getByTestId('score-submit').click();
+  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury');
+  await expect(other.getByTestId('score-total')).toHaveText('Total: 80 pts');
+  await context.close();
+});

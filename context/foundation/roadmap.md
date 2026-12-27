@@ -131,7 +131,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - What are the measurable acceptance criteria for US-01 (PRD Open Question 5)? — Owner: user. Block: no.
-  - What are the exact Probing (`O/PRB-*`) formulas from the current rulebook? — Owner: user. Block: no.
+  - Resolved 2026-12-27 for the last edition: the Probing (`O/PRB-*`) formulas come from its score sheet. Points and limits are imported; only the way they add up is in the code. The owner checks it against the 2027 rules.
 - **Risk:** The seeded fixture (Probing rules with formulas, one team, one judge assignment) stands in until S-08. Proves the product on one task before multiplying it across eight. The risk is that offline sync or the formula engine is wrong; F-01 is what catches it.
 - **Status:** in-progress
 
@@ -246,6 +246,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-04, S-05, S-06, S-07, S-08, S-09, S-10
 - **Blockers:** —
 - **Unknowns:**
+  - A score carries its own rules, points and total, written by the judge's device; the security rules check who writes it, not the numbers. Approval must recalculate from the entries and compare the rules with the task (version 1) or `ruleChanges/{version}`. — Owner: `/10x-plan`. Block: yes.
   - What happens when a judge's offline submission syncs after the main judge has already approved? (see Open Roadmap Question 2) — Owner: user. Block: no.
 - **Risk:** Approval locks submissions for normal judges, which is the first privileged state change. Bulk approval keeps the main judge from becoming a bottleneck.
 - **Status:** proposed

@@ -6,6 +6,7 @@ import {
   type ScoreEntries,
   type ScoringRules,
   effectiveScore,
+  entriesAfter,
   pointsRange,
   rulesAfter,
   sameScoring,
@@ -257,6 +258,38 @@ describe('rule changes', () => {
     expect(worth(withPoints(30, 2, 'keep'), withPoints(10, 3, 'recalculate'))).toBe(110);
   });
 
+  it('recalculate only what that change changed, so an earlier "keep" stands', () => {
+    const contact = (change: RuleChange): RuleChange => ({
+      ...change,
+      items: change.items.map((item) =>
+        item.ruleId === CONTACT ? { ...item, points: -30 } : item,
+      ),
+    });
+    const once = { ...score, entries: entries(300, { ...FULL, [CONTACT]: 1 }) };
+    const changes = [withPoints(30, 2, 'keep'), contact(withPoints(30, 3, 'recalculate'))];
+    const after = effectiveScore(once, changes);
+    // 3 probes stay at 40 each; only the contact costs 30 instead of 20.
+    expect(after.result.total).toBe(170);
+
+    // Sent again under these rules, it follows the next change the same way.
+    const next = contact(withPoints(30, 4, 'noEffect'));
+    const { version, ...rules } = after.rules;
+    const again = { rulesVersion: version, rules, entries: once.entries, result: after.result };
+    expect(version).toBe(3);
+    expect(effectiveScore(again, [...changes, next]).result.total).toBe(170);
+  });
+
+  it('keep an item whose deletion was answered with "keep"', () => {
+    const without = (version: number, decision: RuleChange['decision'], points = 40) => {
+      const change = withPoints(points, version, decision);
+      return { ...change, items: change.items.filter(({ ruleId }) => ruleId !== CONTACT) };
+    };
+    const once = { ...score, entries: entries(300, { ...FULL, [CONTACT]: 1 }) };
+    const total = (...changes: RuleChange[]) => effectiveScore(once, changes).result.total;
+    expect(total(without(2, 'recalculate'))).toBe(200);
+    expect(total(without(2, 'keep'), without(3, 'recalculate', 30))).toBe(150);
+  });
+
   it('never apply to a score given under later rules', () => {
     const later = { ...score, rulesVersion: 2 };
     const changes = [withPoints(30, 2, 'recalculate')];
@@ -286,6 +319,18 @@ describe('rule changes', () => {
     };
     // 3 probes were worth 120 and the new maximum is 100; not 3 points.
     expect(effectiveScore(score, [manual]).result.items[0].points).toBe(100);
+  });
+
+  it('leave an item nobody measured yet open when its type changes', () => {
+    const counted: ScoringRules = {
+      ...RULES,
+      version: 2,
+      items: RULES.items.map((item) =>
+        item.ruleId === FIND ? { ...item, type: 'manual', maxCount: null } : item,
+      ),
+    };
+    const draft = entries(null, { [FIND]: { value: null, override: null, feedback: 'later' } });
+    expect(entriesAfter(draft, RULES, counted)).toEqual(draft);
   });
 
   it('do not change the answers they were given', () => {

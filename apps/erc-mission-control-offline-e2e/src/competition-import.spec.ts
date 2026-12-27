@@ -115,7 +115,7 @@ test('the template downloads, and importing it empty explains what is missing', 
 
 test('a judge cannot open the import', async ({ page }) => {
   await signIn(page, JUDGES.jo.email);
-  await expect(page.getByTestId('home-section-judge')).toBeVisible();
+  await expect(page.getByTestId('home-role')).toHaveText('Judge');
   await expect(page.getByTestId('open-import')).toHaveCount(0);
 
   await page.goto('/competition/import');

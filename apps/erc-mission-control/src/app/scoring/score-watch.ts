@@ -9,6 +9,8 @@ export interface WatchedScore {
   status: Signal<ScoreStatus>;
   /** Set it when a submission is handed to Firestore; it clears itself. */
   setSending(submissionId: string | null): void;
+  /** Set it when the server refused a submission. */
+  setRefused(submissionId: string): void;
 }
 
 /** Follows one score on this device and on the server. Call it in an injection context. */
@@ -17,6 +19,10 @@ export function injectScore(key: () => ScoreKey | null): WatchedScore {
   const locals = inject(LocalScores);
   const remote = signal<RemoteScore | null>(null);
   const sending = signal<string | null>(null);
+  const refused = signal<string | null>(null);
+  /** Bumped to listen again: Firestore ends a listener after an error. */
+  const attempt = signal(0);
+  let ended = false;
   const stableKey = computed(key, {
     equal: (a, b) => a?.uid === b?.uid && a?.editionId === b?.editionId && a?.runId === b?.runId,
   });
@@ -25,13 +31,33 @@ export function injectScore(key: () => ScoreKey | null): WatchedScore {
     return current && locals.get(current);
   });
 
+  // Another run: what was sent for the last one says nothing about it.
+  effect(() => {
+    stableKey();
+    sending.set(null);
+    refused.set(null);
+  });
   effect((onCleanup) => {
     const current = stableKey();
-    remote.set(null);
-    sending.set(null);
+    attempt();
     if (current) {
-      onCleanup(gateway.watchScore(current, (score) => remote.set(score)));
+      ended = false;
+      const stop = gateway.watchScore(
+        current,
+        (score) => remote.set(score),
+        (code) => {
+          console.error('score listener failed', code);
+          ended = true;
+          remote.set(null);
+          // A server that won't show the judge their score doesn't take it either.
+          if (code === 'permission-denied') {
+            refused.set(untracked(local)?.submission?.id ?? null);
+          }
+        },
+      );
+      onCleanup(stop);
     }
+    onCleanup(() => remote.set(null));
   });
 
   // Remembered, so the score still counts as sent when the server can't be asked.
@@ -54,7 +80,16 @@ export function injectScore(key: () => ScoreKey | null): WatchedScore {
   return {
     local,
     remote,
-    status: computed(() => scoreStatus(local(), remote(), sending())),
-    setSending: (id) => sending.set(id),
+    status: computed(() => scoreStatus(local(), remote(), sending(), refused())),
+    setSending: (id) => {
+      sending.set(id);
+      if (ended && id) {
+        attempt.update((n) => n + 1);
+      }
+    },
+    setRefused: (id) => {
+      sending.set(null);
+      refused.set(id);
+    },
   };
 }

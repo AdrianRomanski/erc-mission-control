@@ -241,19 +241,58 @@ export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): Score
   return problems;
 }
 
+function sameItem(a: ScoringItem | undefined, b: ScoringItem | undefined): boolean {
+  const content = (item: ScoringItem | undefined) =>
+    item && [item.title, item.type, item.points, item.maxCount, item.requires];
+  return JSON.stringify(content(a)) === JSON.stringify(content(b));
+}
+
+function sameSteps(a: readonly TimeDeduction[], b: readonly TimeDeduction[]): boolean {
+  const content = (steps: readonly TimeDeduction[]) =>
+    JSON.stringify(steps.map(({ afterSeconds, percent }) => [afterSeconds, percent]));
+  return content(a) === content(b);
+}
+
 /**
  * The rules that apply to a score given under `rules`, after the head judge's answers to later
  * changes, in version order. A change without an answer keeps the score as it is.
+ *
+ * Each change holds the whole task as it was then. Only what that change changed is applied, or
+ * recalculating for one item would undo an earlier "keep" for another.
  */
 export function rulesAfter(rules: ScoringRules, changes: readonly RuleChange[]): ScoringRules {
-  return changes
+  const find = (items: readonly ScoringItem[], ruleId: string) =>
+    items.find((item) => item.ruleId === ruleId);
+  // The rules may already mix versions, so what the task was then comes first.
+  let before: ScoringRules = changes.find(({ version }) => version === rules.version) ?? rules;
+  let current = rules;
+  const later = changes
     .filter(({ version }) => version > rules.version)
-    .sort((a, b) => a.version - b.version)
-    .reduce(
-      (current, { decision, version, timeDeductions, items }) =>
-        decision === 'recalculate' ? { version, timeDeductions, items } : current,
-      rules,
-    );
+    .sort((a, b) => a.version - b.version);
+  for (const change of later) {
+    if (change.decision === 'recalculate') {
+      const kept = current;
+      const previous = before;
+      current = {
+        version: change.version,
+        timeDeductions: sameSteps(previous.timeDeductions, change.timeDeductions)
+          ? kept.timeDeductions
+          : change.timeDeductions,
+        items: change.items.flatMap((item) =>
+          sameItem(find(previous.items, item.ruleId), item)
+            ? (find(kept.items, item.ruleId) ?? [])
+            : item,
+        ),
+      };
+      // Deleted by a change that was answered with "keep".
+      const gone = kept.items.filter(
+        ({ ruleId }) => !find(previous.items, ruleId) && !find(change.items, ruleId),
+      );
+      current.items.push(...gone);
+    }
+    before = change;
+  }
+  return current;
 }
 
 /**
@@ -274,6 +313,7 @@ export function entriesAfter(
   return {
     ...entries,
     items: entries.items.map((entry) =>
+      (entry.value !== null || entry.override !== null) &&
       changed.some(({ ruleId }) => ruleId === entry.ruleId)
         ? {
             ...entry,

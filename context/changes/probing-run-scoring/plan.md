@@ -65,6 +65,8 @@ Made while planning, because the owner asked not to be questioned:
   whatever the write's promise said.
 - **Editing after a rule change** uses the rules that apply to the score after the answers, not the live
   task, so sending it again can't undo "keep".
+- **"Recalculate" applies only what that change changed**, so it can't undo an earlier "keep".
+- **A judge can discard** what the jury doesn't have, after a question.
 - **An item that changed its type** keeps its points when scores are recalculated.
 - **Home keeps the edition's tasks and the judge's runs of all days on the device**, so a run never opened
   before can be scored offline. It also lists every score that hasn't reached the jury, also from another
@@ -238,8 +240,8 @@ include a refused write, not only a clean reconnect.
 
 #### Automated
 
-- [ ] 4.1 App unit tests and lint pass
-- [ ] 4.2 Offline e2e passes on both engines: outage, reload, sync, and a refused score
+- [x] 4.1 App unit tests and lint pass — e0c5ab5
+- [x] 4.2 Offline e2e passes on both engines: outage, reload, sync, and a refused score — e0c5ab5
 
 #### Manual
 
@@ -249,8 +251,8 @@ include a refused write, not only a clean reconnect.
 
 #### Automated
 
-- [ ] 5.1 Cold-start e2e passes: app server and Firestore unreachable, run opened and scored
-- [ ] 5.2 Production build stays within budgets
+- [x] 5.1 Cold-start e2e passes: app server and Firestore unreachable, run opened and scored — e0c5ab5
+- [x] 5.2 Production build stays within budgets — e0c5ab5
 
 #### Manual
 

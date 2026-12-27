@@ -4,7 +4,16 @@ import {
   addNavigation,
 } from '../../../libs/data-access/src/lib/competition.sample';
 import { VISUAL_TIMEZONE, seedCompetition, withFirestore } from './schedule-fixture';
-import { EMULATOR_ROUTE, freezeDay, item, signInAsJo, storedScores } from './score-steps';
+import {
+  EMULATOR_ROUTE,
+  expectSent,
+  fillFeedback,
+  freezeDay,
+  item,
+  openRun,
+  signInAsJo,
+  storedScores,
+} from './score-steps';
 
 /**
  * Traverse, mass and Presentation in a browser (S-05): metres and kilograms become points on the
@@ -35,7 +44,7 @@ test('a judge measures a Traverse run in an outage, and the jury gets the points
   page,
 }) => {
   await page.route(EMULATOR_ROUTE, (route) => route.abort());
-  await page.getByTestId('next-team').getByTestId('score-link').click();
+  await openRun(page);
 
   // An invented run, with points worked out by hand: 30 - 6 for each metre, rounded.
   const measured = [
@@ -60,9 +69,7 @@ test('a judge measures a Traverse run in an outage, and the jury gets the points
   await expect(last).toContainText('change the points to 0 if there is none');
   await last.getByTestId('item-change-points').click();
   await last.getByTestId('item-override').fill('0');
-  for (const feedback of await page.getByTestId('item-feedback').all()) {
-    await feedback.fill('Seen during the run.');
-  }
+  await fillFeedback(page, 'Seen during the run.');
   // 30 + 28 + 21 + 25 + 25 = 129, less 10% for a second too long.
   await expect(page.getByTestId('score-total')).toHaveText('Total: 116.1 pts');
   await page.getByTestId('score-submit').click();
@@ -71,9 +78,7 @@ test('a judge measures a Traverse run in an outage, and the jury gets the points
   await expect(page.getByTestId('score-total')).toHaveText('Total: 116.1 pts');
 
   await page.unroute(EMULATOR_ROUTE);
-  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
-    timeout: 30_000,
-  });
+  await expectSent(page);
   const [score] = await storedScores();
   expect(score).toMatchObject({ taskId: 'traverse', result: { net: 129, total: 116.1 } });
 });
@@ -98,15 +103,11 @@ test('a judge weighs a rover and a drone in an outage, and corrects a penalty', 
   await heavy.getByTestId('item-change-points').click();
   await heavy.getByTestId('item-override').fill('8');
   await expect(page.getByTestId('score-total')).toHaveText('Total: 3 pts');
-  for (const feedback of await page.getByTestId('item-feedback').all()) {
-    await feedback.fill('Weighed twice.');
-  }
+  await fillFeedback(page, 'Weighed twice.');
   await page.getByTestId('score-submit').click();
   await expect(page.getByTestId('score-status')).toHaveText('Waiting to sync');
   await page.unroute(EMULATOR_ROUTE);
-  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
-    timeout: 30_000,
-  });
+  await expectSent(page);
   const [score] = await storedScores();
   expect(score).toMatchObject({ taskId: 'additional-points', result: { total: 3 } });
   expect(score['entries'].items).toContainEqual({

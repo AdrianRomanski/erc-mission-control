@@ -213,9 +213,7 @@ function calculate(
       // A sum below 0 has nothing to take off; the percentage would add points.
       return withoutTail((-Math.max(0, scored()) * clamp(value, 0, -item.points)) / 100);
     case 'formula':
-      return value === 0 && !zeroIsMeasured(item)
-        ? 0
-        : clamp(formulaPoints(item.formula ?? [], value) ?? 0, min, max);
+      return clamp(formulaPoints(item.formula ?? [], value), min, max);
     case 'perUnit':
     case 'penalty':
       return withoutTail(item.points * clamp(value, 0, item.maxCount ?? Infinity));

@@ -24,6 +24,8 @@ export interface EditField {
   column: string;
   label: string;
   kind: 'text' | 'email' | 'textarea' | 'select' | 'fixed';
+  /** Of a textarea. */
+  rows?: number;
   required: boolean;
   help: string | null;
   options: { value: string; label: string }[];
@@ -54,7 +56,7 @@ const HELP: Record<string, string> = {
   'items.warnAt': 'Warn the judge from this occurrence.',
   'items.unit': 'What the judge measures in, for example g or cm.',
   'items.formula':
-    'Points at a limit, and what each step away from it adds or takes off, for example <=75: 15 +1 per full 1; >75: 0 -1 per started 0.5. full: only whole steps count. started: a part of a step counts too. At the end instead, rounded: whole points, or exact: with fractions. A measurement of 0 gives 0 points, unless a line starts with >=0.',
+    'Points at a limit, then for each step away from it, for example <=75: 15 +1 per full 1; >75: 0 -1 per started 0.5. To round the points instead: >=0: 30 -6 per 1 rounded, or exact for fractions. A 0 counts only with a line >=0.',
   'items.minPoints': 'The fewest that the formula gives: 0 or negative.',
   'items.compareWith': 'The points then go by the difference between the two measurements.',
   'schedule.date': 'YYYY-MM-DD.',
@@ -187,6 +189,7 @@ export function editFields(
         return [{ ...field, help: bandsHelp, required: true }];
       }
       case 'formula':
+        return [{ ...field, kind: 'textarea', rows: 3, required: true }];
       case 'minPoints':
         return [{ ...field, required: true }];
       case 'compareWith':

@@ -45,6 +45,24 @@ export async function fillScore(page: Page): Promise<void> {
   await expect(page.getByTestId('score-total')).toHaveText('Total: 72 pts');
 }
 
+/** Opens the judge's next run. */
+export const openRun = (page: Page) =>
+  page.getByTestId('next-team').getByTestId('score-link').click();
+
+/** Why points were lost, the same for each item that asks. */
+export async function fillFeedback(page: Page, text: string): Promise<void> {
+  for (const feedback of await page.getByTestId('item-feedback').all()) {
+    await feedback.fill(text);
+  }
+}
+
+/** Also after an outage, when Firestore takes a while to try again. */
+export async function expectSent(page: Page): Promise<void> {
+  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
+    timeout: 30_000,
+  });
+}
+
 /** Every score the server has, past the security rules. */
 export async function storedScores() {
   return withFirestore(async (firestore) => {

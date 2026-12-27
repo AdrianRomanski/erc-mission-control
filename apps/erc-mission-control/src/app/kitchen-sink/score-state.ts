@@ -136,7 +136,7 @@ const FORMULA_TASK: CompetitionTask = {
   name: 'Traverse and mass',
   timeDeductions: [],
   items: [
-    ...['O/NAV-010-1', 'O/NAV-010-2'].map((ruleId, i) => ({
+    ...['O/NAV-010-1', 'O/NAV-010-2', 'O/NAV-010-3'].map((ruleId, i) => ({
       ruleId,
       title: `Waypoint ${i + 1}`,
       description: '30 less 6 for each metre.',
@@ -180,6 +180,7 @@ const BY_FORMULA: ScoreEntries = {
   seconds: null,
   items: [
     entry('O/NAV-010-1', 1.5, { feedback: 'Stopped 1.5 m short.' }),
+    entry('O/NAV-010-3', 0),
     entry('O/ADP-TRV', 80, { override: -8, feedback: 'The scale was not level.' }),
   ],
 };

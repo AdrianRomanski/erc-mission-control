@@ -112,9 +112,8 @@ export class ScoreItem {
       case 'percent':
         return 'Percent to take off';
       case 'bands':
-        return `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
       case 'formula':
-        return `Measured (${unit})`;
+        return `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
       default:
         return null;
     }

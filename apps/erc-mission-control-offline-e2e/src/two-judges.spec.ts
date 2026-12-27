@@ -8,11 +8,13 @@ import {
 } from './schedule-fixture';
 import {
   EMULATOR_ROUTE,
-  RUN_1,
+  expectSent,
   fillLogin,
   fillScore,
   freezeDay,
   item,
+  openRun,
+  RUN_1,
   signIn,
   storedScores,
 } from './score-steps';
@@ -38,8 +40,6 @@ test.beforeEach(async () => {
   });
 });
 
-const openRun = (page: Page) => page.getByTestId('next-team').getByTestId('score-link').click();
-
 /** A perfect run in five minutes: 120 + 60 + 20. */
 async function fillPerfectScore(page: Page): Promise<void> {
   await page.getByTestId('score-minutes').fill('5');
@@ -47,13 +47,6 @@ async function fillPerfectScore(page: Page): Promise<void> {
   await item(page, 'O/PRB-020').getByRole('textbox', { name: 'Load probes' }).fill('3');
   await item(page, 'O/PRB-050').getByTestId('item-yes').click();
   await expect(page.getByTestId('score-total')).toHaveText('Total: 200 pts');
-}
-
-/** Also after an outage, when Firestore takes a while to try again. */
-async function expectSent(page: Page): Promise<void> {
-  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
-    timeout: 30_000,
-  });
 }
 
 async function expectBlank(page: Page): Promise<void> {

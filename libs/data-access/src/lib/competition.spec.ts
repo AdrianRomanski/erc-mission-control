@@ -606,6 +606,7 @@ describe('formulas', () => {
 
   it.each([
     ['is never below 0', '<=5: 20; >5: 10', 20],
+    ['has a line break between its lines', '<=5: 20\n>5: 10', 20],
     ['goes up from the lowest points it gives', '>=0: 10 +1 per full 1', 50],
     ['starts a step below what it says', '>0: 30 -6 per started 1', 24],
   ])('may be one that %s', (_case, formula, points) => {

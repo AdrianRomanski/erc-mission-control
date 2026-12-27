@@ -372,9 +372,10 @@ const THOUSANDS = /^[-−]?[1-9]\d{0,2}(,\d{3})+$/;
 /** A number as people type it: decimal comma or point, any minus sign. */
 const toNumber = (text: string): number => Number(text.replace(',', '.').replace('−', '-'));
 /** The parts of a cell separated with semicolons. */
+/** Separated by a semicolon or a line break. */
 const cellParts = (text: string): string[] =>
   text
-    .split(';')
+    .split(/[;\n]/)
     .map((part) => part.trim())
     .filter((part) => part !== '');
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
@@ -830,7 +831,8 @@ function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
   return item;
 }
 
-const BAND = /^(>=|≥|>|<)\s*(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)$/;
+const NUMBER = '\\d+(?:[.,]\\d+)?';
+const BAND = new RegExp(`^(>=|≥|>|<)\\s*(${NUMBER})\\s*:\\s*(${NUMBER})$`);
 
 /** The parts of a cell, each read into a value or a message. Empty after a problem. */
 function readParts<T extends object>(
@@ -889,7 +891,6 @@ export function formatBands(bands: readonly Band[]): string {
   return bands.map(({ op, limit, points }) => `${op}${limit}: ${points}`).join('; ');
 }
 
-const NUMBER = '\\d+(?:[.,]\\d+)?';
 const FORMULA_LINE = new RegExp(
   `^(<=|≤|>=|≥|<|>)\\s*(${NUMBER})\\s*:\\s*([-−]?${NUMBER})` +
     `(?:\\s*([-−+])\\s*(${NUMBER})\\s+per\\s+(?:(full|started)\\s+(${NUMBER})|(${NUMBER})\\s+(rounded|exact)))?$`,
@@ -941,17 +942,14 @@ function checkFormula(
   // Between two limits every line goes one way, so these show all there is to see.
   const probes = [near, 1e9, ...limits.flatMap((limit) => [limit - near, limit, limit + near])];
   const fits = probes.map((value) => formula.filter((line) => fitsLimit(line, value)).length);
+  // Rounded, because a probe is only near the end of its line.
+  const given = (value: number) => Number(formulaPoints(formula, value).toFixed(3));
   // What a line gives where it begins: with "started", past a limit it doesn't include, a step less.
   const outside = formula.find(({ op, limit }) => {
     const first = op === '>' ? limit + near : op === '<' ? limit - near : limit;
-    const given = Number((formulaPoints(formula, first) ?? 0).toFixed(3));
-    return given < minPoints || given > points;
+    return given(first) < minPoints || given(first) > points;
   });
-  // Rounded, because a probe is only near the end of its line. A 0 that isn't measured gives 0.
-  const reached = [
-    countsZero(formula) ? (formulaPoints(formula, 0) ?? 0) : 0,
-    ...probes.map((value) => Number((formulaPoints(formula, value) ?? 0).toFixed(3))),
-  ];
+  const reached = [formulaPoints(formula, 0), ...probes.map(given)];
   // An item with nothing measured gives 0, so the fewest is never more.
   const [most, fewest] = [Math.max(...reached), Math.min(0, ...reached)];
   if (fits.includes(0)) {
@@ -1007,11 +1005,11 @@ export function withoutTail(value: number): number {
   return Number(value.toFixed(6)) + 0;
 }
 
-/** What the formula gives for a measurement, before the item's limits; null when no line fits. */
-export function formulaPoints(formula: readonly FormulaLine[], value: number): number | null {
+/** What the formula gives for a measurement, before the item's limits; 0 when nothing was measured. */
+export function formulaPoints(formula: readonly FormulaLine[], value: number): number {
   const line = formula.find((candidate) => fitsLimit(candidate, value));
-  if (!line) {
-    return null;
+  if (!line || (value === 0 && !countsZero(formula))) {
+    return 0;
   }
   const { limit, start, step, per, count } = line;
   const away = withoutTail(Math.abs(value - limit));

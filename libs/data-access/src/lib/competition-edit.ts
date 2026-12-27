@@ -24,6 +24,7 @@ import {
   parseCompetition,
   venueWallClock,
 } from './competition';
+import { sameScoring } from './scoring';
 
 /** What can be edited: the template's sheets, and a judge in all their runs at once. */
 export type EditTarget = SheetKey | 'judges';
@@ -399,8 +400,11 @@ export function rowLabel(competition: Competition, target: EditTarget, row: Edit
 
 export interface CompetitionChanges {
   teams: { put: CompetitionTeam[]; added: string[]; removed: string[] };
-  /** `rulesChanged`: items or time deductions differ, so the task needs a new rules version. */
-  tasks: { task: CompetitionTask; rulesChanged: boolean }[];
+  /**
+   * `rulesChanged`: items or time deductions differ, so the task needs a new rules version.
+   * `scoringChanged`: points differ too, so the head judge decides about the scores already given.
+   */
+  tasks: { task: CompetitionTask; rulesChanged: boolean; scoringChanged: boolean }[];
   /** `put` includes runs whose copy of a team's or task's name changed. */
   runs: { put: CompetitionRun[]; added: string[]; removed: string[] };
 }
@@ -422,7 +426,8 @@ export function competitionChanges(before: Competition, after: Competition): Com
     tasks: after.tasks.flatMap((task) => {
       const old = oldTasks.get(task.id);
       const rulesChanged = !old || rules(old) !== rules(task);
-      return rulesChanged || old.name !== task.name ? [{ task, rulesChanged }] : [];
+      const scoringChanged = !old || !sameScoring(old, task);
+      return rulesChanged || old.name !== task.name ? [{ task, rulesChanged, scoringChanged }] : [];
     }),
     runs: difference(before.runs, after.runs, runContent),
   };

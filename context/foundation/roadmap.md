@@ -3,7 +3,7 @@ project: ERC Mission Control
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-22
+updated: 2026-12-27
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -42,7 +42,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | F-01 | offline-sync-test-harness              | (foundation) emulator test path proves rules and offline-write-then-sync behaviour   | —             | NFR offline, Access Control | done        |
 | F-02 | cloud-functions-runtime                | (foundation) server-side functions can be deployed with spend alerts in place        | —             | Access Control, NFR GDPR    | done        |
 | S-01 | judge-sign-in                          | judge can sign in once on a device and stay signed in for the event                  | —             | FR-004                      | in-progress |
-| S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | planning |
+| S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | in-progress |
 | S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | proposed |
 | S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | proposed |
@@ -133,7 +133,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
   - What are the measurable acceptance criteria for US-01 (PRD Open Question 5)? — Owner: user. Block: no.
   - What are the exact Probing (`O/PRB-*`) formulas from the current rulebook? — Owner: user. Block: no.
 - **Risk:** The seeded fixture (Probing rules with formulas, one team, one judge assignment) stands in until S-08. Proves the product on one task before multiplying it across eight. The risk is that offline sync or the formula engine is wrong; F-01 is what catches it.
-- **Status:** planning
+- **Status:** in-progress
 
 ### S-03: Independent second-judge scoring
 

@@ -9,9 +9,19 @@ export async function freezeDay(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date(`${COMPETITION_DAY}T06:30:00Z`));
 }
 
-export async function signInAsJo(page: Page, origin = ''): Promise<void> {
+export function signInAsJo(page: Page, origin = ''): Promise<void> {
+  return signIn(page, JUDGES.jo, origin);
+}
+
+/** Any judge with a password who is on Jo's first run. */
+export async function signIn(page: Page, judge: { email: string }, origin = ''): Promise<void> {
   await page.goto(`${origin}/login`);
-  await page.getByTestId('login-email').fill(JUDGES.jo.email);
+  await fillLogin(page, judge);
+}
+
+/** On the login page already on screen, so nothing the app holds in memory is lost. */
+export async function fillLogin(page: Page, { email }: { email: string }): Promise<void> {
+  await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill('test-password-1');
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('next-team-name')).toHaveText('Rover Team Alpha');
@@ -35,7 +45,7 @@ export async function fillScore(page: Page): Promise<void> {
   await expect(page.getByTestId('score-total')).toHaveText('Total: 72 pts');
 }
 
-/** Everything the server has for Jo's scores, past the security rules. */
+/** Every score the server has, past the security rules. */
 export async function storedScores() {
   return withFirestore(async (firestore) => {
     const { docs } = await firestore.collection(`editions/${E2E_EDITION.id}/scores`).get();

@@ -8,7 +8,7 @@ import {
   scoringRules,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { LocalScores, type ScoreKey } from './local-scores';
 import { type RemoteScore, type RunSheet, ScoreGateway } from './score-gateway';
 import { ScorePage } from './score-page';

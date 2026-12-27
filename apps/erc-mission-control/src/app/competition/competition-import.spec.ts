@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
 import { AuthSession } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { CompetitionGateway, type EditionImport } from './competition-gateway';
 import { CompetitionImport, MAX_FILE_BYTES, SCORES_CONFIRMATION } from './competition-import';
 import { buildTemplate } from './template';

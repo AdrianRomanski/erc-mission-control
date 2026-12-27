@@ -11,7 +11,7 @@ import {
   scoringRules,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
-import { type LocalScore, LocalScores } from '../scoring/local-scores';
+import { type LocalScore, LocalScores, toLocalRun } from '../scoring/local-scores';
 import { type RemoteScore, type RunSheet, ScoreGateway } from '../scoring/score-gateway';
 import { ScoreItem } from '../scoring/score-item';
 import { ScorePage } from '../scoring/score-page';
@@ -95,14 +95,7 @@ function local(entries: ScoreEntries, task: CompetitionTask, submitted: boolean)
   return {
     uid: UID,
     editionId: 'ks',
-    run: {
-      id: RUN.id,
-      taskId: task.id,
-      taskName: task.name,
-      teamId: RUN.team.id,
-      teamName: RUN.team.name,
-      startsAt: RUN.startsAt.toISOString(),
-    },
+    run: toLocalRun(RUN),
     judgeName: 'Jo Judge',
     rules: scoringRules(task, 1),
     entries,
@@ -112,8 +105,9 @@ function local(entries: ScoreEntries, task: CompetitionTask, submitted: boolean)
   };
 }
 
-function remote(submissionId: string, pending: boolean, more: Partial<StoredScore> = {}) {
-  const { version: rulesVersion, ...rules } = scoringRules(SHORT_TASK, 1);
+function remote(submissionId: string, pending: boolean, entries: ScoreEntries = SHORT) {
+  const scoring = scoringRules(SHORT_TASK, 1);
+  const { version: rulesVersion, ...rules } = scoring;
   const score: StoredScore = {
     runId: RUN.id,
     taskId: 'probing',
@@ -123,12 +117,11 @@ function remote(submissionId: string, pending: boolean, more: Partial<StoredScor
     judgeName: 'Jo Judge',
     rulesVersion,
     rules,
-    entries: SHORT,
-    result: scoreTask({ version: rulesVersion, ...rules }, SHORT),
+    entries,
+    result: scoreTask(scoring, entries),
     status: 'submitted',
     submissionId,
     replaces: null,
-    ...more,
   };
   return { score, pending, fromCache: pending };
 }
@@ -144,11 +137,8 @@ const SHEET: RunSheet = {
 };
 const SHORT_SHEET: RunSheet = { ...SHEET, task: SHORT_TASK };
 const SENT_ELSEWHERE = remote('theirs', false, {
-  entries: { seconds: null, items: [entry('O/PRB-010', 3)] },
-  result: scoreTask(scoringRules(SHORT_TASK, 1), {
-    seconds: null,
-    items: [entry('O/PRB-010', 3)],
-  }),
+  seconds: null,
+  items: [entry('O/PRB-010', 3)],
 });
 
 interface KsScore {
@@ -225,10 +215,6 @@ class StaticLocalScores {
 
   get(): LocalScore | null {
     return this.edited() ?? this.state()?.local ?? null;
-  }
-
-  unsent(): LocalScore[] {
-    return [];
   }
 
   save(score: LocalScore): void {

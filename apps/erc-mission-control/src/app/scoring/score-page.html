@@ -15,7 +15,7 @@
   } @if (blocked(); as blocked) {
   <div class="score__alert" role="alert" data-testid="score-blocked">
     <p>{{ blocked }}</p>
-    @if (status() === 'refused' || status() === 'changed' || status() === 'draft') {
+    @if (unsent()) {
     <p>The jury doesn't have what you entered here. It stays on this device.</p>
     }
   </div>

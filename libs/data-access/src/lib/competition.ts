@@ -828,16 +828,6 @@ function venueOffset(instant: number): number {
   );
 }
 
-/** The most points a team can get in a task. */
-export function maxTaskPoints(task: CompetitionTask): number {
-  const total = task.items.reduce((sum, item) => {
-    const max = item.type === 'perUnit' ? item.points * item.maxCount : item.points;
-    return sum + Math.max(0, max);
-  }, 0);
-  // Adding fractions in binary leaves tails such as 2.0999999999999996.
-  return Number(total.toFixed(6));
-}
-
 /** Each judge in the schedule once, by name. */
 export function competitionJudges(competition: Competition): CompetitionJudge[] {
   const byEmail = new Map<string, CompetitionJudge>();

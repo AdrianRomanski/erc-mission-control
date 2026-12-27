@@ -27,13 +27,13 @@ import {
   scoringRules,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { NumberInput } from '../ui/number-input';
 import { Page } from '../ui/page';
-import { type LocalRun, type LocalScore, LocalScores } from './local-scores';
-import { type RunSheet, ScoreGateway } from './score-gateway';
+import { type LocalRun, type LocalScore, LocalScores, toLocalRun } from './local-scores';
+import { type RunSheet, ScoreGateway, isRefusal } from './score-gateway';
 import { ScoreItem, pointsText } from './score-item';
 import { STATUS_LABELS, isConflict } from './score-status';
 import { injectScore } from './score-watch';
@@ -57,12 +57,6 @@ function totalSeconds({ minutes, seconds }: TimeParts): number | null {
     return seconds !== null && seconds > 59 ? seconds : null;
   }
   return (seconds ?? 0) > 59 ? null : minutes * 60 + (seconds ?? 0);
-}
-
-/** Whether the server answered no, rather than this device failing to queue the write. */
-function isRefusal(error: unknown): boolean {
-  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
-  return typeof code === 'string' && code !== 'unavailable' && code !== 'unknown';
 }
 
 /** What the judge sees and edits: their own copy, else the stored score, else a blank one. */
@@ -96,16 +90,16 @@ export class ScorePage {
   readonly editionId = input.required<string>();
   readonly runId = input.required<string>();
 
-  private readonly key = computed(() => {
-    const uid = this.session.user()?.uid;
-    return uid ? { uid, editionId: this.editionId(), runId: this.runId() } : null;
-  });
   private readonly email = computed(() => this.session.user()?.email.toLowerCase() ?? '');
   protected readonly sheet = signal<RunSheet | null>(null);
   protected readonly failed = signal(false);
   private readonly attempt = signal(0);
   private readonly waited = signal(false);
-  private readonly watched = injectScore(() => this.key());
+  private readonly watched = injectScore(() => ({
+    editionId: this.editionId(),
+    runId: this.runId(),
+  }));
+  private readonly key = this.watched.key;
   protected readonly status = this.watched.status;
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.status()]);
   protected readonly storageFailed = this.locals.failed;
@@ -132,22 +126,13 @@ export class ScorePage {
     if (!run) {
       return null;
     }
-    const localRun: LocalRun = {
-      id: run.id,
-      taskId: run.task.id,
-      taskName: run.task.name,
-      teamId: run.team.id,
-      teamName: run.team.name,
-      startsAt: run.startsAt.toISOString(),
-    };
     if (stored) {
-      const { rules } = effectiveScore(stored, changes);
-      const given = { version: stored.rulesVersion, ...stored.rules };
-      return { run: localRun, rules, entries: entriesAfter(stored.entries, given, rules) };
+      const { rules, entries } = effectiveScore(stored, changes);
+      return { run: toLocalRun(run), rules, entries };
     }
     const assigned = isAssigned(run, this.email());
     return live && assigned
-      ? { run: localRun, rules: live, entries: { seconds: null, items: [] } }
+      ? { run: toLocalRun(run), rules: live, entries: { seconds: null, items: [] } }
       : null;
   });
 
@@ -163,10 +148,7 @@ export class ScorePage {
     if (!sheet || (sheet.fromCache && !(sheet.run && sheet.task))) {
       return this.waited() ? 'waiting' : 'loading';
     }
-    if (!sheet.run) {
-      return 'missing';
-    }
-    return sheet.task ? 'notAssigned' : 'missing';
+    return sheet.run && sheet.task ? 'notAssigned' : 'missing';
   });
 
   /** Why the jury can't take this score, as far as this device knows. */
@@ -192,8 +174,8 @@ export class ScorePage {
   );
   protected readonly storedTotal = computed(() => {
     const stored = this.watched.remote()?.score;
-    const total = stored && effectiveScore(stored, this.sheet()?.changes ?? []).result.total;
-    return total === null || total === undefined ? '' : pointsText(total);
+    const changes = this.sheet()?.changes ?? [];
+    return stored ? pointsText(effectiveScore(stored, changes).result.total) : '';
   });
 
   protected readonly result = computed(() => {
@@ -242,11 +224,12 @@ export class ScorePage {
   });
   /** The device couldn't even queue the last submission. */
   protected readonly notQueued = signal(false);
-  /** Offered while this device has something that the jury doesn't. */
+  /** This device has something that the jury doesn't, and that isn't on its way. */
+  protected readonly unsent = computed(() =>
+    ['draft', 'changed', 'refused'].includes(this.status()),
+  );
   protected readonly canDiscard = computed(
-    () =>
-      ['draft', 'changed', 'refused'].includes(this.status()) &&
-      (!this.conflict() || !!this.blocked()),
+    () => this.unsent() && (!this.conflict() || !!this.blocked()),
   );
   protected readonly canSubmit = computed(() => {
     const status = this.status();

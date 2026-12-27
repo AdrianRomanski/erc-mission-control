@@ -7,3 +7,4 @@ export * from './lib/competition';
 export * from './lib/competition-edit';
 export * from './lib/stored-competition';
 export * from './lib/scoring';
+export * from './lib/error-code';

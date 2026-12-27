@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AuthSession } from './auth-session';
+import { AuthSession } from '../auth/auth-session';
 import { LocalScores } from '../scoring/local-scores';
-import { CONFIRM, SIGN_OUT_CONFIRMATION, injectSignOut } from './sign-out';
+import { CONFIRM } from '../ui/confirm';
+import { SIGN_OUT_CONFIRMATION, injectSignOut } from './sign-out';
 
 describe('injectSignOut', () => {
   const confirm = vi.fn<(message: string) => boolean>();

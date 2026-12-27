@@ -1,5 +1,10 @@
 import { DOCUMENT, DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
-import { FIREBASE_CLIENT_CONFIG, JudgeRole, isJudgeRole } from '@erc-mission-control/data-access';
+import {
+  FIREBASE_CLIENT_CONFIG,
+  JudgeRole,
+  isJudgeRole,
+  errorCode,
+} from '@erc-mission-control/data-access';
 import type { User } from 'firebase/auth';
 import { AuthGateway } from './auth-gateway';
 
@@ -229,14 +234,6 @@ export class AuthSession {
       // Storage unavailable: nothing was stored.
     }
   }
-}
-
-function errorCode(error: unknown): string | undefined {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-  }
-  return undefined;
 }
 
 function mapSignInError(error: unknown): SignInResult {

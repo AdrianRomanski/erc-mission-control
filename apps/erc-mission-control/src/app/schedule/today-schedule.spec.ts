@@ -75,7 +75,7 @@ describe('TodaySchedule', () => {
   }
 
   async function push(slots: ScheduleSlot[], fromCache = false) {
-    gateway.last.next({ slots, fromCache });
+    gateway.last.next({ slots, editionId: null, fromCache });
     await fixture.whenStable();
   }
 
@@ -214,7 +214,7 @@ describe('TodaySchedule', () => {
 
     /** Pushes a snapshot and renders synchronously, so fake time controls the delay. */
     function pushNow(slots: ScheduleSlot[], fromCache: boolean) {
-      gateway.last.next({ slots, fromCache });
+      gateway.last.next({ slots, editionId: null, fromCache });
       fixture.detectChanges();
     }
 

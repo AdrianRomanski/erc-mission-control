@@ -158,7 +158,7 @@ export class TodaySchedule {
           this.state.set(
             fromCache && slots.length === 0 && !serverAnswered
               ? { kind: 'loading', offline: true }
-              : { kind: 'ready', slots, editionId: editionId ?? null, fromCache },
+              : { kind: 'ready', slots, editionId, fromCache },
           );
         },
         (code) => {

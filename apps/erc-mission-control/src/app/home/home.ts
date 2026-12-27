@@ -2,7 +2,7 @@ import { Component, computed, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ROLE_LABELS } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
-import { injectSignOut } from '../auth/sign-out';
+import { injectSignOut } from '../sign-out/sign-out';
 import { TodaySchedule } from '../schedule/today-schedule';
 import { ScoreGateway } from '../scoring/score-gateway';
 import { UnsentScores } from '../scoring/unsent-scores';

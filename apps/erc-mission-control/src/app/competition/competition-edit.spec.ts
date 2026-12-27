@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { type Competition, applyEdit, parseCompetition } from '@erc-mission-control/data-access';
 import { signal } from '@angular/core';
 import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { Clock } from '../schedule/clock';
 import { CompetitionEdit } from './competition-edit';
 import {

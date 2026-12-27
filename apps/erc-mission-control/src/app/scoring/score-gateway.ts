@@ -10,6 +10,7 @@ import {
   SCORES_SUBCOLLECTION,
   type StoredScore,
   TASKS_SUBCOLLECTION,
+  errorCode,
   scoreId,
   toRun,
   toTask,
@@ -52,6 +53,12 @@ export interface RunSheet {
 
 type Stop = () => void;
 const WITH_METADATA = { includeMetadataChanges: true };
+
+/** Whether the server answered a submit with no, rather than this device failing to queue it. */
+export function isRefusal(error: unknown): boolean {
+  const code = errorCode(error);
+  return code !== undefined && code !== 'unavailable' && code !== 'unknown';
+}
 
 /** Thin seam over the Firestore calls of scoring, so the views can be tested against a fake. */
 @Injectable({ providedIn: 'root' })

@@ -4,9 +4,10 @@ import {
   type Competition,
   type ImportProblem,
   parseCompetition,
+  errorCode,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';
 import { CompetitionGateway } from './competition-gateway';
@@ -160,9 +161,7 @@ export class CompetitionImport {
 }
 
 function importErrorMessage(error: unknown): string {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
-  switch (code) {
+  switch (errorCode(error)) {
     case 'permission-denied':
       return 'Your account is not allowed to import. Sign out, sign in again and retry.';
     case 'unavailable':

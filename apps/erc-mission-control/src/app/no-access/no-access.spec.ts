@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthSession, AuthStatus, SessionUser } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { NoAccess } from './no-access';
 
 describe('NoAccess', () => {

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { JudgeRole } from '@erc-mission-control/data-access';
 import { AuthSession, SessionUser } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { ScheduleGateway } from '../schedule/schedule-gateway';
 import { type LocalScore, LocalScores } from '../scoring/local-scores';
 import { ScoreGateway } from '../scoring/score-gateway';

@@ -32,7 +32,7 @@ import {
   venueWallClock,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
-import { CONFIRM } from '../auth/sign-out';
+import { CONFIRM } from '../ui/confirm';
 import { Clock } from '../schedule/clock';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';

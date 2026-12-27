@@ -1,9 +1,12 @@
 import { type Signal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AuthSession } from '../auth/auth-session';
 import { type LocalScore, LocalScores, type ScoreKey } from './local-scores';
 import { type RemoteScore, ScoreGateway } from './score-gateway';
 import { type ScoreStatus, scoreStatus } from './score-status';
 
 export interface WatchedScore {
+  /** Null while nobody is signed in. */
+  key: Signal<ScoreKey | null>;
   local: Signal<LocalScore | null>;
   remote: Signal<RemoteScore | null>;
   status: Signal<ScoreStatus>;
@@ -13,8 +16,9 @@ export interface WatchedScore {
   setRefused(submissionId: string): void;
 }
 
-/** Follows one score on this device and on the server. Call it in an injection context. */
-export function injectScore(key: () => ScoreKey | null): WatchedScore {
+/** Follows the signed-in judge's score of a run on this device and on the server. Call it in an injection context. */
+export function injectScore(run: () => Omit<ScoreKey, 'uid'>): WatchedScore {
+  const session = inject(AuthSession);
   const gateway = inject(ScoreGateway);
   const locals = inject(LocalScores);
   const remote = signal<RemoteScore | null>(null);
@@ -23,22 +27,28 @@ export function injectScore(key: () => ScoreKey | null): WatchedScore {
   /** Bumped to listen again: Firestore ends a listener after an error. */
   const attempt = signal(0);
   let ended = false;
-  const stableKey = computed(key, {
-    equal: (a, b) => a?.uid === b?.uid && a?.editionId === b?.editionId && a?.runId === b?.runId,
-  });
+  const key = computed(
+    () => {
+      const uid = session.user()?.uid;
+      return uid ? { uid, ...run() } : null;
+    },
+    {
+      equal: (a, b) => a?.uid === b?.uid && a?.editionId === b?.editionId && a?.runId === b?.runId,
+    },
+  );
   const local = computed(() => {
-    const current = stableKey();
+    const current = key();
     return current && locals.get(current);
   });
 
   // Another run: what was sent for the last one says nothing about it.
   effect(() => {
-    stableKey();
+    key();
     sending.set(null);
     refused.set(null);
   });
   effect((onCleanup) => {
-    const current = stableKey();
+    const current = key();
     attempt();
     if (current) {
       ended = false;
@@ -78,6 +88,7 @@ export function injectScore(key: () => ScoreKey | null): WatchedScore {
   });
 
   return {
+    key,
     local,
     remote,
     status: computed(() => scoreStatus(local(), remote(), sending(), refused())),

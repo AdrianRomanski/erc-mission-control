@@ -1,7 +1,8 @@
-import { DOCUMENT, InjectionToken, inject } from '@angular/core';
+import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { LocalScores } from '../scoring/local-scores';
-import { AuthSession } from './auth-session';
+import { AuthSession } from '../auth/auth-session';
+import { CONFIRM } from '../ui/confirm';
 
 export const SIGN_OUT_CONFIRMATION = "Sign out of this device? You'll need to sign in again.";
 
@@ -13,15 +14,6 @@ export function unsentConfirmation(count: number): string {
     'connection, to send them. Sign out anyway?'
   );
 }
-
-/** The browser's native confirm dialog, behind a token so specs can stub it. */
-export const CONFIRM = new InjectionToken<(message: string) => boolean>('CONFIRM', {
-  providedIn: 'root',
-  factory: () => {
-    const window = inject(DOCUMENT).defaultView;
-    return (message) => window?.confirm(message) ?? false;
-  },
-});
 
 /**
  * Returns the sign-out action shared by home and no-access: confirm, sign out, go to login.

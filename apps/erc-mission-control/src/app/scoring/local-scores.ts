@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import type { ScoreEntries, ScoringRules } from '@erc-mission-control/data-access';
+import type { CompetitionRun, ScoreEntries, ScoringRules } from '@erc-mission-control/data-access';
 
 const PREFIX = 'erc.score.';
 
@@ -20,6 +20,17 @@ export interface LocalRun {
   teamName: string;
   /** ISO time. */
   startsAt: string;
+}
+
+export function toLocalRun({ id, task, team, startsAt }: CompetitionRun): LocalRun {
+  return {
+    id,
+    taskId: task.id,
+    taskName: task.name,
+    teamId: team.id,
+    teamName: team.name,
+    startsAt: startsAt.toISOString(),
+  };
 }
 
 /**

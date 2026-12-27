@@ -53,9 +53,9 @@ const DAY = [
 /** What the fake listener answers for each state; `null` never answers (loading). */
 const ANSWERS: Record<ScheduleStateName, ScheduleSnapshot | 'error' | null> = {
   loading: null,
-  waiting: { slots: [], fromCache: true },
+  waiting: { slots: [], editionId: null, fromCache: true },
   error: 'error',
-  empty: { slots: [], fromCache: false },
+  empty: { slots: [], editionId: null, fromCache: false },
   'no-runs': { slots: [DAY[2]], editionId: 'ks', fromCache: false },
   offline: { slots: DAY, editionId: 'ks', fromCache: true },
   'in-progress': { slots: DAY, editionId: 'ks', fromCache: false },

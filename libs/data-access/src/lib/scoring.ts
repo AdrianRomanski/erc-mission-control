@@ -107,8 +107,7 @@ export function scoringRules(task: CompetitionTask, version: number): ScoringRul
 /** Whether two versions of a task's rules give every score the same points. */
 export function sameScoring(a: CompetitionTask, b: CompetitionTask): boolean {
   const content = (task: CompetitionTask) =>
-    JSON.stringify([
-      task.timeDeductions.map(({ afterSeconds, percent }) => [afterSeconds, percent]),
+    JSON.stringify(
       task.items
         .map(scoringItem)
         .map(({ ruleId, type, points, maxCount, requires }) => [
@@ -119,8 +118,8 @@ export function sameScoring(a: CompetitionTask, b: CompetitionTask): boolean {
           requires,
         ])
         .sort(([x], [y]) => String(x).localeCompare(String(y))),
-    ]);
-  return content(a) === content(b);
+    );
+  return sameSteps(a.timeDeductions, b.timeDeductions) && content(a) === content(b);
 }
 
 /** The lowest and highest points an item can have. A penalty without a cap has no lowest. */
@@ -133,6 +132,11 @@ export function pointsRange({ type, points, maxCount }: ScoringItem): { min: num
     default:
       return { min: Math.min(0, points), max: Math.max(0, points) };
   }
+}
+
+/** The most points a team can get in a task. */
+export function maxTaskPoints(task: CompetitionTask): number {
+  return clean(task.items.reduce((sum, item) => sum + pointsRange(scoringItem(item)).max, 0));
 }
 
 export function blankEntry(ruleId: string): ItemEntry {
@@ -353,12 +357,9 @@ export function scoreId(uid: string, runId: string): string {
 export function effectiveScore(
   score: Pick<StoredScore, 'rulesVersion' | 'rules' | 'entries' | 'result'>,
   changes: readonly RuleChange[],
-): { rules: ScoringRules; result: TaskResult } {
+): { rules: ScoringRules; entries: ScoreEntries; result: TaskResult } {
   const given: ScoringRules = { version: score.rulesVersion, ...score.rules };
   const rules = rulesAfter(given, changes);
-  return {
-    rules,
-    result:
-      rules === given ? score.result : scoreTask(rules, entriesAfter(score.entries, given, rules)),
-  };
+  const entries = entriesAfter(score.entries, given, rules);
+  return { rules, entries, result: rules === given ? score.result : scoreTask(rules, entries) };
 }

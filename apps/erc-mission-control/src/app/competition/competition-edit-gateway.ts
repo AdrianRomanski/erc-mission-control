@@ -22,6 +22,7 @@ import {
   rowLabel,
   scoringRules,
   toStoredSlot,
+  errorCode,
 } from '@erc-mission-control/data-access';
 import { FIRESTORE } from '@erc-mission-control/data-access/firestore';
 import {
@@ -71,7 +72,7 @@ export class SaveError extends Error {
   ) {
     super('saving the edit failed');
     this.name = 'SaveError';
-    this.code = codeOf(reason);
+    this.code = errorCode(reason) ?? '';
     this.maybeStored = maybeStored;
   }
 }
@@ -188,7 +189,7 @@ export class CompetitionEditGateway {
           }
           maybeStored = true;
         }).catch((error: unknown) => {
-          maybeStored &&= !REFUSED.includes(codeOf(error));
+          maybeStored &&= !REFUSED.includes(errorCode(error) ?? '');
           throw error;
         });
         if (outcome === 'saved') {
@@ -269,10 +270,6 @@ export class CompetitionEditGateway {
       return 'saved';
     });
   }
-}
-
-function codeOf(error: unknown): string {
-  return typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
 }
 
 function revisionOf(edition: Record<string, unknown> | undefined): number {

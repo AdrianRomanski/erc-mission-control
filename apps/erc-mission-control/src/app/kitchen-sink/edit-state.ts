@@ -63,7 +63,14 @@ class StaticEditGateway {
     const competition = state === 'no-runs' ? { ...COMPETITION, runs: [] } : COMPETITION;
     return state === 'none'
       ? null
-      : { editionId: 'ks', name: 'ERC', revision: 0, rulesVersions: {}, competition };
+      : {
+          editionId: 'ks',
+          name: 'ERC',
+          revision: 0,
+          rulesVersions: {},
+          scoredRuns: [],
+          competition,
+        };
   }
 
   newRunId(): string {
@@ -128,6 +135,7 @@ interface KsForm {
   conflict?: EditCells;
   blocked?: EditBlocked;
   saving?: boolean;
+  asking?: boolean;
   removable?: boolean;
   removeRefusal?: string;
 }
@@ -160,6 +168,23 @@ export const KS_EDIT_FORMS: KsForm[] = [
         where: 'O/PRB-050 Finish line',
       },
     ],
+  },
+  {
+    name: 'question',
+    label: 'A change that affects points',
+    heading: 'Edit O/PRB-050 Finish line',
+    target: 'items',
+    action: 'change',
+    opened: {
+      taskId: 'probing',
+      ruleId: FINISH.ruleId,
+      title: FINISH.title,
+      description: FINISH.description,
+      type: 'yes/no',
+      points: '10',
+      requires: 'O/PRB-010',
+    },
+    asking: true,
   },
   {
     name: 'add-run',

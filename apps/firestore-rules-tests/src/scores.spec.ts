@@ -99,8 +99,8 @@ function score({ uid, email }: User, part: DocumentData = {}): DocumentData {
     entries: { seconds: 300, items: [] },
     result: { items: [], net: 0, timePercent: 0, total: 0 },
     status: 'submitted',
-    revision: 1,
     submissionId: 'first',
+    replaces: null,
     submittedAt: serverTimestamp(),
     ...part,
   };
@@ -117,7 +117,7 @@ function submit(db: Db, user: User, part: DocumentData = {}, edition = LIVE) {
   return batch.commit();
 }
 
-const next = { revision: 2, submissionId: 'second' };
+const next = { submissionId: 'second', replaces: 'first' };
 
 describe('submitting a score', () => {
   it.each(JUDGE_ROLES)('is allowed to an assigned %s, and again until approval', async (role) => {
@@ -160,7 +160,7 @@ describe('submitting a score', () => {
     ['an approval of its own', { status: 'approved' }],
     ['rules that do not exist yet', { rulesVersion: 2 }],
     ['no valid rules version', { rulesVersion: 0 }],
-    ['a later first revision', { revision: 2 }],
+    ['a submission to replace that is not there', { replaces: 'other' }],
     ['a time of its own', { submittedAt: new Date(2027, 0, 1) }],
     ['a total that is no number', { result: { total: '200' } }],
     ['unknown fields', { extra: true }],
@@ -194,9 +194,16 @@ describe('a stored score', () => {
   beforeEach(() => assertSucceeds(submit(as(JO), JO)));
 
   it('cannot be overwritten from an outdated device', async () => {
-    await assertFails(submit(as(JO), JO, { submissionId: 'other' }));
-    await assertFails(submit(as(JO), JO, { ...next, revision: 3 }));
+    // Two submissions queued there while this one was stored: neither may get through.
+    await assertFails(submit(as(JO), JO, { submissionId: 'offline-1' }));
+    await assertFails(submit(as(JO), JO, { submissionId: 'offline-2', replaces: 'offline-1' }));
     await assertSucceeds(submit(as(JO), JO, next));
+  });
+
+  it('accepts the same submission again, but not with another content', async () => {
+    await assertSucceeds(submit(as(JO), JO));
+    const total = { items: [], net: 9, timePercent: 0, total: 9 };
+    await assertFails(submit(as(JO), JO, { result: total }));
   });
 
   it('cannot be changed once it is approved', async () => {

@@ -41,6 +41,7 @@ const RUNS_PER_DAY = 20;
 const BUSY_TASK = 'task-12';
 const BUSY_JUDGE = 'jo.judge@example.test';
 
+const HEAD_UID = 'headJudge-1';
 const EDITION_ID = 'event';
 const EDITION_NAME = 'ERC 2027';
 /** Current before each import, so that a refused one has a pointer it could have moved. */
@@ -270,7 +271,7 @@ describe('an edit that rewrites every run', () => {
         runs: EVENT.runs.map((run) => ({ ...run, task: renamed(run.task) })),
       };
 
-      const result = await editing.save(EDITION_ID, ...RENAME_TASK);
+      const result = await editing.save(EDITION_ID, ...RENAME_TASK, HEAD_UID);
 
       expect(result).toMatchObject({ kind: 'saved', edition: { revision: 1 } });
       const stored = await editing.load();
@@ -290,7 +291,11 @@ describe('an edit that rewrites every run', () => {
         judges: run.judges.map((judge) => (judge.email === BUSY_JUDGE ? corrected : judge)),
       }));
 
-      const result = await editing.save(EDITION_ID, ...change('judges', BUSY_JUDGE, corrected));
+      const result = await editing.save(
+        EDITION_ID,
+        ...change('judges', BUSY_JUDGE, corrected),
+        HEAD_UID,
+      );
 
       expect(result).toMatchObject({ kind: 'saved', edition: { revision: 1 } });
       const stored = await editing.load();
@@ -311,7 +316,7 @@ describe('an edit that rewrites every run', () => {
     async () => {
       const before = await storedDocuments();
       const error: unknown = await signedInAs('judge')
-        .editing.save(EDITION_ID, ...RENAME_TASK)
+        .editing.save(EDITION_ID, ...RENAME_TASK, HEAD_UID)
         .catch((reason: unknown) => reason);
 
       expect(error).toBeInstanceOf(SaveError);

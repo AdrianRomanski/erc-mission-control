@@ -21,6 +21,7 @@ import {
   type EditProblem,
   type EditRow,
   type EditTarget,
+  type RuleDecision,
   VENUE_TIME_ZONE,
   applyEdit,
   competitionChanges,
@@ -30,12 +31,18 @@ import {
   rowLabel,
   venueWallClock,
 } from '@erc-mission-control/data-access';
+import { AuthSession } from '../auth/auth-session';
 import { CONFIRM } from '../auth/sign-out';
 import { Clock } from '../schedule/clock';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';
 import { SectionLink } from '../ui/section-link';
-import { CompetitionEditGateway, type LoadedEdition, SaveError } from './competition-edit-gateway';
+import {
+  CompetitionEditGateway,
+  type LoadedEdition,
+  SCORED_RUN,
+  SaveError,
+} from './competition-edit-gateway';
 import { type EditBlocked, EditForm } from './edit-form';
 import { EDIT_SECTIONS, type EditSection } from './edit-sections';
 
@@ -66,6 +73,10 @@ interface OpenForm {
   /** An attempt may have been stored, so the list can be out of date. */
   unconfirmed: boolean;
   reloadOnLeave: boolean;
+  /** An edit that affects points, waiting for the answer about the scores already given. */
+  asking: Edit | null;
+  /** The answer to `asking`, kept so that saving the same edit again doesn't ask again. */
+  decided: { edit: string; decision: RuleDecision } | null;
 }
 
 interface Row {
@@ -106,6 +117,7 @@ const NOUNS: Record<EditTarget, string> = {
 })
 export class CompetitionEdit {
   private readonly gateway = inject(CompetitionEditGateway);
+  private readonly session = inject(AuthSession);
   private readonly confirm = inject(CONFIRM);
   private readonly clock = inject(Clock);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -130,6 +142,10 @@ export class CompetitionEdit {
   protected readonly competition = computed<Competition>(() => {
     const state = this.state();
     return state.kind === 'ready' ? state.edition.competition : { teams: [], tasks: [], runs: [] };
+  });
+  private readonly scoredRuns = computed(() => {
+    const state = this.state();
+    return state.kind === 'ready' ? state.edition.scoredRuns : [];
   });
   protected readonly days = computed(() => [
     ...new Set(this.competition().runs.map(({ date }) => date)),
@@ -353,7 +369,12 @@ export class CompetitionEdit {
         target === 'judges'
           ? `Changes ${runs.length === 1 ? 'their only run' : `all ${runs.length} of their runs`}. To replace them on one run, edit that run.`
           : null,
-      removeRefusal: refusal && !refusal.ok ? refusal.problems[0].message : null,
+      removeRefusal:
+        target === 'schedule' && this.scoredRuns().includes(key)
+          ? SCORED_RUN
+          : refusal && !refusal.ok
+            ? refusal.problems[0].message
+            : null,
     });
   }
 
@@ -392,6 +413,8 @@ export class CompetitionEdit {
       blocked: null,
       unconfirmed: false,
       reloadOnLeave: false,
+      asking: null,
+      decided: null,
     });
     this.focus('app-edit-form :is(input, select, textarea)');
   }
@@ -480,6 +503,20 @@ export class CompetitionEdit {
     }
   }
 
+  /** The answer to what happens to the scores already given; null goes back to the form. */
+  protected async decide(decision: RuleDecision | null): Promise<void> {
+    const form = this.form();
+    if (!form?.asking) {
+      return;
+    }
+    const edit = form.asking;
+    const decided = decision ? { edit: JSON.stringify(edit), decision } : null;
+    this.form.set({ ...form, asking: null, decided });
+    if (decided) {
+      await this.submit(edit);
+    }
+  }
+
   private async submit(edit: Edit): Promise<void> {
     const state = this.state();
     const form = this.form();
@@ -494,16 +531,24 @@ export class CompetitionEdit {
       this.form.set({ ...attempt, problems: checked.problems });
       return;
     }
-    const nothingNew = !hasChanges(competitionChanges(edition.competition, checked.competition));
+    const changes = competitionChanges(edition.competition, checked.competition);
+    const nothingNew = !hasChanges(changes);
     if (nothingNew && !form.unconfirmed) {
       this.finish(edition, edit, 'Nothing to change');
+      return;
+    }
+
+    const decision = form.decided?.edit === JSON.stringify(edit) ? form.decided.decision : null;
+    if (!decision && changes.tasks.some(({ scoringChanged }) => scoringChanged)) {
+      this.form.set({ ...attempt, asking: edit });
       return;
     }
 
     this.form.set({ ...attempt, saving: true });
     try {
       const opened = form.action === 'add' ? null : form.opened;
-      const result = await this.gateway.save(edition.editionId, edit, opened);
+      const decidedBy = this.session.user()?.uid ?? '';
+      const result = await this.gateway.save(edition.editionId, edit, opened, decidedBy, decision);
       this.status.set('');
       const isGone = result.kind === 'conflict' && !result.cells;
       // The form is shown in its row, so a row that is gone stays listed until the form is closed.
@@ -521,6 +566,10 @@ export class CompetitionEdit {
           break;
         case 'problems':
           this.form.set({ ...attempt, problems: result.problems });
+          break;
+        case 'undecided':
+          // Someone else's edit meanwhile made this one matter for points.
+          this.form.set({ ...attempt, asking: edit });
           break;
         case 'conflict':
           this.form.set(

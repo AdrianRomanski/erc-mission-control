@@ -14,8 +14,12 @@ import {
   collection,
   doc,
   getDocFromServer,
+  getDocsFromServer,
+  limit,
+  query,
   runTransaction,
   serverTimestamp,
+  where,
 } from 'firebase/firestore';
 
 export interface EditionImport {
@@ -44,6 +48,18 @@ export class CompetitionGateway {
     const snapshot = await getDocFromServer(doc(this.firestore, CURRENT_EDITION_PATH));
     const name: unknown = snapshot.data()?.['name'];
     return typeof name === 'string' ? name : null;
+  }
+
+  /** Whether judges have scored in the current edition, which an import would leave behind. */
+  async currentEditionHasScores(): Promise<boolean> {
+    const pointer = await getDocFromServer(doc(this.firestore, CURRENT_EDITION_PATH));
+    const editionId: unknown = pointer.data()?.['editionId'];
+    if (typeof editionId !== 'string') {
+      return false;
+    }
+    const runs = collection(this.firestore, EDITIONS_COLLECTION, editionId, SCHEDULE_SUBCOLLECTION);
+    const scored = await getDocsFromServer(query(runs, where('hasScores', '==', true), limit(1)));
+    return !scored.empty;
   }
 
   /**

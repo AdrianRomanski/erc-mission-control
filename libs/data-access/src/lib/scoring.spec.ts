@@ -265,6 +265,17 @@ describe('rule changes', () => {
     expect(recalculated(20)).toBe(60);
   });
 
+  it('keep the points of an item that became another type, instead of reading its count anew', () => {
+    const manual: RuleChange = {
+      ...withPoints(100, 2, 'recalculate'),
+      items: RULES.items.map((item) =>
+        item.ruleId === FIND ? { ...item, type: 'manual', points: 100, maxCount: null } : item,
+      ),
+    };
+    // 3 probes were worth 120 and the new maximum is 100; not 3 points.
+    expect(effectiveScore(score, [manual]).result.items[0].points).toBe(100);
+  });
+
   it('do not change the answers they were given', () => {
     const changes = [withPoints(1, 3, 'keep'), withPoints(1, 2, 'recalculate')];
     rulesAfter(RULES, changes);

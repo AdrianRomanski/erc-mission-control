@@ -34,6 +34,7 @@ vi.mock('firebase/firestore', (original) =>
   }),
 );
 
+const HEAD = 'head-1';
 const RUN_1 = '2027-09-10-0900~probing~T01';
 const RUN_2 = '2027-09-10-1000~probing~T02';
 
@@ -120,7 +121,7 @@ describe('CompetitionEditGateway', () => {
       key,
       cells: { ...before, ...cells },
     };
-    return { edit, before, save: () => gateway().save('e1', edit, before) };
+    return { edit, before, save: () => gateway().save('e1', edit, before, HEAD) };
   }
 
   it('loads the current edition; a missing revision and rules version have defaults', async () => {
@@ -131,6 +132,7 @@ describe('CompetitionEditGateway', () => {
       name: 'ERC 2027',
       revision: 0,
       rulesVersions: { probing: 1, presentation: 1 },
+      scoredRuns: [],
       competition: sample(),
     });
   });
@@ -171,13 +173,55 @@ describe('CompetitionEditGateway', () => {
     await (await change('tasks', 'presentation', { name: 'Talk' })).save();
     expect(store.get('editions/e1/tasks/presentation')).not.toHaveProperty('rulesVersion');
 
-    await (await change('items', 'presentation\nO/PRS-010', { points: '60' })).save();
+    await (await change('items', 'presentation\nO/PRS-010', { title: 'Talk' })).save();
     expect(store.get('editions/e1/tasks/presentation')).toMatchObject({
       name: 'Talk',
       order: 1,
       rulesVersion: 2,
     });
     expect(store.get('editions/e1/tasks/probing')).not.toHaveProperty('rulesVersion');
+  });
+
+  it('stores the answer for a change that affects points, next to the new version', async () => {
+    const { edit, before } = await change('items', 'presentation\nO/PRS-010', { points: '60' });
+
+    expect(await gateway().save('e1', edit, before, HEAD)).toMatchObject({ kind: 'undecided' });
+    expect(revision()).toBeUndefined();
+
+    const saved = await gateway().save('e1', edit, before, HEAD, 'recalculate');
+    expect(saved).toMatchObject({ kind: 'saved', edition: { rulesVersions: { presentation: 2 } } });
+    expect(store.get('editions/e1/tasks/presentation')).toMatchObject({ rulesVersion: 2 });
+    expect(store.get('editions/e1/tasks/presentation/ruleChanges/2')).toMatchObject({
+      decision: 'recalculate',
+      decidedBy: HEAD,
+      timeDeductions: [],
+      items: [{ ruleId: 'O/PRS-010', points: 60, type: 'manual' }],
+    });
+  });
+
+  it('stores that a text change has no effect on points, without asking', async () => {
+    await (await change('items', 'probing\nO/PRB-010', { description: 'Clearer.' })).save();
+    expect(store.get('editions/e1/tasks/probing/ruleChanges/2')).toMatchObject({
+      decision: 'noEffect',
+      items: [{ ruleId: 'O/PRB-010', points: 40, maxCount: 3 }, {}, {}, {}],
+    });
+  });
+
+  it('does not delete a run with a score, also one that arrives during the save', async () => {
+    const before = await opened('schedule', RUN_1);
+    const remove = () =>
+      gateway().save('e1', { action: 'remove', target: 'schedule', key: RUN_1 }, before, HEAD);
+    const path = `editions/e1/schedule/${RUN_1}`;
+    meanwhile = () => store.set(path, { ...store.get(path), hasScores: true });
+
+    const refused = {
+      kind: 'problems',
+      problems: [{ message: "This run already has a score, so it can't be deleted" }],
+    };
+    expect(await remove()).toMatchObject(refused);
+    expect(await remove()).toMatchObject(refused);
+    expect(store.has(path)).toBe(true);
+    expect((await gateway().load())?.scoredRuns).toEqual([RUN_1]);
   });
 
   it('writes nothing for an edit with problems', async () => {
@@ -200,7 +244,12 @@ describe('CompetitionEditGateway', () => {
 
   it('says so when the row was deleted meanwhile', async () => {
     const mine = await change('schedule', RUN_1, { start: '08:00' });
-    await gateway().save('e1', { action: 'remove', target: 'schedule', key: RUN_1 }, mine.before);
+    await gateway().save(
+      'e1',
+      { action: 'remove', target: 'schedule', key: RUN_1 },
+      mine.before,
+      HEAD,
+    );
     expect(await mine.save()).toMatchObject({ kind: 'conflict', cells: null });
   });
 
@@ -239,7 +288,7 @@ describe('CompetitionEditGateway', () => {
       async () => {
         const cells = { ...(await opened('schedule', RUN_1)), start: '12:00', end: '12:30' };
         const edit = { action: 'add', target: 'schedule', key: 'new', cells } as const;
-        return { save: () => gateway().save('e1', edit, null) };
+        return { save: () => gateway().save('e1', edit, null, HEAD) };
       },
     ],
     [
@@ -247,7 +296,7 @@ describe('CompetitionEditGateway', () => {
       async () => {
         const cells = { id: 'T03', name: 'New', origin: 'Italy' };
         const edit = { action: 'add', target: 'teams', key: 'T03', cells } as const;
-        return { save: () => gateway().save('e1', edit, null) };
+        return { save: () => gateway().save('e1', edit, null, HEAD) };
       },
     ],
     [
@@ -255,7 +304,7 @@ describe('CompetitionEditGateway', () => {
       async () => {
         const edit = { action: 'remove', target: 'schedule', key: RUN_1 } as const;
         const before = await opened('schedule', RUN_1);
-        return { save: () => gateway().save('e1', edit, before) };
+        return { save: () => gateway().save('e1', edit, before, HEAD) };
       },
     ],
   ])('applies a %s once when the first answer is lost', async (_, prepare) => {
@@ -288,10 +337,12 @@ describe('CompetitionEditGateway', () => {
     const cells = { ...(await opened('schedule', RUN_1)), start: '12:00', end: '12:30' };
     const edit = { action: 'add', target: 'schedule', key: 'new', cells } as const;
     loseAnswer = true;
-    await expect(gateway().save('e1', edit, null)).rejects.toMatchObject({ maybeStored: true });
+    await expect(gateway().save('e1', edit, null, HEAD)).rejects.toMatchObject({
+      maybeStored: true,
+    });
 
     const retry = { ...edit, cells: { ...cells, teamId: 'T02' } };
-    expect(await gateway().save('e1', retry, null)).toMatchObject({
+    expect(await gateway().save('e1', retry, null, HEAD)).toMatchObject({
       kind: 'problems',
       problems: [{ message: expect.stringContaining('already added this run') }],
     });

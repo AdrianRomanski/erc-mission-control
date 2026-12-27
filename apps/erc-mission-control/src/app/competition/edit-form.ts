@@ -16,6 +16,7 @@ import {
   type EditCells,
   type EditProblem,
   type EditTarget,
+  type RuleDecision,
   competitionJudges,
 } from '@erc-mission-control/data-access';
 import { Button } from '../ui/button';
@@ -58,6 +59,8 @@ export class EditForm implements OnInit {
   readonly unconfirmed = input(false);
   readonly blocked = input<EditBlocked | null>(null);
   readonly saving = input(false);
+  /** The change affects points: ask what happens to the scores already given. */
+  readonly asking = input(false);
   /** Saving takes long enough to say why. */
   readonly waiting = input(false);
   readonly removable = input(false);
@@ -68,6 +71,7 @@ export class EditForm implements OnInit {
   readonly cancelled = output<void>();
   readonly removed = output<void>();
   readonly latestLoaded = output<void>();
+  readonly decided = output<RuleDecision | null>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -124,7 +128,14 @@ export class EditForm implements OnInit {
       }));
   });
 
+  protected readonly locked = computed(() => this.saving() || this.asking());
+
   constructor() {
+    effect(() => {
+      if (this.asking() && this.submitted) {
+        this.focus('.form__question');
+      }
+    });
     // Only after the user's own attempt, so a form that merely shows problems takes no focus.
     effect(() => {
       const failed =
@@ -215,7 +226,7 @@ export class EditForm implements OnInit {
 
   protected submit(event: Event): void {
     event.preventDefault();
-    if (this.saving()) {
+    if (this.locked()) {
       return;
     }
     this.submitted = true;

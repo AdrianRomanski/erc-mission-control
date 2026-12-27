@@ -152,8 +152,8 @@ service cloud.firestore {
 
         function submits() {
           return score().keys().hasOnly(['runId', 'taskId', 'teamId', 'judgeUid', 'judgeEmail',
-              'judgeName', 'rulesVersion', 'rules', 'entries', 'result', 'status', 'revision',
-              'submissionId', 'submittedAt'])
+              'judgeName', 'rulesVersion', 'rules', 'entries', 'result', 'status', 'submissionId',
+              'replaces', 'submittedAt'])
             && scoreId == request.auth.uid + '~' + score().runId
             && isCurrent()
             && isAssigned(get(runPath(score().runId)).data)
@@ -176,11 +176,15 @@ service cloud.firestore {
         }
 
         allow get: if hasJudgeRole() && scoreId.split('~')[0] == request.auth.uid;
-        allow create: if submits() && score().revision == 1;
-        // The next revision, so an outdated device can't overwrite a newer submission.
+        // Each submission names the one it replaces, so an outdated device can't overwrite a newer
+        // one, not even with the second of two queued submissions.
+        allow create: if submits() && score().replaces == null;
         allow update: if resource.data.status == 'submitted'
           && submits()
-          && score().revision == resource.data.revision + 1;
+          && score().replaces == resource.data.submissionId;
+        // The same submission again: the device resends it when the server's answer was lost.
+        allow update: if submits()
+          && score().diff(resource.data).affectedKeys().hasOnly(['submittedAt']);
       }
     }
 

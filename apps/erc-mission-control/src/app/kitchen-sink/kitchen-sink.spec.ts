@@ -40,6 +40,7 @@ describe('KitchenSink', () => {
       'change',
       'add-item',
       'add-run',
+      'question',
       'judge',
       'failed',
       'unconfirmed',

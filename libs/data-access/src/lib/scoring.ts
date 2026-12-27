@@ -243,6 +243,35 @@ export function rulesAfter(rules: ScoringRules, changes: readonly RuleChange[]):
     );
 }
 
+/**
+ * The entries of a score given under `from`, for use under `to`. A count means nothing for an item
+ * that became, say, manual, so such an item keeps the points it had, within its new range.
+ */
+export function entriesAfter(
+  entries: ScoreEntries,
+  from: ScoringRules,
+  to: ScoringRules,
+): ScoreEntries {
+  const types = new Map(to.items.map(({ ruleId, type }) => [ruleId, type]));
+  const changed = from.items.filter(({ ruleId, type }) => (types.get(ruleId) ?? type) !== type);
+  if (changed.length === 0) {
+    return entries;
+  }
+  const { items } = scoreTask(from, entries);
+  return {
+    ...entries,
+    items: entries.items.map((entry) =>
+      changed.some(({ ruleId }) => ruleId === entry.ruleId)
+        ? {
+            ...entry,
+            value: null,
+            override: items.find(({ ruleId }) => ruleId === entry.ruleId)?.points ?? 0,
+          }
+        : entry,
+    ),
+  };
+}
+
 export interface StoredScore {
   runId: string;
   taskId: string;
@@ -256,10 +285,10 @@ export interface StoredScore {
   result: TaskResult;
   /** S-11 adds approval; a judge can change a score only while it is `submitted`. */
   status: string;
-  /** Raised by one with every submission. */
-  revision: number;
   /** New with every submission, so a device can recognise its own. */
   submissionId: string;
+  /** The submission this one is based on; the rules refuse it when another one is stored. */
+  replaces: string | null;
 }
 
 /** The judge comes first, so rules can tell whose a score is before it exists. */
@@ -274,5 +303,9 @@ export function effectiveScore(
 ): { rules: ScoringRules; result: TaskResult } {
   const given: ScoringRules = { version: score.rulesVersion, ...score.rules };
   const rules = rulesAfter(given, changes);
-  return { rules, result: rules === given ? score.result : scoreTask(rules, score.entries) };
+  return {
+    rules,
+    result:
+      rules === given ? score.result : scoreTask(rules, entriesAfter(score.entries, given, rules)),
+  };
 }

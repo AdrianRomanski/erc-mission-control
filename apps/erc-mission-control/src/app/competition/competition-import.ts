@@ -6,6 +6,7 @@ import {
   parseCompetition,
 } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
+import { CONFIRM } from '../auth/sign-out';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';
 import { CompetitionGateway } from './competition-gateway';
@@ -15,6 +16,9 @@ import { TEMPLATE_FILE_NAME, XLSX_MIME, buildTemplate } from './template';
 import { XlsxError, readXlsx } from './xlsx';
 
 export const MAX_FILE_BYTES = 5_000_000;
+export const SCORES_CONFIRMATION =
+  'Judges have already scored in the current competition. Those scores stay with it, and scores ' +
+  "still waiting on a judge's phone won't be accepted any more. Import anyway?";
 
 type ImportState =
   | { kind: 'choose' }
@@ -44,6 +48,7 @@ type ImportState =
 export class CompetitionImport {
   private readonly gateway = inject(CompetitionGateway);
   private readonly session = inject(AuthSession);
+  private readonly confirm = inject(CONFIRM);
 
   protected readonly state = signal<ImportState>({ kind: 'choose' });
   protected readonly currentEdition = signal<string | null | undefined>(undefined);
@@ -139,6 +144,10 @@ export class CompetitionImport {
     const { competition, editionId } = preview;
     this.state.set({ ...preview, importing: true, error: null });
     try {
+      if ((await this.gateway.currentEditionHasScores()) && !this.confirm(SCORES_CONFIRMATION)) {
+        this.state.set({ ...preview, importing: false, error: null });
+        return;
+      }
       const edition = { editionId, name, createdBy: user.uid, competition };
       const storedName = await this.gateway.importEdition(edition);
       this.state.set({ kind: 'done', name: storedName });

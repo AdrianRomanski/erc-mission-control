@@ -58,8 +58,20 @@ Made while planning, because the owner asked not to be questioned:
 - **A run with a score** gets `hasScores: true` in the same batch as the score, and can't be deleted.
 - **Overrides** stay between 0 and the item's maximum (for penalties: at most 0).
 - **A negative sum is cut like in the sheet**: −40 at −10% is −36.
-- **Two devices, one judge:** each submission raises the score's `revision`; an outdated one is refused
-  and the judge chooses which to keep.
+- **Two devices, one judge:** each submission names the one it `replaces`. If another one is stored, it is
+  refused and the judge chooses which to keep. A counter wouldn't do: the second of two queued
+  submissions would match it.
+- **A lost answer:** the same submission may arrive twice, and a stored `submissionId` counts as sent
+  whatever the write's promise said.
+- **Editing after a rule change** uses the rules that apply to the score after the answers, not the live
+  task, so sending it again can't undo "keep".
+- **An item that changed its type** keeps its points when scores are recalculated.
+- **Home keeps the edition's tasks and the judge's runs of all days on the device**, so a run never opened
+  before can be scored offline. It also lists every score that hasn't reached the jury, also from another
+  day, a deleted run or an earlier edition.
+- **Importing over an edition with scores** asks first: its scores stay behind, and those still waiting
+  on phones are refused.
+- **Signing out** warns while scores haven't reached the jury.
 
 ## What We're NOT Doing
 
@@ -161,7 +173,8 @@ states for loading, empty, problems, waiting, sent, refused, conflict and no acc
 **Intent**: The app shell and every lazy screen load from the device.
 
 **Contract**: `@angular/service-worker` in the production and emulator builds; `ngsw-worker.js` served with
-`no-cache`.
+`no-cache`. Playwright blocks service workers everywhere except in the cold-start spec, because
+`page.route` can't see requests they answer. The spec opens a run that was never opened online.
 
 ### Success Criteria:
 
@@ -212,7 +225,7 @@ include a refused write, not only a clean reconnect.
 
 #### Automated
 
-- [ ] 2.1 Rules tests pass, each refusal with an allowed twin
+- [x] 2.1 Rules tests pass, each refusal with an allowed twin — 711066c
 
 ### Phase 3: The head judge's decision
 

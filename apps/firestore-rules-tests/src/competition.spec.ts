@@ -311,6 +311,8 @@ describe('editing the current edition', () => {
     for (const [, user] of NOT_HEAD_JUDGE) {
       const db = user.db();
       await assertFails(edit(db, (b) => write(b, db, LIVE)));
+      // Without the revision, which only the head judge may raise, the content's own rule refuses.
+      await assertFails(edit(db, (b) => write(b, db, LIVE), null));
     }
     const db = as('headJudge');
     await assertFails(edit(db, (b) => write(b, db, LIVE), null));

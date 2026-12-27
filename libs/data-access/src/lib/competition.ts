@@ -912,6 +912,9 @@ function readFormula(row: RowOf<'items'>): FormulaLine[] {
     if (sign && (toNumber(step) === 0 || toNumber(per) === 0)) {
       return `Formula "${part}" has a step of 0`;
     }
+    if (toNumber(limit) === 0 && /[<≤]/.test(op)) {
+      return `Formula "${part}" is never used; for a measurement of 0, start a line with >=0`;
+    }
     return {
       op: op.replace('≤', '<=').replace('≥', '>=') as FormulaLine['op'],
       limit: toNumber(limit),
@@ -938,13 +941,19 @@ function checkFormula(
   // Between two limits every line goes one way, so these show all there is to see.
   const probes = [near, 1e9, ...limits.flatMap((limit) => [limit - near, limit, limit + near])];
   const fits = probes.map((value) => formula.filter((line) => fitsLimit(line, value)).length);
-  const outside = formula.find(({ start }) => start < minPoints || start > points);
+  // What a line gives where it begins: with "started", past a limit it doesn't include, a step less.
+  const outside = formula.find(({ op, limit }) => {
+    const first = op === '>' ? limit + near : op === '<' ? limit - near : limit;
+    const given = Number((formulaPoints(formula, first) ?? 0).toFixed(3));
+    return given < minPoints || given > points;
+  });
   // Rounded, because a probe is only near the end of its line. A 0 that isn't measured gives 0.
   const reached = [
     countsZero(formula) ? (formulaPoints(formula, 0) ?? 0) : 0,
     ...probes.map((value) => Number((formulaPoints(formula, value) ?? 0).toFixed(3))),
   ];
-  const [most, fewest] = [Math.max(...reached), Math.min(...reached)];
+  // An item with nothing measured gives 0, so the fewest is never more.
+  const [most, fewest] = [Math.max(...reached), Math.min(0, ...reached)];
   if (fits.includes(0)) {
     row.fail('Formula leaves out some measurements, e.g. exactly at a limit', 'formula');
   } else if (fits.some((count) => count > 1)) {

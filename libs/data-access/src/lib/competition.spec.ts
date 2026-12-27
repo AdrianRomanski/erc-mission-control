@@ -573,6 +573,11 @@ describe('formulas', () => {
       'Formula has two lines for the same measurement',
     ],
     [
+      'a line for 0 that would never be used',
+      (row) => (row[FORMULA] = '<=0: 30; >0: 30 -6 per 1 rounded'),
+      'for a measurement of 0, start a line with >=0',
+    ],
+    [
       'lines that overlap',
       (row) => (row[FORMULA] = '<=80: 15 +1 per full 1; >75: 0 -1 per started 0.5'),
       'Formula has two lines for the same measurement',
@@ -599,13 +604,15 @@ describe('formulas', () => {
     expect(found[0]).toContain(message);
   });
 
-  it('may be flat and never below 0, as nothing measured gives 0', () => {
-    const flat = workbookWith((row) => {
-      row[POINTS] = 20;
-      row[FORMULA] = '<=5: 20; >5: 10';
-      row[LOWEST] = 0;
+  it.each([
+    ['is never below 0', '<=5: 20; >5: 10', 20],
+    ['goes up from the lowest points it gives', '>=0: 10 +1 per full 1', 50],
+    ['starts a step below what it says', '>0: 30 -6 per started 1', 24],
+  ])('may be one that %s', (_case, formula, points) => {
+    const sheets = workbookWith((row) => {
+      [row[POINTS], row[FORMULA], row[LOWEST]] = [points, formula, 0];
     });
-    expect(problems(flat)).toEqual([]);
+    expect(problems(sheets)).toEqual([]);
   });
 
   it('can not be required by another rule', () => {

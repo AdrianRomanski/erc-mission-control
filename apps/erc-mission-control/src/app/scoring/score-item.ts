@@ -7,6 +7,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 import {
   type FormulaLine,
@@ -74,11 +75,12 @@ export class ScoreItem {
   private readonly range = computed(() => pointsRange(this.item()));
   /** It can be worth more or less than 0, and a phone's number keyboard has no minus. */
   protected readonly eitherSign = computed(() => this.range().min < 0 && this.range().max > 0);
-  /** Whether the judge's own points take off. Until there are some, like the calculated ones. */
-  protected readonly minus = linkedSignal<number, boolean>({
-    source: () => this.entry().override ?? 0,
-    computation: (own, previous) =>
-      own === 0 ? (previous?.value ?? this.result().calculated < 0) : own < 0,
+  /** The side the judge chose, or typed points on. */
+  private readonly side = signal<boolean | null>(null);
+  /** Whether the judge's own points take off. Until they say so, like the calculated ones. */
+  protected readonly minus = computed(() => {
+    const own = this.entry().override;
+    return own ? own < 0 : (this.side() ?? this.result().calculated < 0);
   });
   protected readonly maxCount = computed(() => this.item().maxCount ?? Infinity);
   protected readonly worth = computed(() => {
@@ -206,17 +208,19 @@ export class ScoreItem {
   }
 
   protected override(points: number | null): void {
+    // Kept when the field is emptied to type another number.
+    this.side.set(this.minus());
     this.entryChange.emit({ ...this.entry(), override: this.signed(points) });
   }
 
   protected setMinus(minus: boolean): void {
     const points = this.unsigned(this.entry().override);
-    this.minus.set(minus);
-    this.override(points);
+    this.side.set(minus);
+    this.entryChange.emit({ ...this.entry(), override: points && minus ? -points : points });
   }
 
   protected changePoints(): void {
-    this.minus.set(this.result().calculated < 0);
+    this.side.set(null);
     this.overriding.set(true);
     this.focusOn('override');
   }

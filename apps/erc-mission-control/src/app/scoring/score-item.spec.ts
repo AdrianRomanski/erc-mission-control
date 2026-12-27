@@ -187,6 +187,18 @@ describe('ScoreItem', () => {
     expect((again.get('item-override') as HTMLInputElement).value).toBe('7');
   });
 
+  it('follows the calculated side until the judge has chosen one', async () => {
+    const { get, type, click, entry } = await render(MASS);
+    await click('item-change-points');
+    expect(get('item-plus')?.getAttribute('aria-pressed')).toBe('true');
+    await type('item-value', '80');
+    expect(get('item-minus')?.getAttribute('aria-pressed')).toBe('true');
+    await click('item-plus');
+    await type('item-value', '81');
+    await type('item-override', '8');
+    expect(entry().override).toBe(8);
+  });
+
   it.each([{}, { override: -7 }])('never takes the side for the mass itself (%o)', async (own) => {
     const { get, type, click, entry } = await render(MASS, { value: 80, ...own });
     await type('item-value', '81');

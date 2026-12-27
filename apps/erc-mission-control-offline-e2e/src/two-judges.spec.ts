@@ -49,6 +49,13 @@ async function fillPerfectScore(page: Page): Promise<void> {
   await expect(page.getByTestId('score-total')).toHaveText('Total: 200 pts');
 }
 
+/** Also after an outage, when Firestore takes a while to try again. */
+async function expectSent(page: Page): Promise<void> {
+  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
+    timeout: 30_000,
+  });
+}
+
 async function expectBlank(page: Page): Promise<void> {
   await expect(page.getByTestId('score-team')).toHaveText('Rover Team Alpha');
   await expect(page.getByTestId('score-total')).toHaveText('Total: 0 pts');
@@ -70,15 +77,13 @@ test('two judges score one run in an outage, and both scores arrive as entered',
 }) => {
   const context = await browser.newContext({ timezoneId: VISUAL_TIMEZONE });
   const tom = await context.newPage();
-  for (const [page, judge] of [
-    [jo, JUDGES.jo],
-    [tom, JUDGES.tom],
-  ] as const) {
+  const start = async (page: Page, judge: { email: string }) => {
     await freezeDay(page);
     await signIn(page, judge);
     await page.route(EMULATOR_ROUTE, (route) => route.abort());
     await openRun(page);
-  }
+  };
+  await Promise.all([start(jo, JUDGES.jo), start(tom, JUDGES.tom)]);
   await expect(jo.getByTestId('score-other-judge')).toContainText('Tom Taskmain');
   await expect(tom.getByTestId('score-other-judge')).toContainText('Jo Judge');
 
@@ -90,9 +95,9 @@ test('two judges score one run in an outage, and both scores arrive as entered',
 
   // Jo's score arrives while Tom's is still waiting.
   await jo.unroute(EMULATOR_ROUTE);
-  await expect(jo.getByTestId('score-status')).toHaveText('Sent to the jury', { timeout: 30_000 });
+  await expectSent(jo);
   await tom.unroute(EMULATOR_ROUTE);
-  await expect(tom.getByTestId('score-status')).toHaveText('Sent to the jury', { timeout: 30_000 });
+  await expectSent(tom);
   expect(await storedTotals()).toEqual({ [JUDGES.jo.email]: 72, [JUDGES.tom.email]: 200 });
 
   // A correction is about one's own score only.
@@ -139,17 +144,13 @@ test('two judges on one device: neither gets the other’s score, nor sends it',
   await expectBlank(page);
   await fillPerfectScore(page);
   await page.getByTestId('score-submit').click();
-  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
-    timeout: 30_000,
-  });
+  await expectSent(page);
   // Jo's waits on the device for Jo.
   expect(await storedTotals()).toEqual({ [JUDGES.tom.email]: 200 });
 
   await handOver(JUDGES.jo);
   await openRun(page);
   await expect(page.getByTestId('score-total')).toHaveText('Total: 72 pts');
-  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
-    timeout: 30_000,
-  });
+  await expectSent(page);
   expect(await storedTotals()).toEqual({ [JUDGES.jo.email]: 72, [JUDGES.tom.email]: 200 });
 });

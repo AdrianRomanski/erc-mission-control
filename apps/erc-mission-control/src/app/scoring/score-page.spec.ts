@@ -481,25 +481,28 @@ describe('ScorePage', () => {
 
   describe('with another judge on the run', () => {
     const GINA = { email: 'gina.google@example.test', name: 'Gina Google' };
-    const judges = [{ email: JO, name: 'Jo Judge' }, GINA];
+    const run = { ...SHEET.run!, judges: [{ email: JO, name: 'Jo Judge' }, GINA] };
+    const ginaSignsIn = async (settle: () => Promise<unknown>) => {
+      user.set({ uid: 'u2', email: GINA.email, role: 'judge' });
+      await settle();
+      sheet({ ...SHEET, run });
+    };
 
     it('names them, and says that the scores are separate', async () => {
-      const { text } = await render({ run: { ...SHEET.run!, judges } });
+      const { text } = await render({ run });
       expect(text('score-other-judge')).toBe(
         "Gina Google scores this run too. You don't see each other's scores.",
       );
     });
 
     it('leaves them nothing when they sign in while the page is open in another tab', async () => {
-      const { get, text, settle, type, click } = await render({ run: { ...SHEET.run!, judges } });
+      const { get, text, settle, type, click } = await render({ run });
       // Not a time yet, so only this page has it.
       await type(get('score-seconds'), '45');
       await click(get('score-submit'));
       expect(get('score-problems')).not.toBeNull();
 
-      user.set({ uid: 'u2', email: GINA.email, role: 'judge' });
-      await settle();
-      sheet({ ...SHEET, run: { ...SHEET.run!, judges } });
+      await ginaSignsIn(settle);
       await settle();
       expect(text('score-other-judge')).toContain('Jo Judge scores this run too.');
       expect(get('score-seconds')!.value).toBe('');
@@ -511,12 +514,10 @@ describe('ScorePage', () => {
     });
 
     it('does not tell them about a score of the first that could not be sent', async () => {
-      const { get, settle, fill, click } = await render({ run: { ...SHEET.run!, judges } });
+      const { get, settle, fill, click } = await render({ run });
       await fill();
       await click(get('score-submit'));
-      user.set({ uid: 'u2', email: GINA.email, role: 'judge' });
-      await settle();
-      sheet({ ...SHEET, run: { ...SHEET.run!, judges } });
+      await ginaSignsIn(settle);
       refuse(new Error('the queue is full'));
       await settle();
       expect(get('score-team')).not.toBeNull();
@@ -532,7 +533,7 @@ describe('ScorePage', () => {
     });
 
     it('says nothing any more once the judge is taken off the run', async () => {
-      const { get, type, settle } = await render({ run: { ...SHEET.run!, judges } });
+      const { get, type, settle } = await render({ run });
       await type(get('score-minutes'), '5');
       sheet({ ...SHEET, run: { ...SHEET.run!, judges: [GINA] } });
       await settle();

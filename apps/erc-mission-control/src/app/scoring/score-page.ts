@@ -230,12 +230,9 @@ export class ScorePage {
     });
   });
   /** The two time fields as typed. Kept apart from the stored total, or an emptied one reads as 0. */
-  protected readonly time = linkedSignal({
+  protected readonly time = linkedSignal<TimeSource, TimeParts>({
     source: () => ({ key: this.key(), total: this.view()?.entries.seconds ?? null }),
-    computation: (
-      { key, total },
-      previous?: { source: TimeSource; value: TimeParts },
-    ): TimeParts =>
+    computation: ({ key, total }, previous) =>
       // Another judge may sign in while this page stays open in a second tab.
       previous?.source.key === key && totalSeconds(previous.value) === total
         ? previous.value

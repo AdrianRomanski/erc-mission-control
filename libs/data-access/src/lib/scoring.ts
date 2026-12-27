@@ -188,11 +188,11 @@ function calculate(
   const { min, max } = pointsRange(item);
   switch (item.type) {
     case 'bands': {
+      // 0 means that there was nothing to measure.
       const measured = item.compareWith
         ? measuredDifference(value, entryFor(entries, item.compareWith).value)
-        : value;
-      // 0 means that there was nothing to measure.
-      return measured === null || value === 0 ? 0 : bandPoints(item.bands ?? [], measured);
+        : value || null;
+      return measured === null ? 0 : bandPoints(item.bands ?? [], measured);
     }
     case 'percent':
       return clean((-scored() * clamp(value, 0, -item.points)) / 100);
@@ -261,6 +261,16 @@ function rangeMessage(min: number, max: number): string {
   return Number.isFinite(most) ? `Must be from 0 to ${most}` : 'Must be 0 or more';
 }
 
+/** What to ask for when nothing was entered. Null: may stay empty, as no penalty is the normal case. */
+const MISSING: Record<ItemType, string | null> = {
+  perUnit: 'Enter a count',
+  yesNo: 'Choose yes or no',
+  manual: 'Enter points',
+  bands: 'Enter the measurement, or 0 if there is none',
+  penalty: null,
+  percent: null,
+};
+
 /** Everything that still has to be entered before the score can be submitted (FR-009). */
 export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): ScoreProblem[] {
   const problems: ScoreProblem[] = [];
@@ -291,20 +301,11 @@ export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): Score
       const entry = entryFor(entries, other.ruleId);
       return !!entry.value && entry.override === null;
     });
-    // No penalty is the normal case, and an item that can't count needs no measurement.
-    const optional =
-      type === 'penalty' ||
-      type === 'percent' ||
-      result.requirementUnmet ||
-      (override !== null && !compared);
-    if (value === null && !optional) {
-      const message = {
-        perUnit: 'Enter a count',
-        yesNo: 'Choose yes or no',
-        manual: 'Enter points',
-        bands: 'Enter the measurement, or 0 if there is none',
-      };
-      problems.push({ ruleId, field: 'value', message: message[type as keyof typeof message] });
+    // An item that can't count needs no measurement.
+    const optional = result.requirementUnmet || (override !== null && !compared);
+    const missing = MISSING[type];
+    if (value === null && missing && !optional) {
+      problems.push({ ruleId, field: 'value', message: missing });
     } else if (result.feedbackNeeded && feedback.trim() === '') {
       const message = result.max > 0 ? 'Say why points were lost' : 'Say what the penalty is for';
       problems.push({ ruleId, field: 'feedback', message });
@@ -387,8 +388,11 @@ export function entriesAfter(
   );
   const changed = from.items.filter(({ ruleId, compareWith }) => {
     const other = now.get(ruleId)?.compareWith;
-    if (rewritten.has(ruleId) || !other) {
-      return rewritten.has(ruleId);
+    if (rewritten.has(ruleId)) {
+      return true;
+    }
+    if (!other) {
+      return false;
     }
     // Compared with something new that this judge was never asked to measure.
     const unmeasured = other !== compareWith && entryFor(entries, other).value === null;

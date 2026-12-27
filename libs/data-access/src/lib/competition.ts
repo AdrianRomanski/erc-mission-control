@@ -323,6 +323,14 @@ const MAX_DESCRIPTION = 5_000;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 /** "1,000" typed as text: one thousand in English, exactly one in Polish. */
 const THOUSANDS = /^[-−]?[1-9]\d{0,2}(,\d{3})+$/;
+/** A number as people type it: decimal comma or point, any minus sign. */
+const toNumber = (text: string): number => Number(text.replace(',', '.').replace('−', '-'));
+/** The parts of a cell separated with semicolons. */
+const cellParts = (text: string): string[] =>
+  text
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 const EXCEL_ERROR = /^#(REF!|N\/A|NAME\?|VALUE!|DIV\/0!|NUM!|NULL!)$/;
 
@@ -410,7 +418,7 @@ class Row<K extends string> {
         key,
       );
     }
-    const value = Number(text.replace(',', '.').replace('−', '-'));
+    const value = toNumber(text);
     return Number.isFinite(value)
       ? value
       : this.fail(`${this.columns[key].header} "${text}" is not a number`, key);
@@ -760,10 +768,7 @@ function readBands(row: RowOf<'items'>, compared: boolean): Band[] {
   };
   const example = compared ? '<10: 6' : '>25: 10';
   const bands: Band[] = [];
-  for (const part of text.split(';').map((p) => p.trim())) {
-    if (part === '') {
-      continue;
-    }
+  for (const part of cellParts(text)) {
     const match = BAND.exec(part);
     if (!match) {
       return fail(`Bands "${part}" must look like ${example}`);
@@ -771,7 +776,7 @@ function readBands(row: RowOf<'items'>, compared: boolean): Band[] {
     if (THOUSANDS.test(match[2]) || THOUSANDS.test(match[3])) {
       return fail(`Bands "${part}" is unclear; write it without a thousands separator`);
     }
-    const [limit, points] = [match[2], match[3]].map((n) => Number(n.replace(',', '.')));
+    const [limit, points] = [match[2], match[3]].map(toNumber);
     const op = match[1].replace('≥', '>=') as Band['op'];
     if ((op === '<') !== compared) {
       return fail(
@@ -906,10 +911,7 @@ function addUnique(seen: Set<string>, value: string): boolean {
 /** "7:30 -10%; 12:30 -20%" as ordered steps. */
 function parseTimeDeductions(text: string, fail: (message: string) => void): TimeDeduction[] {
   const steps: TimeDeduction[] = [];
-  for (const part of text.split(';').map((p) => p.trim())) {
-    if (part === '') {
-      continue;
-    }
+  for (const part of cellParts(text)) {
     const match = /^(\d{1,3}):([0-5]\d)\s+[-−](\d{1,3}(?:\.\d+)?)\s*%$/.exec(part);
     const percent = Number(match?.[3]);
     if (!match || percent <= 0 || percent > 100) {

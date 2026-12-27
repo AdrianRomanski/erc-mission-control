@@ -8,7 +8,7 @@ import {
   venueInstant,
 } from './competition';
 import { maxTaskPoints } from './scoring';
-import { type SampleRows, addSampling, sampleRows } from './competition.sample';
+import { type SampleRows, addNavigation, addSampling, sampleRows } from './competition.sample';
 
 function workbook(change: (rows: SampleRows) => void = () => undefined): WorkbookSheets {
   const rows = sampleRows();
@@ -127,7 +127,7 @@ describe('parseCompetition', () => {
     expect(found).toEqual([
       'Teams 3: Team name is empty',
       'Teams 3: Team ID "t01" is used twice',
-      'Items 2: Type "bonus" must be per unit, yes/no, penalty, manual, bands, percent off',
+      'Items 2: Type "bonus" must be per unit, yes/no, penalty, manual, bands, formula, percent off',
       'Schedule 3: End must be after Start, on the same day',
       'Schedule 3: Team ID "T02" is not in the Teams sheet',
     ]);
@@ -244,7 +244,7 @@ describe('parseCompetition', () => {
 
   it("doesn't report the rows that require a rule with a problem of its own", () => {
     expect(problems(workbook((r) => (r.items[1][4] = 'per unti')))).toEqual([
-      'Items 3: Type "per unti" must be per unit, yes/no, penalty, manual, bands, percent off',
+      'Items 3: Type "per unti" must be per unit, yes/no, penalty, manual, bands, formula, percent off',
     ]);
   });
 
@@ -473,5 +473,144 @@ describe('measurements and percentages', () => {
     expect(problems(sheets)).toEqual([
       expect.stringContaining('Task "sampling" already has a rule of type "percent off"'),
     ]);
+  });
+});
+
+describe('formulas', () => {
+  const [POINTS, UNIT, FORMULA, LOWEST] = [5, 9, 12, 13];
+  const workbookWith = (change: (mass: CellValue[]) => void = () => undefined) =>
+    workbook((rows) => {
+      addNavigation(rows);
+      change(rows.items.find(([, ruleId]) => ruleId === 'O/ADP-TRV')!);
+    });
+  const mass = (formula: string) => {
+    const task = parsed(workbookWith((row) => (row[FORMULA] = formula))).tasks[4];
+    return task.items[0];
+  };
+
+  it('are read with their unit, lines and lowest points', () => {
+    const tasks = parsed(workbookWith()).tasks;
+    expect(tasks[2].items[0]).toMatchObject({
+      type: 'formula',
+      points: 30,
+      minPoints: 0,
+      unit: 'm',
+      formula: [{ op: '>=', limit: 0, start: 30, step: -6, per: 1, count: 'rounded' }],
+    });
+    expect(tasks[4].items[0]).toMatchObject({
+      minPoints: -50,
+      formula: [
+        { op: '<=', limit: 75, start: 15, step: 1, per: 1, count: 'full' },
+        { op: '>', limit: 75, start: 0, step: -1, per: 0.5, count: 'started' },
+      ],
+    });
+    expect(tasks[4].items[2]).toMatchObject({
+      formula: [
+        { op: '<=', limit: 5, start: 20, step: 0 },
+        { step: -10, count: 'full' },
+      ],
+    });
+  });
+
+  it('may be written the way people type them', () => {
+    expect(mass(' ≤75:15+1 per FULL 1 ;> 75 : 0 − 1 per 0,5 exact; ')).toMatchObject({
+      formula: [
+        { op: '<=', limit: 75, start: 15, step: 1, per: 1, count: 'full' },
+        { op: '>', limit: 75, start: 0, step: -1, per: 0.5, count: 'exact' },
+      ],
+    });
+  });
+
+  it('are not needed in a file made from an earlier template', () => {
+    const sheets = workbook(addSampling);
+    sheets['Items'] = sheets['Items'].map((row) => row.slice(0, FORMULA));
+    expect(problems(sheets)).toEqual([]);
+  });
+
+  const GOOD = '<=75: 15 +1 per full 1';
+  it.each<[string, (row: CellValue[]) => void, string]>([
+    ['no unit', (row) => (row[UNIT] = null), 'Unit is needed for type "formula"'],
+    ['no formula', (row) => (row[FORMULA] = null), 'Formula is needed for type "formula"'],
+    ['no lowest points', (row) => (row[LOWEST] = null), 'Lowest points is needed'],
+    ['lowest points above 0', (row) => (row[LOWEST] = 5), 'Lowest points must be 0 or negative'],
+    ['negative points', (row) => (row[POINTS] = -30), 'Points must be positive for formula'],
+    [
+      'arithmetic',
+      (row) => (row[FORMULA] = '30 - 6*d'),
+      'Formula "30 - 6*d" must look like >75: 0 -1 per started 0.5',
+    ],
+    [
+      'a line without a start',
+      (row) => (row[FORMULA] = `${GOOD}; >75: -1 per 1`),
+      'must look like',
+    ],
+    ['two roundings', (row) => (row[FORMULA] = '>=0: 30 -6 per full 1 rounded'), 'must look like'],
+    ['a step of 0', (row) => (row[FORMULA] = `${GOOD}; >75: 0 -1 per full 0`), 'has a step of 0'],
+    [
+      'a thousands separator',
+      (row) => (row[FORMULA] = `${GOOD}; >75: 0 -1 per full 1,000`),
+      'is unclear; write it without a thousands separator',
+    ],
+    [
+      'a step without a word for its parts',
+      (row) => (row[FORMULA] = `${GOOD}; >75: 0 -1 per 0.5`),
+      'must look like',
+    ],
+    [
+      'a limit that no line has',
+      (row) => (row[FORMULA] = '<75: 15 +1 per full 1; >75: 0 -1 per started 0.5'),
+      'Formula leaves out some measurements',
+    ],
+    [
+      'a hole between lines',
+      (row) => (row[FORMULA] = `${GOOD}; >80: 0 -1 per started 0.5`),
+      'Formula leaves out some measurements',
+    ],
+    ['no line for more', (row) => (row[FORMULA] = GOOD), 'Formula leaves out some measurements'],
+    [
+      'a third line',
+      (row) => (row[FORMULA] = `${GOOD}; >75: 0 -1 per started 0.5; >80: -50`),
+      'Formula has two lines for the same measurement',
+    ],
+    [
+      'lines that overlap',
+      (row) => (row[FORMULA] = '<=80: 15 +1 per full 1; >75: 0 -1 per started 0.5'),
+      'Formula has two lines for the same measurement',
+    ],
+    [
+      'a start outside the range',
+      (row) => (row[FORMULA] = '<=75: 150 +1 per full 1; >75: 0 -1 per started 0.5'),
+      'Formula "<=75: 150 +1 per full 1" must start from -50 to 30 points',
+    ],
+    [
+      'more points than it gives',
+      (row) => (row[FORMULA] = '<=75: 15; >75: 0 -1 per started 0.5'),
+      'Points must be 15, the most that the formula gives',
+    ],
+    [
+      'fewer lowest points than it gives',
+      (row) => (row[FORMULA] = `${GOOD}; >75: 0`),
+      'Lowest points must be 0, the fewest that the formula gives',
+    ],
+    ['bands', (row) => (row[10] = '>0: 5'), 'Bands must be empty for type "formula"'],
+  ])('refuse %s', (_case, change, message) => {
+    const found = problems(workbookWith(change));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(message);
+  });
+
+  it('can not be required by another rule', () => {
+    const sheets = workbook((rows) => {
+      addNavigation(rows);
+      rows.items.find(([, ruleId]) => ruleId === 'O/NAV-030')![7] = 'O/NAV-010-1';
+    });
+    expect(problems(sheets)).toEqual([
+      expect.stringContaining('Requires "O/NAV-010-1" can\'t be a formula rule'),
+    ]);
+  });
+
+  it('count towards the most points of a task, not the fewest', () => {
+    const tasks = parsed(workbookWith()).tasks;
+    expect(maxTaskPoints(tasks[4])).toBe(80);
   });
 });

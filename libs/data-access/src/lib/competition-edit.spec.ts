@@ -10,7 +10,7 @@ import {
   hasChanges,
   itemKey,
 } from './competition-edit';
-import { type SampleRows, addSampling, sampleRows } from './competition.sample';
+import { type SampleRows, addNavigation, addSampling, sampleRows } from './competition.sample';
 
 const JO = 'jo.judge@example.test';
 const GINA = 'gina.google@example.test';
@@ -321,6 +321,24 @@ describe('editing a measurement', () => {
     const retyped = change(before, 'items', WEIGHT, { type: 'manual' });
     expect(problems(before, retyped)[0].where).toBe('O/SCI-240-1 Regolith on the rover');
     expect(expectOk(applyEdit(before, removal(READING))).tasks[2].items).toHaveLength(15);
+  });
+});
+
+describe('editing a formula', () => {
+  const MASS = itemKey('additional-points', 'O/ADP-TRV');
+
+  it('gives back the same formulas through the parser', () => {
+    const competition = sample(addNavigation);
+    const { sheets, runIds } = competitionSheets(competition);
+    expect(expectOk(parseCompetition(sheets, runIds))).toEqual(competition);
+  });
+
+  it('points at the field with the problem, and clears what another type does not use', () => {
+    const before = sample(addNavigation);
+    const [found] = problems(before, change(before, 'items', MASS, { minPoints: '' }));
+    expect(found.column).toBe('minPoints');
+    const after = expectOk(applyEdit(before, change(before, 'items', MASS, { type: 'manual' })));
+    expect(after.tasks[4].items[0]).not.toHaveProperty('formula');
   });
 });
 

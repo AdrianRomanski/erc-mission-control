@@ -79,3 +79,53 @@ export function addSampling(rows: SampleRows): void {
     ['2027-09-10', '08:40', '08:55', 'sampling', 'T01', 'jo.judge@example.test', 'Jo Judge', 'gina.google@example.test', 'Gina Google'],
   );
 }
+
+const ROVER_MASS = '<=75: 15 +1 per full 1; >75: 0 -1 per started 0.5';
+const DRONE_MASS = '<=5: 20; >5: 0 -10 per full 0.5';
+const WAYPOINT = '>=0: 30 -6 per 1 rounded';
+
+/**
+ * Adds Traverse, Droning and Additional Points of the last edition (S-05), with a run of the first and
+ * the last for Jo. The time deduction is invented: that edition had none here.
+ */
+export function addNavigation(rows: SampleRows): void {
+  // prettier-ignore
+  const byFormula = (task: string, rule: string, title: string, points: number, unit: string, formula: string, lowest: number) => [
+    task, rule, title, 'By formula.', 'formula', points, null, null, null, unit, null, null, formula, lowest,
+  ];
+  // prettier-ignore
+  const other = (task: string, rule: string, title: string, type: string, points: number, max?: number) => [
+    task, rule, title, 'Full rule.', type, points, max ?? null, null, null, null, null, null, null, null,
+  ];
+  rows.tasks.push(
+    ['traverse', 'Traverse', '20:00 -10%'],
+    ['droning', 'Droning', null],
+    ['additional-points', 'Additional Points', null],
+  );
+  rows.items.push(
+    ...[1, 2, 3, 4].map((n) =>
+      byFormula('traverse', `O/NAV-010-${n}`, `Waypoint ${n}`, 30, 'm', WAYPOINT, 0),
+    ),
+    other('traverse', 'O/NAV-020', 'Waypoints reached autonomously', 'per unit', 25, 4),
+    other('traverse', 'O/NAV-030', 'Back to start', 'yes/no', 25),
+    other('traverse', 'O/NAV-060', 'Return to the last point', 'penalty', -5),
+    // prettier-ignore
+    ['droning', 'O/NAV-110', 'Missions', '45 / 110 / 195.', 'bands', 195, null, null, null, 'missions', '>=1: 45; >=2: 110; >=3: 195', null, null, null],
+    byFormula('additional-points', 'O/ADP-TRV', 'Rover mass: Traverse', 30, 'kg', ROVER_MASS, -50),
+    byFormula(
+      'additional-points',
+      'O/ADP-MNT',
+      'Rover mass: Maintenance',
+      30,
+      'kg',
+      ROVER_MASS,
+      -50,
+    ),
+    byFormula('additional-points', 'O/ADP-DRN', 'Drone mass: Droning', 20, 'kg', DRONE_MASS, -50),
+  );
+  // prettier-ignore
+  rows.schedule.push(
+    ['2027-09-10', '08:40', '08:55', 'traverse', 'T01', 'jo.judge@example.test', 'Jo Judge', 'gina.google@example.test', 'Gina Google'],
+    ['2027-09-10', '11:00', '11:10', 'additional-points', 'T01', 'jo.judge@example.test', 'Jo Judge', null, null],
+  );
+}

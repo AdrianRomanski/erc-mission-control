@@ -1,5 +1,5 @@
 import { type Band, type CompetitionTask, TEMPLATE, parseCompetition } from './competition';
-import { type SampleRows, addSampling, sampleRows } from './competition.sample';
+import { type SampleRows, addNavigation, addSampling, sampleRows } from './competition.sample';
 import {
   type ItemEntry,
   type RuleChange,
@@ -402,6 +402,168 @@ describe('Sampling points', () => {
     const items = [read, ...RULES.items.slice(1)];
     const change = { ...RULES, version: 2, items, decision: 'recalculate' as const };
     expect(rulesAfter(RULES, [change]).items[0]).toBe(old);
+  });
+});
+
+describe('Points by a formula', () => {
+  const rows = sampleRows();
+  addNavigation(rows);
+  const [TRAVERSE, DRONING, MASS] = importedTasks(rows)
+    .slice(2)
+    .map((task) => scoringRules(task, 1));
+  const worth = (rules: ScoringRules, ruleId: string, entry: number | Partial<ItemEntry>) =>
+    scoreTask(rules, entries(null, { [ruleId]: entry })).items.find((i) => i.ruleId === ruleId)!
+      .points;
+
+  // Worked out by hand from 30 - 6 × d, rounded, at least 0.
+  it.each([
+    [0, 30],
+    [0.08, 30],
+    [0.09, 29],
+    [0.25, 29],
+    [0.26, 28],
+    [1, 24],
+    [4.91, 1],
+    [4.92, 0],
+    [5, 0],
+    [40, 0],
+  ])('give a waypoint at %s m %s points', (distance, points) => {
+    expect(worth(TRAVERSE, 'O/NAV-010-1', distance)).toBe(points);
+  });
+
+  // 15 and 1 for each full kg below 75, at most 30; above it 1 off for each half kg begun, at most 50.
+  it.each([
+    [0, 0],
+    [40, 30],
+    [60, 30],
+    [60.1, 29],
+    [74, 16],
+    [74.1, 15],
+    [75, 15],
+    [75.1, -1],
+    [75.5, -1],
+    [75.6, -2],
+    [76, -2],
+    [99.5, -49],
+    [100, -50],
+    [140, -50],
+  ])('give a rover of %s kg %s points', (mass, points) => {
+    expect(worth(MASS, 'O/ADP-TRV', mass)).toBe(points);
+  });
+
+  // 20 up to 5 kg; above it 10 off for each full half kg, at most 50.
+  it.each([
+    [0, 0],
+    [1.2, 20],
+    [5, 20],
+    [5.3, 0],
+    [5.5, -10],
+    [5.9, -10],
+    [6, -20],
+    [7.5, -50],
+    [9, -50],
+  ])('give a drone of %s kg %s points', (mass, points) => {
+    expect(worth(MASS, 'O/ADP-DRN', mass)).toBe(points);
+  });
+
+  it.each([
+    [0, 0],
+    [1, 45],
+    [2, 110],
+    [3, 195],
+  ])('give %s missions %s points, by bands', (missions, points) => {
+    expect(worth(DRONING, 'O/NAV-110', missions)).toBe(points);
+  });
+
+  it('are 0 until something is entered, also where 0 is a perfect distance', () => {
+    expect(scoreTask(TRAVERSE, entries(null, {})).total).toBe(0);
+  });
+
+  it('are cut for time like any others', () => {
+    const run = {
+      'O/NAV-010-1': 0.4, // 27.6, so 28
+      'O/NAV-010-2': 1.5, // 21
+      'O/NAV-010-3': 0,
+      'O/NAV-010-4': { override: 0 },
+      'O/NAV-020': 1,
+      'O/NAV-030': 1,
+      'O/NAV-060': 2,
+    };
+    expect(scoreTask(TRAVERSE, entries(1200, run)).total).toBe(119);
+    expect(scoreTask(TRAVERSE, entries(1201, run)).total).toBe(107.1);
+  });
+
+  it('keep fractions without a rounding word', () => {
+    const [item] = TRAVERSE.items;
+    const exact = { ...item, formula: [{ ...item.formula![0], count: 'exact' as const }] };
+    expect(worth({ ...TRAVERSE, items: [exact] }, item.ruleId, 0.3)).toBe(28.2);
+  });
+
+  it('take the judge’s own points from the lowest to the highest', () => {
+    expect(worth(MASS, 'O/ADP-TRV', { override: -20 })).toBe(-20);
+    expect(worth(MASS, 'O/ADP-TRV', { override: -80 })).toBe(-50);
+    const own = entries(null, { 'O/ADP-TRV': { override: -80, feedback: 'x' } });
+    expect(scoreProblems(MASS, own)[0].message).toBe('Must be from −50 to 30');
+  });
+
+  it('say how to enter that there is no measurement', () => {
+    const missing = (rules: ScoringRules) => scoreProblems(rules, entries(1, {}))[0].message;
+    expect(missing(TRAVERSE)).toBe(
+      'Enter the measurement, or change the points to 0 if there is none',
+    );
+    expect(missing(MASS)).toBe('Enter the measurement, or 0 if there is none');
+  });
+
+  it('never gain from a percentage off, when they are below 0', () => {
+    const late = { ruleId: 'L', title: 'Late', type: 'percent', points: -100 } as const;
+    const rules = { ...MASS, items: [MASS.items[0], { ...late, maxCount: null, requires: null }] };
+    const score = entries(null, { 'O/ADP-TRV': 80, L: 50 });
+    expect(scoreTask(rules, score).total).toBe(-10);
+  });
+
+  describe('after a rule change', () => {
+    const changed = (part: Partial<ScoringRules['items'][number]>): RuleChange => ({
+      ...MASS,
+      version: 2,
+      decision: 'recalculate',
+      items: MASS.items.map((item) => (item.ruleId === 'O/ADP-TRV' ? { ...item, ...part } : item)),
+    });
+    const after = (value: number, change: RuleChange) => {
+      const score = entries(null, { 'O/ADP-TRV': value });
+      const { version: rulesVersion, ...rules } = MASS;
+      const stored = { rulesVersion, rules, entries: score, result: scoreTask(MASS, score) };
+      return effectiveScore(stored, [change]).result.total;
+    };
+    const [below, above] = MASS.items[0].formula!;
+
+    it('follow the new formula, or stay, as decided', () => {
+      const change = changed({ formula: [below, { ...above, step: -2 }] });
+      expect(after(80, change)).toBe(-20);
+      expect(after(80, { ...change, decision: 'keep' })).toBe(-10);
+      expect(after(200, changed({ minPoints: -30 }))).toBe(-30);
+    });
+
+    it('stay as they were in another unit, or when 0 starts to count', () => {
+      expect(after(80, changed({ unit: 'lb' }))).toBe(-10);
+      const zero = [{ ...below, op: '>=' as const, limit: 0, start: 30, step: -1 }];
+      expect(after(0, changed({ formula: zero }))).toBe(0);
+      expect(after(4, changed({ formula: zero }))).toBe(26);
+    });
+  });
+
+  it('are asked about when a formula, its range or its unit changes', () => {
+    const [mass, ...others] = importedTasks(rows)[4].items;
+    const task = { ...importedTasks(rows)[4], items: [mass, ...others] };
+    const [below, above] = MASS.items[0].formula!;
+    for (const part of [
+      { minPoints: -40 },
+      { unit: 'lb' },
+      { formula: [below, { ...above, per: 1 }] },
+    ]) {
+      const items = [{ ...mass, ...part } as typeof mass, ...others];
+      expect(sameScoring(task, { ...task, items })).toBe(false);
+    }
+    expect(sameScoring(task, structuredClone(task))).toBe(true);
   });
 });
 

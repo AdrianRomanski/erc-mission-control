@@ -287,6 +287,13 @@ describe('the current edition pointer', () => {
     await assertSucceeds(setDoc(doc(db, CURRENT_EDITION_PATH), { editionId: 'past', name: 'x' }));
   });
 
+  it('holds only an edition id and a name', async () => {
+    const pointer = doc(as('headJudge'), CURRENT_EDITION_PATH);
+    await assertFails(setDoc(pointer, { editionId: 'past', name: 'x', extra: true }));
+    await assertFails(setDoc(pointer, { editionId: 'past', name: 1 }));
+    await assertSucceeds(setDoc(pointer, { editionId: 'past', name: 'x' }));
+  });
+
   // "moves only to an edition that exists" lets the head judge make the same move.
   it.each(NOT_HEAD_JUDGE)('cannot be moved or deleted by %s', async (_, user) => {
     const pointer = doc(user.db(), CURRENT_EDITION_PATH);
@@ -331,6 +338,18 @@ describe('editing the current edition', () => {
       await assertFails(deleteDoc(target));
     }
     await assertSucceeds(updateDoc(doc(as('headJudge'), LIVE), { revision: 1 }));
+  });
+
+  it('needs a current edition', async () => {
+    const db = as('headJudge');
+    const rename = (batch: WriteBatch) =>
+      batch.update(doc(db, `${LIVE}/teams/T01`), { name: 'New' });
+    await removePointer();
+    await assertFails(edit(db, rename));
+    await assertSucceeds(
+      setDoc(doc(db, CURRENT_EDITION_PATH), { editionId: 'live', name: 'ERC 2027' }),
+    );
+    await assertSucceeds(edit(db, rename));
   });
 
   it('counts on from the stored revision', async () => {

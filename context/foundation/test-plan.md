@@ -144,13 +144,16 @@ To add a test:
 3. After a save, load everything back and compare all of it with the expected competition, not a sample.
 4. Add a refused save. Compare `storedDocuments()` before and after: it reads past the rules, because a
    refused read would look like missing data.
-5. Pass `LARGE_WRITE_TIMEOUT` (30 s) to the test, and to any `beforeEach` that imports. If CI gets close
-   to it, raise the timeout; don't shrink the data. An edit gives up by itself after 20 s.
+5. Pass `LARGE_WRITE_TIMEOUT` (30 s) to the test, and to any `beforeEach` that imports. If a test times
+   out in CI, raise the timeout; don't shrink the data. CI hides the output of passing suites, so you
+   won't see it getting slower. An edit gives up by itself after 20 s.
 
 For another gateway, start the spec with `import '@angular/compiler'` and create the gateway in an
 `Injector` that provides `FIRESTORE`, as `signedInAs` does. Add every app file you import, and the app
 files it imports, to `inputs` in `apps/firestore-rules-tests/project.json`. Otherwise Nx returns an old
-pass after they change. A new `@erc-mission-control/...` import also needs an alias in `vitest.config.mts`.
+pass after they change. The `tsconfig*.json` files of the app and of `data-access` are already there; add
+those of any other project you import from. A new `@erc-mission-control/...` import also needs an alias
+in `vitest.config.mts`.
 
 **What a pass doesn't prove**, because the emulator doesn't enforce every production limit:
 

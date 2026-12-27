@@ -38,7 +38,7 @@ const RUNS = 354;
 const RUNS_PER_DAY = 20;
 
 /** The task and the first judge of every run, so that correcting either rewrites all runs. */
-const BUSY_TASK = 'task-01';
+const BUSY_TASK = 'task-12';
 const BUSY_JUDGE = 'jo.judge@example.test';
 
 const EDITION_ID = 'event';
@@ -76,7 +76,8 @@ function pad(n: number, length = 2): string {
 
 /** Read by the import's parser, so it is a competition the app would accept. */
 function eventCompetition(): Competition {
-  const taskId = (task: number) => `task-${pad(task + 1)}`;
+  // Numbered backwards: Firestore returns tasks by id, which must not pass for the stored order.
+  const taskId = (task: number) => `task-${pad(ITEMS_PER_TASK.length - task)}`;
   const teams = Array.from({ length: TEAMS }, (_, i) => [
     `T${pad(i + 1, 3)}`,
     `Rover Team ${i + 1}`,

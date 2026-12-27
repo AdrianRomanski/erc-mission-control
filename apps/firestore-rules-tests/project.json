@@ -16,7 +16,9 @@
         "{workspaceRoot}/libs/data-access/src/**/*",
         "{workspaceRoot}/libs/data-access/firestore/src/**/*",
         "{workspaceRoot}/apps/erc-mission-control/src/app/competition/competition-gateway.ts",
-        "{workspaceRoot}/apps/erc-mission-control/src/app/competition/competition-edit-gateway.ts"
+        "{workspaceRoot}/apps/erc-mission-control/src/app/competition/competition-edit-gateway.ts",
+        "{workspaceRoot}/apps/erc-mission-control/tsconfig*.json",
+        "{workspaceRoot}/libs/data-access/tsconfig*.json"
       ],
       "options": {
         "cwd": "{workspaceRoot}",

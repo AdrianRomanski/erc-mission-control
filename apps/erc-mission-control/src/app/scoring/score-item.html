@@ -5,7 +5,13 @@
   <p class="item__points" data-testid="item-points">{{ points() }}</p>
 </header>
 <p class="item__worth">{{ worth() }}</p>
-@if (description(); as description) {
+@if (bands().length > 0) {
+<ul class="item__bands" data-testid="item-bands">
+  @for (band of bands(); track band.from) {
+  <li>{{ band.from }}: {{ band.points }}</li>
+  }
+</ul>
+} @if (description(); as description) {
 <details data-testid="item-description">
   <summary>Full rule</summary>
   <p class="item__description">{{ description }}</p>
@@ -16,7 +22,11 @@
 </p>
 }
 
-<div class="item__entry" [class.item__entry--choice]="item().type === 'yesNo'">
+<div
+  class="item__entry"
+  [class.item__entry--choice]="item().type === 'yesNo'"
+  [class.item__entry--labelled]="item().type === 'bands' || item().type === 'percent'"
+>
   <div
     appField
     #value="appField"
@@ -55,19 +65,19 @@
         No
       </button>
     </div>
-    } @case ('manual') {
-    <label [for]="name() + '-value'">{{ takesOff() ? 'Points to take off' : 'Points' }}</label>
+    } @case ('manual') @case ('bands') @case ('percent') {
+    <label [for]="name() + '-value'">{{ numberLabel() }}</label>
     <input
       appNumberInput
       decimal
       class="item__number"
       data-testid="item-value"
       [id]="name() + '-value'"
-      [value]="unsigned(entry().value)"
+      [value]="number()"
       [disabled]="locked()"
       [attr.aria-invalid]="!!error('value') || null"
       [attr.aria-describedby]="value.describedBy()"
-      (valueChange)="enter(signed($event))"
+      (valueChange)="enterNumber($event)"
     />
     } @default {
     <div
@@ -97,7 +107,9 @@
   </button>
   }
 </div>
-@if (warning(); as warning) {
+@if (comparison(); as comparison) {
+<p class="item__note" role="status" data-testid="item-comparison">{{ comparison }}</p>
+} @if (warning(); as warning) {
 <p class="item__warning" role="status" data-testid="item-warning">{{ warning }}</p>
 } @if (overriding()) {
 <div

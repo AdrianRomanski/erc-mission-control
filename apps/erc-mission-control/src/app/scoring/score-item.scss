@@ -37,9 +37,19 @@ h3 {
 }
 
 .item__worth,
+.item__bands,
 .item__note {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+.item__bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 summary {
@@ -101,6 +111,11 @@ details[open] > summary::before {
 
 .item__entry--choice .item__value {
   flex-basis: 100%;
+}
+
+.item__entry--labelled .item__more {
+  // Next to the field, not to its label.
+  margin-top: var(--space-5);
 }
 
 .item__more {

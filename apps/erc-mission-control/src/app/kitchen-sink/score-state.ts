@@ -75,6 +75,60 @@ const TASK: CompetitionTask = {
 };
 /** One item is enough where only the message matters. */
 const SHORT_TASK: CompetitionTask = { ...TASK, timeDeductions: [], items: [TASK.items[0]] };
+/** The science tasks' items: measurements, a comparison and a percentage. */
+const SCIENCE_TASK: CompetitionTask = {
+  id: 'sampling',
+  name: 'Sampling',
+  timeDeductions: [],
+  items: [
+    {
+      ruleId: 'O/SCI-210-1',
+      title: 'Regolith weight',
+      description: 'By weight.',
+      type: 'bands',
+      points: 25,
+      unit: 'g',
+      bands: [0, 25, 50, 75, 100].map((limit, i) => ({ op: '>', limit, points: 5 * (i + 1) })),
+      compareWith: null,
+    },
+    {
+      ruleId: 'O/SCI-240-1',
+      title: 'Regolith weighed by the rover',
+      description: 'By the difference from the weight.',
+      type: 'bands',
+      points: 10,
+      unit: 'g',
+      bands: [
+        { op: '<', limit: 1, points: 10 },
+        { op: '<', limit: 10, points: 6 },
+        { op: '<', limit: 50, points: 3 },
+        { op: '<', limit: 500, points: 1 },
+      ],
+      compareWith: 'O/SCI-210-1',
+    },
+    {
+      ruleId: 'O/SCI-310-2',
+      title: 'Drilling depth',
+      description: 'By depth.',
+      type: 'bands',
+      points: 70,
+      unit: 'cm',
+      bands: [
+        { op: '>', limit: 0, points: 10 },
+        { op: '>=', limit: 15, points: 40 },
+        { op: '>=', limit: 30, points: 70 },
+      ],
+      compareWith: null,
+    },
+    {
+      ruleId: 'O/SCI-940',
+      title: 'Late report',
+      description: '20% for every hour.',
+      type: 'percent',
+      points: -100,
+    },
+  ],
+};
 
 function entry(ruleId: string, value: number | null, more: Partial<ItemEntry> = {}): ItemEntry {
   return { ruleId, value, override: null, feedback: '', ...more };
@@ -88,6 +142,14 @@ const FILLED: ScoreEntries = {
     entry('O/PRB-110', 3, { feedback: 'Stuck at the start, twice at the ramp.' }),
   ],
 };
+const MEASURED: ScoreEntries = {
+  seconds: null,
+  items: [
+    entry('O/SCI-210-1', 30, { feedback: 'Half of it fell off.' }),
+    entry('O/SCI-240-1', 37.5),
+    entry('O/SCI-940', 10, { feedback: 'Half an hour late.' }),
+  ],
+};
 const HALF: ScoreEntries = { seconds: null, items: [entry('O/PRB-010', 2)] };
 const SHORT: ScoreEntries = { seconds: null, items: [FILLED.items[0]] };
 
@@ -95,7 +157,7 @@ function local(entries: ScoreEntries, task: CompetitionTask, submitted: boolean)
   return {
     uid: UID,
     editionId: 'ks',
-    run: toLocalRun(RUN),
+    run: toLocalRun({ ...RUN, task }),
     judgeName: 'Jo Judge',
     rules: scoringRules(task, 1),
     entries,
@@ -219,6 +281,14 @@ export const KS_SCORES: KsScore[] = [
     sheet: SHORT_SHEET,
     local: local(SHORT, SHORT_TASK, false),
     notQueued: true,
+  },
+  // Last, so that the rows above keep their place, and their screenshots, to the pixel.
+  {
+    name: 'science',
+    label: 'Measurements and a percentage',
+    sheet: { ...SHEET, run: { ...RUN, task: SCIENCE_TASK }, task: SCIENCE_TASK },
+    local: local(MEASURED, SCIENCE_TASK, false),
+    checked: true,
   },
 ];
 

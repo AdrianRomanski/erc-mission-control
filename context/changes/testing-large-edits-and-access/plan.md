@@ -218,19 +218,19 @@ raise that file's timeout; don't shrink the data.
 
 #### Automated
 
-- [x] 1.1 The rules suite passes uncached: `npx nx test firestore-rules-tests --skip-nx-cache`
-- [x] 1.2 The specs type-check: `npx tsc --noEmit -p apps/firestore-rules-tests/tsconfig.json`
-- [x] 1.3 Weakened rules M4, M5, M8, M9 and M10 each fail an access test in a scratch copy
-- [x] 1.4 Lint passes: `npx nx lint firestore-rules-tests`
+- [x] 1.1 The rules suite passes uncached: `npx nx test firestore-rules-tests --skip-nx-cache` — dc05dbb
+- [x] 1.2 The specs type-check: `npx tsc --noEmit -p apps/firestore-rules-tests/tsconfig.json` — dc05dbb
+- [x] 1.3 Weakened rules M4, M5, M8, M9 and M10 each fail an access test in a scratch copy — dc05dbb
+- [x] 1.4 Lint passes: `npx nx lint firestore-rules-tests` — dc05dbb
 
 ### Phase 2: Save an event-sized competition
 
 #### Automated
 
-- [ ] 2.1 The rules suite passes uncached with the size tests: `npx nx test firestore-rules-tests --skip-nx-cache`
-- [ ] 2.2 The specs still type-check: `npx tsc --noEmit -p apps/firestore-rules-tests/tsconfig.json`
-- [ ] 2.3 Leaving runs out of the edit's commit in a scratch copy makes the size tests fail
-- [ ] 2.4 A changed gateway file invalidates the cached test result
+- [x] 2.1 The rules suite passes uncached with the size tests: `npx nx test firestore-rules-tests --skip-nx-cache`
+- [x] 2.2 The specs still type-check: `npx tsc --noEmit -p apps/firestore-rules-tests/tsconfig.json`
+- [x] 2.3 Leaving runs out of the edit's commit in a scratch copy makes the size tests fail
+- [x] 2.4 A changed gateway file invalidates the cached test result
 
 ### Phase 3: Write down how
 

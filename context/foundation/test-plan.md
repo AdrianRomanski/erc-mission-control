@@ -198,6 +198,9 @@ To add a test:
 3. Cover get, list, create, update and delete. A rule can refuse a get and still allow the list. For a new
    kind of competition edit, add a row to `WRITES`. It then runs for every user in the current edition,
    and for the head judge in a past one.
+   In a separate test, send each write by the wrong user twice: with the next revision and without it.
+   Only the head judge may raise the revision, so with it the whole batch is refused for that reason,
+   even if the rule for the team, task or run lets the user write.
 4. Cover the wrong time too: a past edition, a revision someone else already used, no current edition.
 5. Copy the changed rule to `firestore.e2e.rules`. A test in `schedule.spec.ts` fails if the two differ.
 

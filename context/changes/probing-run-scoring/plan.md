@@ -206,7 +206,7 @@ include a refused write, not only a clean reconnect.
 
 #### Automated
 
-- [ ] 1.1 Library tests pass, with the score sheet's rows as expected values
+- [x] 1.1 Library tests pass, with the score sheet's rows as expected values — 68979ff
 
 ### Phase 2: Security rules
 

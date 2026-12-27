@@ -43,10 +43,29 @@ h3 {
 }
 
 summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-height: var(--control-min-height);
   color: var(--color-primary);
-  line-height: var(--control-min-height);
   cursor: pointer;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  // Drawn here: the browser's own arrow isn't in the bundled font, so its size differs by device.
+  &::before {
+    width: var(--space-2);
+    height: var(--space-3);
+    background: currentcolor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    content: '';
+  }
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
 }
 
 .item__description {

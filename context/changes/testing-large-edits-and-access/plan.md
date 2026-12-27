@@ -227,17 +227,17 @@ raise that file's timeout; don't shrink the data.
 
 #### Automated
 
-- [x] 2.1 The rules suite passes uncached with the size tests: `npx nx test firestore-rules-tests --skip-nx-cache`
-- [x] 2.2 The specs still type-check: `npx tsc --noEmit -p apps/firestore-rules-tests/tsconfig.json`
-- [x] 2.3 Leaving runs out of the edit's commit in a scratch copy makes the size tests fail
-- [x] 2.4 A changed gateway file invalidates the cached test result
+- [x] 2.1 The rules suite passes uncached with the size tests: `npx nx test firestore-rules-tests --skip-nx-cache` — 1c08dc1
+- [x] 2.2 The specs still type-check: `npx tsc --noEmit -p apps/firestore-rules-tests/tsconfig.json` — 1c08dc1
+- [x] 2.3 Leaving runs out of the edit's commit in a scratch copy makes the size tests fail — 1c08dc1
+- [x] 2.4 A changed gateway file invalidates the cached test result — 1c08dc1
 
 ### Phase 3: Write down how
 
 #### Automated
 
-- [ ] 3.1 The full CI gate passes: `npx nx run-many -t lint test build e2e`
+- [x] 3.1 The full CI gate passes: `npx nx run-many -t lint test build e2e`
 
 #### Manual
 
-- [ ] 3.2 The owner has read §6.1 and §6.2 and could add a test from them
+- [x] 3.2 The owner has read §6.1 and §6.2 and could add a test from them

@@ -599,6 +599,15 @@ describe('formulas', () => {
     expect(found[0]).toContain(message);
   });
 
+  it('may be flat and never below 0, as nothing measured gives 0', () => {
+    const flat = workbookWith((row) => {
+      row[POINTS] = 20;
+      row[FORMULA] = '<=5: 20; >5: 10';
+      row[LOWEST] = 0;
+    });
+    expect(problems(flat)).toEqual([]);
+  });
+
   it('can not be required by another rule', () => {
     const sheets = workbook((rows) => {
       addNavigation(rows);

@@ -16,8 +16,8 @@ import {
   measuredDifference,
   type ScoreProblem,
   type ScoringItem,
-  countsZero,
   pointsRange,
+  zeroIsMeasured,
 } from '@erc-mission-control/data-access';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
@@ -127,13 +127,13 @@ export class ScoreItem {
   });
   /** 0 is easily typed for "not reached", where it is the best there is. */
   protected readonly zeroNote = computed(() => {
-    const { type, formula, unit } = this.item();
+    const { type, unit } = this.item();
     const { value, override } = this.entry();
     // The message about a missing measurement says the same.
     if (type !== 'formula' || value || override !== null || this.error('value')) {
       return null;
     }
-    if (!countsZero(formula ?? [])) {
+    if (!zeroIsMeasured(this.item())) {
       return `0 ${unit} means not measured, and gives no points.`;
     }
     return `0 ${unit} is a real measurement. If there is none, change the points to 0.`;
@@ -190,9 +190,9 @@ export class ScoreItem {
     this.entryChange.emit({ ...this.entry(), value });
   }
 
-  /** A percentage to take off is stored as typed; its points are the negative part. */
+  /** Only points have a sign. A measurement, or a percentage to take off, is stored as typed. */
   protected enterNumber(value: number | null): void {
-    this.enter(this.item().type === 'percent' ? value : this.signed(value));
+    this.enter(this.item().type === 'manual' ? this.signed(value) : value);
   }
 
   /** What is typed for an item that takes points off has no minus. */

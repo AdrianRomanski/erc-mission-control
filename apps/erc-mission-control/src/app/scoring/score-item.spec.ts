@@ -187,6 +187,19 @@ describe('ScoreItem', () => {
     expect((again.get('item-override') as HTMLInputElement).value).toBe('7');
   });
 
+  it.each([{}, { override: -7 }])('never takes the side for the mass itself (%o)', async (own) => {
+    const { get, type, click, entry } = await render(MASS, { value: 80, ...own });
+    await type('item-value', '81');
+    expect(entry().value).toBe(81);
+    if (!get('item-override')) {
+      await click('item-change-points');
+    }
+    await click('item-calculated');
+    await type('item-value', '82');
+    expect(entry()).toMatchObject({ value: 82, override: null });
+    expect(get('item-points')?.textContent).toBe('−14 of 30 pts');
+  });
+
   it('takes a percentage without a minus', async () => {
     const { get, type, entry } = await render({ type: 'percent', points: -100, maxCount: null });
     await type('item-value', '12.5');

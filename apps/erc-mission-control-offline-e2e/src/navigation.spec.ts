@@ -78,8 +78,12 @@ test('a judge measures a Traverse run in an outage, and the jury gets the points
   expect(score).toMatchObject({ taskId: 'traverse', result: { net: 129, total: 116.1 } });
 });
 
-test('a judge weighs a rover and a drone, and corrects a penalty', async ({ page }) => {
+test('a judge weighs a rover and a drone in an outage, and corrects a penalty', async ({
+  page,
+}) => {
   const run = page.getByTestId('schedule-slot').filter({ hasText: 'Additional Points' });
+  await expect(run).toBeVisible();
+  await page.route(EMULATOR_ROUTE, (route) => route.abort());
   await run.getByTestId('score-link').click();
   await item(page, 'O/ADP-TRV').getByTestId('item-value').fill('68.5');
   await expect(item(page, 'O/ADP-TRV').getByTestId('item-points')).toHaveText('21 of 30 pts');
@@ -98,9 +102,21 @@ test('a judge weighs a rover and a drone, and corrects a penalty', async ({ page
     await feedback.fill('Weighed twice.');
   }
   await page.getByTestId('score-submit').click();
-  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury');
+  await expect(page.getByTestId('score-status')).toHaveText('Waiting to sync');
+  await page.unroute(EMULATOR_ROUTE);
+  await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury', {
+    timeout: 30_000,
+  });
+  const [score] = await storedScores();
+  expect(score).toMatchObject({ taskId: 'additional-points', result: { total: 3 } });
+  expect(score['entries'].items).toContainEqual({
+    ruleId: 'O/ADP-MNT',
+    value: 80.2,
+    override: -8,
+    feedback: 'Weighed twice.',
+  });
 
-  // Read back from the server alone, the formula and the side still work.
+  // Read from the submitted score, not from this device's own copy, the side is still known.
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(heavy.getByTestId('item-minus')).toHaveAttribute('aria-pressed', 'true');

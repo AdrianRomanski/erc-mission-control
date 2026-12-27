@@ -552,8 +552,8 @@ describe('Points by a formula', () => {
   });
 
   it('are asked about when a formula, its range or its unit changes', () => {
-    const [mass, ...others] = importedTasks(rows)[4].items;
-    const task = { ...importedTasks(rows)[4], items: [mass, ...others] };
+    const task = importedTasks(rows)[4];
+    const [mass, ...others] = task.items;
     const [below, above] = MASS.items[0].formula!;
     for (const part of [
       { minPoints: -40 },

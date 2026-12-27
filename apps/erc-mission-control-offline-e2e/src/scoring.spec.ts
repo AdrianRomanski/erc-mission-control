@@ -114,13 +114,15 @@ test('the keyboard never goes behind the total, and what is missing is on screen
     if (await page.getByTestId('score-submit').evaluate((el) => el === document.activeElement)) {
       break;
     }
-    const covered = await bar.evaluate((el) => {
-      const focused = document.activeElement!.getBoundingClientRect();
-      const { top, bottom } = el.getBoundingClientRect();
-      const name = document.activeElement!.getAttribute('data-testid');
-      return focused.bottom > top && focused.top < bottom ? (name ?? 'a control') : null;
-    });
-    expect(covered).toBeNull();
+    const covered = () =>
+      bar.evaluate((el) => {
+        const focused = document.activeElement!.getBoundingClientRect();
+        const { top, bottom } = el.getBoundingClientRect();
+        const name = document.activeElement!.getAttribute('data-testid');
+        return focused.bottom > top && focused.top < bottom ? (name ?? 'a control') : null;
+      });
+    // WebKit scrolls to the focused control a moment after the key.
+    await expect.poll(covered).toBeNull();
   }
   await expect(page.getByTestId('score-submit')).toBeFocused();
 

@@ -510,6 +510,21 @@ describe('ScorePage', () => {
       expect(entries.seconds).toBe(480);
     });
 
+    it('does not tell them about a score of the first that could not be sent', async () => {
+      const { get, settle, fill, click } = await render({ run: { ...SHEET.run!, judges } });
+      await fill();
+      await click(get('score-submit'));
+      user.set({ uid: 'u2', email: GINA.email, role: 'judge' });
+      await settle();
+      sheet({ ...SHEET, run: { ...SHEET.run!, judges } });
+      refuse(new Error('the queue is full'));
+      await settle();
+      expect(get('score-team')).not.toBeNull();
+      expect(get('score-not-queued')).toBeNull();
+      // Jo finds it, not submitted.
+      expect(TestBed.inject(LocalScores).get(KEY)?.changed).toBe(true);
+    });
+
     it('says nothing on a run with one judge', async () => {
       const { get } = await render();
       expect(get('score-team')).not.toBeNull();

@@ -106,6 +106,8 @@ test('two judges score one run in an outage, and both scores arrive as entered',
     [jo, 80],
     [tom, 200],
   ] as const) {
+    // Without this device's own copy, which would say the same.
+    await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.getByTestId('score-status')).toHaveText('Sent to the jury');
     await expect(page.getByTestId('score-total')).toHaveText(`Total: ${total} pts`);

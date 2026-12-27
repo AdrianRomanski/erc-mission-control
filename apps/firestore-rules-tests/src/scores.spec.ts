@@ -126,11 +126,6 @@ describe('submitting a score', () => {
     await assertSucceeds(submit(db, JO, next));
   });
 
-  it('is allowed to both judges of a run, each with their own score', async () => {
-    await assertSucceeds(submit(as(JO), JO));
-    await assertSucceeds(submit(as(TOM), TOM));
-  });
-
   it('takes an email in another case than the schedule’s', async () => {
     await assertSucceeds(submit(as(JO, { email: 'Jo@Example.test' }), JO));
   });
@@ -285,14 +280,10 @@ describe('two judges of one run', () => {
 
   it('cannot replace the other’s score, not even by naming it', async () => {
     const forged = { submissionId: 'forged', replaces: 'jo-first' };
-    // Under Jo's id, whether signed with Tom's name or Jo's.
-    for (const signedAs of [TOM, JO]) {
-      const db = as(TOM);
-      const batch = writeBatch(db);
-      batch.set(doc(db, scorePath(JO)), score(signedAs, forged));
-      batch.update(doc(db, runPath), { hasScores: true });
-      await assertFails(batch.commit());
-    }
+    // Under Jo's id, signed as Jo and as Tom.
+    await assertFails(submit(as(TOM), JO, forged));
+    const signed = { ...forged, judgeUid: TOM.uid, judgeEmail: TOM.email };
+    await assertFails(submit(as(TOM), JO, signed));
     // The same by Jo.
     await assertSucceeds(submit(as(JO), JO, { submissionId: 'jo-second', replaces: 'jo-first' }));
   });

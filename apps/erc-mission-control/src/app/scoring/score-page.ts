@@ -404,9 +404,16 @@ export class ScorePage {
     this.gateway.submit(key, score).catch((error: unknown) => {
       console.error('the score was not accepted', error);
       const local = this.locals.get(key);
-      if (!isRefusal(error) && local?.submission?.id === submissionId) {
+      const neverSent = !isRefusal(error) && local?.submission?.id === submissionId;
+      if (neverSent) {
         // It never left Firestore's queue on this device, so nothing is on its way.
         this.locals.save({ ...local, ...before, changed: true });
+      }
+      if (this.key() !== key) {
+        // Another judge's page by now.
+        return;
+      }
+      if (neverSent) {
         this.watched.setSending(null);
         this.notQueued.set(true);
       } else {

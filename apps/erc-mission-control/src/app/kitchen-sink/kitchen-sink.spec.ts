@@ -141,8 +141,8 @@ describe('KitchenSink', () => {
     ['missing', 'score-missing', "This run isn't in the schedule any more."],
     ['not-assigned', 'score-not-assigned', "You're not a judge of this run."],
     ['blank', 'score-total', 'Total: 0 pts'],
-    // 80 + 0 + 8 - 60 = 28, less 10% for the time.
     ['two-judges', 'score-other-judge', 'Gina Google scores this run too.'],
+    // 80 + 0 + 8 - 60 = 28, less 10% for the time.
     ['filled', 'score-total', 'Total: 25.2 pts'],
     ['problems', 'score-problems', '4 things are missing.'],
     ['sync', 'score-status', 'Waiting to sync'],

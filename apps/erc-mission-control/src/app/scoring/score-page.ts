@@ -21,6 +21,7 @@ import {
   entriesAfter,
   entryFor,
   isAssigned,
+  otherJudges,
   rulesAfter,
   scoreProblems,
   scoreTask,
@@ -32,7 +33,13 @@ import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { NumberInput } from '../ui/number-input';
 import { Page } from '../ui/page';
-import { type LocalRun, type LocalScore, LocalScores, toLocalRun } from './local-scores';
+import {
+  type LocalRun,
+  type LocalScore,
+  LocalScores,
+  type ScoreKey,
+  toLocalRun,
+} from './local-scores';
 import { type RunSheet, ScoreGateway, isRefusal } from './score-gateway';
 import { ScoreItem, pointsText } from './score-item';
 import { STATUS_LABELS, isConflict } from './score-status';
@@ -48,6 +55,11 @@ let pages = 0;
 interface TimeParts {
   minutes: number | null;
   seconds: number | null;
+}
+
+interface TimeSource {
+  key: ScoreKey | null;
+  total: number | null;
 }
 
 /** Null while it can't be a run's time: only a few seconds, or more than 59 next to minutes. */
@@ -169,6 +181,11 @@ export class ScorePage {
     }
     return null;
   });
+  /** Each judge scores alone (FR-010); the other one is only named. */
+  protected readonly otherJudge = computed(() => {
+    const run = this.sheet()?.run;
+    return run && !this.blocked() ? (otherJudges(run, this.email())[0]?.name ?? null) : null;
+  });
   protected readonly conflict = computed(() =>
     isConflict(this.watched.local(), this.watched.remote(), this.status()),
   );
@@ -214,9 +231,13 @@ export class ScorePage {
   });
   /** The two time fields as typed. Kept apart from the stored total, or an emptied one reads as 0. */
   protected readonly time = linkedSignal({
-    source: () => this.view()?.entries.seconds ?? null,
-    computation: (total: number | null, previous?: { value: TimeParts }): TimeParts =>
-      previous && totalSeconds(previous.value) === total
+    source: () => ({ key: this.key(), total: this.view()?.entries.seconds ?? null }),
+    computation: (
+      { key, total },
+      previous?: { source: TimeSource; value: TimeParts },
+    ): TimeParts =>
+      // Another judge may sign in while this page stays open in a second tab.
+      previous?.source.key === key && totalSeconds(previous.value) === total
         ? previous.value
         : total === null
           ? { minutes: null, seconds: null }
@@ -249,11 +270,14 @@ export class ScorePage {
   constructor() {
     effect((onCleanup) => {
       this.attempt();
+      // For another judge, everything starts again.
+      this.key();
       const [editionId, runId] = [this.editionId(), this.runId()];
       this.sheet.set(null);
       this.failed.set(false);
       this.waited.set(false);
       this.checked.set(false);
+      this.notQueued.set(false);
       const timer = setTimeout(() => this.waited.set(true), WAITING_DELAY_MS);
       const stop = this.gateway.watchSheet(
         editionId,

@@ -163,6 +163,14 @@ export const KS_SCORES: KsScore[] = [
     sheet: { ...SHEET, run: { ...RUN, judges: [] } },
   },
   { name: 'blank', label: 'Nothing entered', sheet: SHEET },
+  {
+    name: 'two-judges',
+    label: 'With another judge',
+    sheet: {
+      ...SHORT_SHEET,
+      run: { ...RUN, judges: [...RUN.judges, { email: 'gina@example.test', name: 'Gina Google' }] },
+    },
+  },
   { name: 'filled', label: 'Filled in', sheet: SHEET, local: local(FILLED, TASK, false) },
   {
     name: 'problems',

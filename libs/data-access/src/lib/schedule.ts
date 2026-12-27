@@ -48,7 +48,7 @@ export function isAssigned(slot: Pick<ScheduleSlot, 'judges'>, email: string): b
 }
 
 /** The slot's judges other than the one with this email. */
-export function otherJudges(slot: ScheduleSlot, email: string): ScheduleJudge[] {
+export function otherJudges(slot: Pick<ScheduleSlot, 'judges'>, email: string): ScheduleJudge[] {
   const self = email.trim().toLowerCase();
   return slot.judges.filter((judge) => judge.email.toLowerCase() !== self);
 }

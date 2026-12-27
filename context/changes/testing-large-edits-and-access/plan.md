@@ -236,8 +236,8 @@ raise that file's timeout; don't shrink the data.
 
 #### Automated
 
-- [x] 3.1 The full CI gate passes: `npx nx run-many -t lint test build e2e`
+- [x] 3.1 The full CI gate passes: `npx nx run-many -t lint test build e2e` — 1f81493
 
 #### Manual
 
-- [x] 3.2 The owner has read §6.1 and §6.2 and could add a test from them
+- [x] 3.2 The owner has read §6.1 and §6.2 and could add a test from them — 1f81493

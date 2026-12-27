@@ -1,4 +1,13 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import {
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import {
   type ItemEntry,
   type ItemResult,
@@ -25,6 +34,8 @@ export function pointsText(points: number): string {
   styleUrl: './score-item.scss',
 })
 export class ScoreItem {
+  private readonly injector = inject(Injector);
+
   readonly item = input.required<ScoringItem>();
   readonly entry = input.required<ItemEntry>();
   readonly result = input.required<ItemResult>();
@@ -104,9 +115,22 @@ export class ScoreItem {
     this.entryChange.emit({ ...this.entry(), override: this.signed(points) });
   }
 
+  protected changePoints(): void {
+    this.overriding.set(true);
+    this.focusOn('override');
+  }
+
   protected useCalculated(): void {
     this.overriding.set(false);
     this.entryChange.emit({ ...this.entry(), override: null });
+    this.focusOn('change');
+  }
+
+  /** The button just used is gone, so the focus goes to what took its place. */
+  private focusOn(control: 'override' | 'change'): void {
+    afterNextRender(() => document.getElementById(`${this.name()}-${control}`)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected say(feedback: string): void {

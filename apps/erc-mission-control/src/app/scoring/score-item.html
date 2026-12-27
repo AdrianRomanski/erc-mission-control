@@ -16,65 +16,86 @@
 </p>
 }
 
-<div appField #value="appField" [name]="name() + '-value'" [error]="error('value')">
-  @switch (item().type) { @case ('yesNo') {
+<div class="item__entry" [class.item__entry--choice]="item().type === 'yesNo'">
   <div
-    class="item__choice"
-    role="group"
-    [attr.aria-labelledby]="name() + '-title'"
-    [attr.aria-describedby]="value.describedBy()"
+    appField
+    #value="appField"
+    class="item__value"
+    [name]="name() + '-value'"
+    [error]="error('value')"
   >
-    <button
-      appButton
-      type="button"
-      data-testid="item-yes"
+    @switch (item().type) { @case ('yesNo') {
+    <div
+      class="item__choice"
+      role="group"
+      [attr.aria-labelledby]="name() + '-title'"
+      [attr.aria-describedby]="value.describedBy()"
+    >
+      <button
+        appButton
+        type="button"
+        data-testid="item-yes"
+        [id]="name() + '-value'"
+        [variant]="(entry().value ?? 0) > 0 ? 'primary' : 'secondary'"
+        [attr.aria-pressed]="(entry().value ?? 0) > 0"
+        [disabled]="locked()"
+        (click)="enter(1)"
+      >
+        Yes
+      </button>
+      <button
+        appButton
+        type="button"
+        data-testid="item-no"
+        [variant]="entry().value === 0 ? 'primary' : 'secondary'"
+        [attr.aria-pressed]="entry().value === 0"
+        [disabled]="locked()"
+        (click)="enter(0)"
+      >
+        No
+      </button>
+    </div>
+    } @case ('manual') {
+    <label [for]="name() + '-value'">{{ takesOff() ? 'Points to take off' : 'Points' }}</label>
+    <input
+      appNumberInput
+      decimal
+      class="item__number"
+      data-testid="item-value"
       [id]="name() + '-value'"
-      [variant]="(entry().value ?? 0) > 0 ? 'primary' : 'secondary'"
-      [attr.aria-pressed]="(entry().value ?? 0) > 0"
+      [value]="unsigned(entry().value)"
       [disabled]="locked()"
-      (click)="enter(1)"
-    >
-      Yes
-    </button>
-    <button
-      appButton
-      type="button"
-      data-testid="item-no"
-      [variant]="entry().value === 0 ? 'primary' : 'secondary'"
-      [attr.aria-pressed]="entry().value === 0"
+      [attr.aria-invalid]="!!error('value') || null"
+      [attr.aria-describedby]="value.describedBy()"
+      (valueChange)="enter(signed($event))"
+    />
+    } @default {
+    <div
+      appStepper
+      [label]="item().title"
+      [inputId]="name() + '-value'"
+      [value]="entry().value"
+      [max]="maxCount()"
       [disabled]="locked()"
-      (click)="enter(0)"
-    >
-      No
-    </button>
+      [invalid]="!!error('value')"
+      [describedBy]="value.describedBy()"
+      (valueChange)="enter($event)"
+    ></div>
+    } }
   </div>
-  } @case ('manual') {
-  <label [for]="name() + '-value'">{{ takesOff() ? 'Points to take off' : 'Points' }}</label>
-  <input
-    appNumberInput
-    decimal
-    class="item__number"
-    data-testid="item-value"
-    [id]="name() + '-value'"
-    [value]="unsigned(entry().value)"
-    [disabled]="locked()"
-    [attr.aria-invalid]="!!error('value') || null"
-    [attr.aria-describedby]="value.describedBy()"
-    (valueChange)="enter(signed($event))"
-  />
-  } @default {
-  <div
-    appStepper
-    [label]="item().title"
-    [inputId]="name() + '-value'"
-    [value]="entry().value"
-    [max]="maxCount()"
-    [disabled]="locked()"
-    [invalid]="!!error('value')"
-    [describedBy]="value.describedBy()"
-    (valueChange)="enter($event)"
-  ></div>
-  } }
+  @if (item().type !== 'manual' && !overriding() && !locked()) {
+  <button
+    appButton
+    variant="quiet"
+    type="button"
+    class="item__more"
+    data-testid="item-change-points"
+    [id]="name() + '-change'"
+    (click)="changePoints()"
+  >
+    Change points
+  </button>
+  }
 </div>
 @if (warning(); as warning) {
 <p class="item__warning" role="status" data-testid="item-warning">{{ warning }}</p>
@@ -113,18 +134,7 @@
 >
   Use the calculated points
 </button>
-} } @else if (item().type !== 'manual' && !locked()) {
-<button
-  appButton
-  variant="quiet"
-  type="button"
-  class="item__more"
-  data-testid="item-change-points"
-  (click)="overriding.set(true)"
->
-  Change points
-</button>
-} @if (showFeedback()) {
+} } @if (showFeedback()) {
 <div appField #said="appField" [name]="name() + '-feedback'" [error]="error('feedback')">
   <label [for]="name() + '-feedback'">
     {{ takesOff() ? 'What is the penalty for?' : 'Why were points lost?' }}

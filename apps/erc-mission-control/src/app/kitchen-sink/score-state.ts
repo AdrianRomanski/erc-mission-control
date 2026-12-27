@@ -150,6 +150,7 @@ interface KsScore {
   local?: LocalScore;
   checked?: boolean;
   storageFailed?: boolean;
+  notQueued?: boolean;
 }
 
 export const KS_SCORES: KsScore[] = [
@@ -203,6 +204,13 @@ export const KS_SCORES: KsScore[] = [
     sheet: SHORT_SHEET,
     local: local(SHORT, SHORT_TASK, false),
     storageFailed: true,
+  },
+  {
+    name: 'not-queued',
+    label: "The device couldn't send it",
+    sheet: SHORT_SHEET,
+    local: local(SHORT, SHORT_TASK, false),
+    notQueued: true,
   },
 ];
 
@@ -288,6 +296,7 @@ export class KsScoreState extends ScorePage {
     inject(StaticLocalScores).state = () => this.state();
     inject(StaticScoreGateway).state = () => {
       this.checked.set(!!this.state().checked);
+      this.notQueued.set(!!this.state().notQueued);
       return this.state();
     };
   }

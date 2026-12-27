@@ -100,6 +100,38 @@ test('a score the server refuses stays on the device, and home says so', async (
   await expect(page.getByTestId('score-total')).toHaveText('Total: 72 pts');
 });
 
+test('the keyboard never goes behind the total, and what is missing is on screen', async ({
+  page,
+}) => {
+  await page.getByTestId('next-team').getByTestId('score-link').click();
+  await page.getByTestId('score-submit').click();
+  await expect(page.getByTestId('score-problems')).toBeInViewport({ ratio: 1 });
+
+  const bar = page.locator('.score__bar');
+  await page.getByTestId('score-back').focus();
+  for (let steps = 0; steps < 60; steps++) {
+    await page.keyboard.press('Tab');
+    if (await page.getByTestId('score-submit').evaluate((el) => el === document.activeElement)) {
+      break;
+    }
+    const covered = await bar.evaluate((el) => {
+      const focused = document.activeElement!.getBoundingClientRect();
+      const { top, bottom } = el.getBoundingClientRect();
+      const name = document.activeElement!.getAttribute('data-testid');
+      return focused.bottom > top && focused.top < bottom ? (name ?? 'a control') : null;
+    });
+    expect(covered).toBeNull();
+  }
+  await expect(page.getByTestId('score-submit')).toBeFocused();
+
+  // A button that goes away hands the focus on.
+  const probes = item(page, 'O/PRB-010');
+  await probes.getByTestId('item-change-points').press('Enter');
+  await expect(probes.getByTestId('item-override')).toBeFocused();
+  await probes.getByTestId('item-calculated').press('Enter');
+  await expect(probes.getByTestId('item-change-points')).toBeFocused();
+});
+
 test('two devices of one judge: the later one asks, and never overwrites', async ({
   page,
   browser,

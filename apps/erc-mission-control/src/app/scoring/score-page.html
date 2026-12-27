@@ -104,17 +104,23 @@
     />
     }
 
-    <footer class="score__bar">
+    <footer class="score__bar app-bottom-bar">
       <div>
         <p class="score__total" data-testid="score-total">Total: {{ total() }}</p>
         @if (result()?.timePercent) {
         <p class="score__cut" data-testid="score-cut">
           {{ result()?.net }} − {{ result()?.timePercent }}% for time
         </p>
+        } @if (problems().length > 0) {
+        <p class="score__problems" role="alert" data-testid="score-problems">
+          {{ problems().length === 1 ? '1 thing is' : problems().length + ' things are' }} missing.
+        </p>
         }
         <p
           class="score__status"
           role="status"
+          tabindex="-1"
+          [id]="id + '-status'"
           data-testid="score-status"
           [attr.data-status]="status()"
         >
@@ -125,11 +131,7 @@
       <button appButton type="submit" data-testid="score-submit">{{ submitLabel() }}</button>
       }
     </footer>
-    @if (problems().length > 0) {
-    <p class="score__problems" role="alert" data-testid="score-problems">
-      {{ problems().length === 1 ? '1 thing is' : problems().length + ' things are' }} missing.
-    </p>
-    } @if (canDiscard()) {
+    @if (canDiscard()) {
     <button
       appButton
       variant="quiet"

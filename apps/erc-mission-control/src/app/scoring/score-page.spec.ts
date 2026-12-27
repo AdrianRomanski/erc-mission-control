@@ -276,6 +276,14 @@ describe('ScorePage', () => {
     });
   });
 
+  it('hands the focus to the status when the Submit button goes away', async () => {
+    const { get, fill, click } = await render();
+    await fill();
+    await click(get('score-submit'));
+    expect(get('score-submit')).toBeNull();
+    expect(document.activeElement).toBe(get('score-status'));
+  });
+
   it('discards an accidental change to a sent score, after asking', async () => {
     const { get, text, item, fill, click, answer } = await render();
     await fill();

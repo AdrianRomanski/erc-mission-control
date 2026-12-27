@@ -141,6 +141,16 @@ textarea {
   resize: vertical;
 }
 
+summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A bar stuck to the bottom covers what the browser scrolls to when the focus moves. */
+html:has(.app-bottom-bar) {
+  scroll-padding-bottom: 9rem;
+}
+
 /* Headings and messages that scripts move the focus to. */
 [tabindex='-1']:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);

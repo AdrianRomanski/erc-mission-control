@@ -376,6 +376,7 @@ export class ScorePage {
     this.watched.setSending(submissionId);
     this.checked.set(false);
     this.notQueued.set(false);
+    this.focusStatus();
     this.gateway.submit(key, score).catch((error: unknown) => {
       console.error('the score was not accepted', error);
       const local = this.locals.get(key);
@@ -404,6 +405,7 @@ export class ScorePage {
     const [local, stored] = [this.watched.local(), this.watched.remote()?.score];
     if (local && stored) {
       this.locals.save({ ...local, changed: true, basedOn: stored.submissionId, submission: null });
+      this.focusStatus();
     }
   }
 
@@ -421,13 +423,23 @@ export class ScorePage {
     }
     this.checked.set(false);
     this.notQueued.set(false);
+    this.focusStatus();
   }
 
   protected useStored(): void {
     const key = this.key();
     if (key) {
       this.locals.remove(key);
+      this.focusStatus();
     }
+  }
+
+  /** For when the button just used goes away, or the keyboard would start again from the top. */
+  private focusStatus(): void {
+    afterNextRender(
+      () => document.getElementById(`${this.id}-status`)?.focus({ preventScroll: true }),
+      { injector: this.injector },
+    );
   }
 
   private focusOn({ ruleId, field }: ScoreProblem, { items }: ScoringRules): void {

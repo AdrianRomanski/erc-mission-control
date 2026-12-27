@@ -91,6 +91,19 @@ details[open] > summary::before {
   font-weight: 600;
 }
 
+/* "Change points" goes next to the entry when it fits: eleven items make a long page on a phone. */
+.item__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.item__entry--choice .item__value {
+  flex-basis: 100%;
+}
+
 .item__more {
   align-self: flex-start;
+  padding-inline: var(--space-1);
 }

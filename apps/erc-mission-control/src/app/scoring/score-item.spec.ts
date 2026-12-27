@@ -13,7 +13,11 @@ const PROBES: ScoringItem = {
 const BLANK: ItemEntry = { ruleId: 'P-1', value: null, override: null, feedback: '' };
 
 describe('ScoreItem', () => {
-  async function render(change: Partial<ScoringItem> = {}, given: Partial<ItemEntry> = {}) {
+  async function render(
+    change: Partial<ScoringItem> = {},
+    given: Partial<ItemEntry> = {},
+    compared: number | null = null,
+  ) {
     const fixture = TestBed.createComponent(ScoreItem);
     const el: HTMLElement = fixture.nativeElement;
     document.body.append(el);
@@ -21,8 +25,9 @@ describe('ScoreItem', () => {
     let entry = { ...BLANK, ...given };
     const show = async () => {
       const rules = { version: 1, timeDeductions: [], items: [item] };
-      const [result] = scoreTask(rules, { seconds: null, items: [entry] }).items;
-      Object.entries({ item, entry, result, name: 'row' }).forEach(([key, value]) =>
+      const other = { ...BLANK, ruleId: 'W', value: compared };
+      const [result] = scoreTask(rules, { seconds: null, items: [entry, other] }).items;
+      Object.entries({ item, entry, result, compared, name: 'row' }).forEach(([key, value]) =>
         fixture.componentRef.setInput(key, value),
       );
       await fixture.whenStable();
@@ -34,7 +39,13 @@ describe('ScoreItem', () => {
       get(id)!.click();
       await show();
     };
-    return { get, click, entry: () => entry };
+    const type = async (id: string, text: string) => {
+      const field = get(id) as HTMLInputElement;
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      await show();
+    };
+    return { get, click, type, entry: () => entry };
   }
 
   it('shows the points and asks for feedback only once points are lost', async () => {
@@ -63,6 +74,56 @@ describe('ScoreItem', () => {
     expect(entry().value).toBe(0);
     expect(get('item-no')?.getAttribute('aria-pressed')).toBe('true');
     expect(get('item-yes')?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  const WEIGHT: Partial<ScoringItem> = {
+    type: 'bands',
+    points: 25,
+    maxCount: null,
+    unit: 'g',
+    bands: [
+      { op: '>', limit: 0, points: 5 },
+      { op: '>=', limit: 25, points: 25 },
+    ],
+  };
+
+  it('turns a measurement into points, and shows the bands', async () => {
+    const { get, type, entry } = await render(WEIGHT);
+    expect(get('item-bands')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '> 0 g: 5 pts>= 25 g: 25 pts',
+    );
+    expect(get('item-comparison')).toBeNull();
+    await type('item-value', '24,9');
+    expect(entry().value).toBe(24.9);
+    expect(get('item-points')?.textContent).toBe('5 of 25 pts');
+    await type('item-value', '25');
+    expect(get('item-points')?.textContent).toBe('25 of 25 pts');
+  });
+
+  it('says how far a reading is from the measurement', async () => {
+    const reading: Partial<ScoringItem> = {
+      ...WEIGHT,
+      points: 6,
+      bands: [{ op: '<', limit: 10, points: 6 }],
+      compareWith: 'W',
+    };
+    const { get, type } = await render(reading, {}, 30);
+    expect(get('item-comparison')?.textContent).toBe('Points go by the difference from W.');
+    await type('item-value', '37');
+    expect(get('item-comparison')?.textContent).toBe('Difference from W (30 g): 7 g.');
+    expect(get('item-points')?.textContent).toBe('6 of 6 pts');
+    const nothing = await render(reading, { value: 37 }, 0);
+    expect(nothing.get('item-comparison')?.textContent).toBe('No points: W is 0.');
+
+    const early = await render(reading, { value: 37 });
+    expect(early.get('item-comparison')?.textContent).toBe('Enter the measurement for W too.');
+  });
+
+  it('takes a percentage without a minus', async () => {
+    const { get, type, entry } = await render({ type: 'percent', points: -100, maxCount: null });
+    await type('item-value', '12.5');
+    expect(entry().value).toBe(12.5);
+    expect(get('item-points')?.textContent).toBe('0 pts');
   });
 });
 

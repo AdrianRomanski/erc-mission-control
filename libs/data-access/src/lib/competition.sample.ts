@@ -34,3 +34,48 @@ export function sampleRows(): SampleRows {
     ],
   };
 }
+
+const WEIGHT = '>0: 5; >25: 10; >50: 15; >75: 20; >100: 25';
+const LENGTH = '>=5: 5; >=7: 10; >=10: 15; >=12: 20; >=15: 30';
+const DEEP_WEIGHT = '>0: 10; >25: 15; >50: 20; >75: 30; >100: 50';
+const DEPTH = '>0: 10; >=15: 40; >=30: 70';
+const ERROR = '<1: 10; <10: 6; <50: 3; <500: 1';
+
+/** Adds the Sampling task of the last edition (S-04), with one run for Jo and Gina. */
+export function addSampling(rows: SampleRows): void {
+  // prettier-ignore
+  const bands = (rule: string, title: string, points: number, unit: string, steps: string) => [
+    'sampling', rule, title, 'By bands.', 'bands', points, null, null, null, unit, steps, null,
+  ];
+  // prettier-ignore
+  const reading = (rule: string, title: string, compareWith: string) => [
+    'sampling', rule, title, 'What the rover weighed.', 'bands', 10, null, null, null, null, ERROR, compareWith,
+  ];
+  // prettier-ignore
+  const other = (rule: string, title: string, type: string, points: number, max?: number) => [
+    'sampling', rule, title, 'Full rule.', type, points, max ?? null, null, null, null, null, null,
+  ];
+  rows.tasks.push(['sampling', 'Sampling', null]);
+  rows.items.push(
+    bands('O/SCI-210-1', 'Regolith weight', 25, 'g', WEIGHT),
+    other('O/SCI-210-2', 'Regolith autonomy', 'manual', 30),
+    bands('O/SCI-210-3', 'Rock weight', 25, 'g', WEIGHT),
+    bands('O/SCI-210-4', 'Rock length', 30, 'cm', LENGTH),
+    other('O/SCI-210-5', 'Rock autonomy', 'manual', 30),
+    other('O/SCI-220', 'Surface photos', 'manual', 20),
+    reading('O/SCI-240-1', 'Regolith on the rover', 'O/SCI-210-1'),
+    reading('O/SCI-240-2', 'Rock on the rover', 'O/SCI-210-3'),
+    bands('O/SCI-310-1', 'Deep weight', 50, 'g', DEEP_WEIGHT),
+    other('O/SCI-230', 'Samples in the container', 'per unit', 10, 2),
+    bands('O/SCI-310-2', 'Depth', 70, 'cm', DEPTH),
+    other('O/SCI-310-3', 'Deep autonomy', 'manual', 50),
+    reading('O/SCI-340', 'Deep sample on the rover', 'O/SCI-310-1'),
+    other('O/SCI-320', 'Deep photos and container', 'manual', 20),
+    other('O/SCI-900', 'Rover change', 'penalty', -20),
+    other('O/SCI-940', 'Late report', 'percent off', -100),
+  );
+  // prettier-ignore
+  rows.schedule.push(
+    ['2027-09-10', '08:40', '08:55', 'sampling', 'T01', 'jo.judge@example.test', 'Jo Judge', 'gina.google@example.test', 'Gina Google'],
+  );
+}

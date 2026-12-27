@@ -16,10 +16,12 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - `apps/erc-mission-control-e2e/` — Playwright tests (`src/*.spec.ts`, @apps/erc-mission-control-e2e/playwright.config.mts).
 - `apps/functions/` — Cloud Functions (2nd gen, `europe-central2`), bundled by esbuild into `dist/apps/functions`, which is the folder `firebase deploy` ships (@firebase.json `functions`).
 - `context/foundation/` — PRD, tech stack, health check; read these before planning features.
-- `context/private/` — real competition data (gitignored). Read it for rules and formulas; never commit it or copy names from it.
+- `context/private/` — real competition data (gitignored). Read it for rules and formulas; never commit it or copy names from it. The repository is public, so no team's real measurements or points either, not even in a test.
 - Competition data lives in `editions/{id}` (`teams`, `tasks`, `schedule`) with `config/currentEdition` pointing at the live one. The template, item types and parser are in `libs/data-access/src/lib/competition.ts`; change the template only there. Edits (S-09) go through `applyEdit` in `competition-edit.ts`, which runs the same parser, and are saved by `CompetitionEditGateway`, which raises the edition's `revision`; never write to an edition directly.
 - Read an error's `code` with `errorCode` (`libs/data-access`); ask with the `CONFIRM` token (`src/app/ui/confirm.ts`).
 - Points are calculated only in `libs/data-access/src/lib/scoring.ts` (S-02). A score is `editions/{id}/scores/{uid}~{runId}`, written by `ScoreGateway` and readable only by its judge. It keeps the rules it was given under and is never rewritten: the head judge's answer to a rule change is stored in `tasks/{id}/ruleChanges/{version}` and applied when a score is read (`effectiveScore`).
+- Points by a measurement are `bands` items (S-04). The limits are data from the import file, never code. An item with `compareWith` goes by the difference from another item's entry, so whatever drops or converts an entry has to look at the items compared with it (`entriesAfter`).
+- A new template column goes into `ADDED_LATER` in `competition.ts`, or files made from an earlier template are refused.
 - A run's two judges score it independently (S-03): show a judge nothing of the other's score, not even that it exists. Judges may share a device, so whatever a scoring view holds belongs to one judge (`key` of `injectScore`).
 - Everything a judge enters goes to `LocalScores` (this device) first, because Firestore forgets a write the server refuses. Show where a score is with `injectScore`; never wait for a submit's promise.
 - The production and emulator builds register a service worker (`apps/erc-mission-control/ngsw-config.json`). Playwright blocks it by default; only `cold-start.spec.ts` allows it.
@@ -58,6 +60,7 @@ ERC Mission Control is a judging/scoring web app for the European Rover Challeng
 - No literal colours (`#hex`, `rgb[a](`, `hsl[a](`, `oklch(`) in `src/app/**` styles, `style` bindings (templates and `host:`) or `styles:` — `ui-literals:check` runs before `lint` and fails it.
 - Shared components live in `apps/erc-mission-control/src/app/ui/`. Check there before creating a component; add new shared pieces there as attribute-selector components on native elements (`button[appButton]`, `a[appButton]`, `main[appPage]`).
 - Every shared component gets a row in the kitchen sink, `/__kitchen-sink` (development and emulator builds only). A view's non-happy states (loading, empty, error, offline) go there too, fed by a fake data source and a fixed clock (pattern: `kitchen-sink/schedule-state.ts`).
+- Text uses only characters of the bundled Noto Sans (the `unicode-range`s in `styles.scss`): others, such as ≥, look different on each device and fail the screenshot gate in CI.
 - Focus-visible, disabled and error states come from tokens, never per-view overrides.
 - A bar stuck to the bottom gets the class `app-bottom-bar`, or the focused control hides behind it. A button that disappears when used hands the focus to what replaces it.
 - Screenshot gate: `apps/erc-mission-control-offline-e2e/src/visual.spec.ts`. Update a baseline only with an explained visual delta.

@@ -48,7 +48,39 @@ export interface ManualItem extends ItemBase {
   points: number;
 }
 
-export type CompetitionItem = PerUnitItem | YesNoItem | PenaltyItem | ManualItem;
+/** `points` for a measurement on this side of the limit; of several that fit, the best one counts. */
+export interface Band {
+  op: '>' | '>=' | '<';
+  limit: number;
+  points: number;
+}
+
+/** The judge enters a measurement, e.g. grams, and the bands give the points: `points` at most. */
+export interface BandsItem extends ItemBase {
+  type: 'bands';
+  points: number;
+  unit: string;
+  bands: Band[];
+  /**
+   * Rule ID of another measurement in the same task, which also gives the unit. The bands then go by
+   * the difference between the two, e.g. between what the rover weighed and what the judges did.
+   */
+  compareWith: string | null;
+}
+
+/** The judge enters a percentage, taken off the points of the scored items. `points` is the most. */
+export interface PercentItem extends ItemBase {
+  type: 'percent';
+  points: number;
+}
+
+export type CompetitionItem =
+  | PerUnitItem
+  | YesNoItem
+  | PenaltyItem
+  | ManualItem
+  | BandsItem
+  | PercentItem;
 export type ItemType = CompetitionItem['type'];
 
 /** `percent` is taken off the task's net points when the run took longer than `afterSeconds`. */
@@ -125,6 +157,8 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   yesNo: 'yes/no',
   penalty: 'penalty',
   manual: 'manual',
+  bands: 'bands',
+  percent: 'percent off',
 };
 
 /** The optional Items columns each type uses; the others must be empty. */
@@ -133,8 +167,17 @@ export const ITEM_TYPE_COLUMNS = {
   yesNo: ['requires'],
   penalty: ['maxCount', 'warnAt'],
   manual: [],
+  bands: ['unit', 'bands', 'compareWith'],
+  percent: [],
 } as const satisfies Record<ItemType, readonly OptionalItemColumn[]>;
-export const OPTIONAL_ITEM_COLUMNS = ['maxCount', 'requires', 'warnAt'] as const;
+export const OPTIONAL_ITEM_COLUMNS = [
+  'maxCount',
+  'requires',
+  'warnAt',
+  'unit',
+  'bands',
+  'compareWith',
+] as const;
 export type OptionalItemColumn = (typeof OPTIONAL_ITEM_COLUMNS)[number];
 
 /** The type behind what is written in the Type column, or null. */
@@ -193,7 +236,7 @@ export const TEMPLATE = {
         true,
         'text',
         'per unit',
-        'per unit: points × count. yes/no: all or nothing. penalty: minus points each time. manual: the judge enters the points.',
+        'per unit: points × count. yes/no: all or nothing. penalty: minus points each time. manual: the judge enters the points. bands: points by a measurement. percent off: the judge enters a percentage, taken off the points of the scored rules.',
         Object.values(ITEM_TYPE_LABELS),
       ),
       points: column(
@@ -201,7 +244,7 @@ export const TEMPLATE = {
         true,
         'number',
         '40',
-        'Points per unit, for a yes, or per occurrence; for manual, the most that can be given. Negative for a penalty.',
+        'Points per unit, for a yes, or per occurrence; for manual and bands, the most that can be given. Negative for a penalty. For percent off, the most percent, e.g. -100.',
       ),
       maxCount: column(
         'Max count',
@@ -224,6 +267,27 @@ export const TEMPLATE = {
         '3',
         'Only for penalty: warn the judge from this occurrence, e.g. possible disqualification.',
       ),
+      unit: column(
+        'Unit',
+        false,
+        'text',
+        'g',
+        'Only for bands: what the judge measures in. Not needed with Compare with.',
+      ),
+      bands: column(
+        'Bands',
+        false,
+        'text',
+        '>0: 5; >25: 10; >=50: 15',
+        'Only for bands: the points above a limit (>) or from it on (>=), separated with semicolons. With Compare with, below a difference: <1: 10; <10: 6.',
+      ),
+      compareWith: column(
+        'Compare with',
+        false,
+        'text',
+        'O/SCI-210',
+        'Only for bands: go by the difference from this measurement, a bands rule in the same task.',
+      ),
     },
   },
   schedule: {
@@ -242,6 +306,13 @@ export const TEMPLATE = {
   },
 } as const;
 
+/** Columns that files made from an earlier template don't have. Without them such a file is complete. */
+const ADDED_LATER: readonly TemplateColumn[] = [
+  TEMPLATE.items.columns.unit,
+  TEMPLATE.items.columns.bands,
+  TEMPLATE.items.columns.compareWith,
+];
+
 /** Keeps one import inside a single Firestore transaction. */
 export const MAX_DOCUMENTS = 490;
 /** Keeps one task, with its items, inside a single Firestore document. */
@@ -252,6 +323,14 @@ const MAX_DESCRIPTION = 5_000;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 /** "1,000" typed as text: one thousand in English, exactly one in Polish. */
 const THOUSANDS = /^[-−]?[1-9]\d{0,2}(,\d{3})+$/;
+/** A number as people type it: decimal comma or point, any minus sign. */
+const toNumber = (text: string): number => Number(text.replace(',', '.').replace('−', '-'));
+/** The parts of a cell separated with semicolons. */
+const cellParts = (text: string): string[] =>
+  text
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 const EXCEL_ERROR = /^#(REF!|N\/A|NAME\?|VALUE!|DIV\/0!|NUM!|NULL!)$/;
 
@@ -339,7 +418,7 @@ class Row<K extends string> {
         key,
       );
     }
-    const value = Number(text.replace(',', '.').replace('−', '-'));
+    const value = toNumber(text);
     return Number.isFinite(value)
       ? value
       : this.fail(`${this.columns[key].header} "${text}" is not a number`, key);
@@ -406,10 +485,10 @@ function readSheet<S extends SheetKey>(
     }
     position.set(normalise(header), index);
   });
-  for (const { header } of Object.values<TemplateColumn>(columns)) {
-    if (!position.has(normalise(header))) {
+  for (const column of Object.values<TemplateColumn>(columns)) {
+    if (!position.has(normalise(column.header)) && !ADDED_LATER.includes(column)) {
       headersOk = false;
-      problems.add(key, 1, `Column "${header}" is missing`);
+      problems.add(key, 1, `Column "${column.header}" is missing`);
     }
   }
   if (!headersOk) {
@@ -514,6 +593,7 @@ function readItems(
   /** Rules whose row has a problem of its own, so the rows that need them aren't reported too. */
   const unreadable = new Set<string>();
   const requirements: { row: RowOf<'items'>; task: CompetitionTask; ruleId: string }[] = [];
+  const comparisons: { row: RowOf<'items'>; task: CompetitionTask; item: BandsItem }[] = [];
 
   for (const row of rows) {
     const taskId = row.text('taskId');
@@ -535,6 +615,12 @@ function readItems(
     if ('requires' in item && item.requires) {
       requirements.push({ row, task, ruleId: item.requires });
     }
+    if (item.type === 'bands' && item.compareWith) {
+      comparisons.push({ row, task, item });
+    }
+    if (item.type === 'percent' && task.items.some((i) => i !== item && i.type === 'percent')) {
+      row.fail(`Task "${taskId}" already has a rule of type "percent off"`, 'type');
+    }
   }
 
   for (const { row, task, ruleId } of requirements) {
@@ -543,12 +629,27 @@ function readItems(
     if (!required && unreadable.has(`${task.id}\n${ruleId}`)) {
       continue;
     }
-    if (self === ruleId || !required || required.type === 'penalty' || required.points < 0) {
+    if (self === ruleId || !required || required.points < 0) {
       row.fail(`Requires "${ruleId}" must be another scored rule in task "${task.id}"`, 'requires');
     } else if (requiresItself(self, task)) {
       row.fail(
         `Requires "${ruleId}" leads back to "${self}", so neither could be scored`,
         'requires',
+      );
+    }
+  }
+  for (const { row, task, item } of comparisons) {
+    const ruleId = item.compareWith!;
+    const other = task.items.find((i) => i.ruleId === ruleId);
+    if (other?.type === 'bands' && !other.compareWith) {
+      if (item.unit && item.unit !== other.unit) {
+        row.fail(`Unit must be ${other.unit}, like "${ruleId}", or empty`, 'unit');
+      }
+      item.unit = other.unit;
+    } else if (!unreadable.has(`${task.id}\n${ruleId}`)) {
+      row.fail(
+        `Compare with "${ruleId}" must be a bands rule in task "${task.id}" that isn't compared itself`,
+        'compareWith',
       );
     }
   }
@@ -600,7 +701,9 @@ function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
     row.fail('Points must not be 0', 'points');
   } else if (points !== null && type === 'penalty' && points > 0) {
     row.fail('Points must be negative for a penalty', 'points');
-  } else if (points !== null && (type === 'perUnit' || type === 'yesNo') && points < 0) {
+  } else if (points !== null && type === 'percent' && (points > 0 || points < -100)) {
+    row.fail('Points must be from -100 to -1 for percent off: the most percent', 'points');
+  } else if (points !== null && ['perUnit', 'yesNo', 'bands'].includes(type) && points < 0) {
     row.fail(`Points must be positive for ${ITEM_TYPE_LABELS[type]}`, 'points');
   }
 
@@ -633,10 +736,73 @@ function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
       };
       break;
     case 'manual':
+    case 'percent':
       item = { ...base, type, points: points ?? 0 };
       break;
+    case 'bands': {
+      const unit = row.text('unit');
+      const compareWith = row.text('compareWith') || null;
+      if (cellText(row.raw('unit')) === '' && !compareWith) {
+        row.fail('Unit is needed for type "bands"', 'unit');
+      }
+      const bands = readBands(row, compareWith !== null);
+      const best = Math.max(...bands.map((band) => band.points));
+      if (bands.length > 0 && points !== null && points > 0 && points !== best) {
+        row.fail(`Points must be ${best}, the most that the bands give`, 'points');
+      }
+      item = { ...base, type, points: points ?? 0, unit, bands, compareWith };
+      break;
+    }
   }
   return item;
+}
+
+const BAND = /^(>=|≥|>|<)\s*(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)$/;
+
+/** ">0: 5; >25: 10", or "<1: 10; <10: 6" for a difference. Empty after a problem. */
+function readBands(row: RowOf<'items'>, compared: boolean): Band[] {
+  const text = row.text('bands', MAX_DESCRIPTION);
+  const fail = (message: string): Band[] => {
+    row.fail(message, 'bands');
+    return [];
+  };
+  const example = compared ? '<10: 6' : '>25: 10';
+  const bands: Band[] = [];
+  for (const part of cellParts(text)) {
+    const match = BAND.exec(part);
+    if (!match) {
+      return fail(`Bands "${part}" must look like ${example}`);
+    }
+    if (THOUSANDS.test(match[2]) || THOUSANDS.test(match[3])) {
+      return fail(`Bands "${part}" is unclear; write it without a thousands separator`);
+    }
+    const [limit, points] = [match[2], match[3]].map(toNumber);
+    const op = match[1].replace('≥', '>=') as Band['op'];
+    if ((op === '<') !== compared) {
+      return fail(
+        compared
+          ? `Bands "${part}" must start with <, because a smaller difference is better`
+          : `Bands "${part}" must start with > or >=; < is only for Compare with`,
+      );
+    }
+    const previous: Band | undefined = bands[bands.length - 1];
+    const better = previous && (compared ? points < previous.points : points > previous.points);
+    if (points === 0 || (previous && (limit <= previous.limit || !better))) {
+      return fail(
+        compared
+          ? 'Bands must go up in the limit and down in points, to more than 0'
+          : 'Bands must go up, in both the limit and points, from more than 0',
+      );
+    }
+    bands.push({ op, limit, points });
+  }
+  const reported = text === '' && cellText(row.raw('bands')) !== '';
+  return bands.length > 0 || reported ? bands : fail('Bands are needed for type "bands"');
+}
+
+/** The bands as they are written in the template. */
+export function formatBands(bands: readonly Band[]): string {
+  return bands.map(({ op, limit, points }) => `${op}${limit}: ${points}`).join('; ');
 }
 
 function readRuns(
@@ -745,10 +911,7 @@ function addUnique(seen: Set<string>, value: string): boolean {
 /** "7:30 -10%; 12:30 -20%" as ordered steps. */
 function parseTimeDeductions(text: string, fail: (message: string) => void): TimeDeduction[] {
   const steps: TimeDeduction[] = [];
-  for (const part of text.split(';').map((p) => p.trim())) {
-    if (part === '') {
-      continue;
-    }
+  for (const part of cellParts(text)) {
     const match = /^(\d{1,3}):([0-5]\d)\s+[-−](\d{1,3}(?:\.\d+)?)\s*%$/.exec(part);
     const percent = Number(match?.[3]);
     if (!match || percent <= 0 || percent > 100) {

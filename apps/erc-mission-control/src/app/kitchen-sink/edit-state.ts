@@ -20,6 +20,7 @@ import { Button } from '../ui/button';
 import { Page } from '../ui/page';
 import { SectionLink } from '../ui/section-link';
 import { KS_COMPETITION } from './import-state';
+import { SCIENCE_TASK } from './score-state';
 
 const [ALPHA] = KS_COMPETITION.teams;
 const [PROBING] = KS_COMPETITION.tasks;
@@ -147,6 +148,49 @@ const EDIT_TEAM = {
   action: 'change',
   opened: TEAM,
 } as const;
+
+/** On their own, last on the page, so that the rows above keep their screenshots to the pixel. */
+export const KS_MEASUREMENT_COMPETITION: Competition = { ...COMPETITION, tasks: [SCIENCE_TASK] };
+export const KS_MEASUREMENT_FORMS: KsForm[] = [
+  {
+    name: 'add-bands',
+    label: 'Add a measured item, with problems',
+    heading: 'Add an item to Sampling',
+    target: 'items',
+    action: 'add',
+    opened: {
+      taskId: 'sampling',
+      ruleId: 'O/SCI-210-3',
+      title: 'Rock weight',
+      description: 'By weight.',
+      type: 'bands',
+      points: '25',
+      bands: '1-25: 5',
+    },
+    problems: [
+      { message: 'Unit is needed for type "bands"', column: 'unit', where: null },
+      { message: 'Bands "1-25: 5" must look like >25: 10', column: 'bands', where: null },
+    ],
+  },
+  {
+    name: 'comparison',
+    label: 'An item compared with another one',
+    heading: 'Edit O/SCI-240-1 Regolith weighed by the rover',
+    target: 'items',
+    action: 'change',
+    opened: {
+      taskId: 'sampling',
+      ruleId: 'O/SCI-240-1',
+      title: 'Regolith weighed by the rover',
+      description: 'By the difference from the weight.',
+      type: 'bands',
+      points: '10',
+      bands: '<1: 10; <10: 6; <50: 3; <500: 1',
+      compareWith: 'O/SCI-210-1',
+    },
+    removable: true,
+  },
+];
 
 export const KS_EDIT_FORMS: KsForm[] = [
   { ...EDIT_TEAM, name: 'change', label: 'Change a team', removable: true },

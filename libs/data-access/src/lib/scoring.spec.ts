@@ -1,5 +1,5 @@
-import { type CompetitionTask, TEMPLATE, parseCompetition } from './competition';
-import { sampleRows } from './competition.sample';
+import { type Band, type CompetitionTask, TEMPLATE, parseCompetition } from './competition';
+import { type SampleRows, addSampling, sampleRows } from './competition.sample';
 import {
   type ItemEntry,
   type RuleChange,
@@ -7,6 +7,7 @@ import {
   type ScoringRules,
   effectiveScore,
   entriesAfter,
+  measuredDifference,
   pointsRange,
   rulesAfter,
   sameScoring,
@@ -25,11 +26,7 @@ const [FIND, LOAD, FINISH, HARDWARE, CONTACT] = [
   'O/PRB-110',
 ];
 
-/** The Probing task as an import reads it, with all five of its rules. */
-function probing(): CompetitionTask {
-  const rows = sampleRows();
-  const hardware = ['probing', HARDWARE, 'Hardware change', '-20 pts.', 'penalty', -20];
-  rows.items.splice(3, 0, [...hardware, null, null, null]);
+function importedTasks(rows: SampleRows): CompetitionTask[] {
   const sheets = Object.fromEntries(
     (Object.keys(TEMPLATE) as (keyof typeof rows)[]).map((key) => [
       TEMPLATE[key].name,
@@ -40,7 +37,21 @@ function probing(): CompetitionTask {
   if (!result.ok) {
     throw new Error(JSON.stringify(result.problems));
   }
-  return result.competition.tasks[0];
+  return result.competition.tasks;
+}
+
+/** The Probing task as an import reads it, with all five of its rules. */
+function probing(): CompetitionTask {
+  const rows = sampleRows();
+  const hardware = ['probing', HARDWARE, 'Hardware change', '-20 pts.', 'penalty', -20];
+  rows.items.splice(3, 0, [...hardware, null, null, null]);
+  return importedTasks(rows)[0];
+}
+
+function sampling(): CompetitionTask {
+  const rows = sampleRows();
+  addSampling(rows);
+  return importedTasks(rows)[2];
 }
 
 const TASK = probing();
@@ -158,6 +169,18 @@ describe('other item types', () => {
     expect(scoreTask(rules({ points: -30 }), entries(null, { R: -40 })).total).toBe(-30);
   });
 
+  it('take a percentage of what can give points, not of a negative mark', () => {
+    const [mark] = rules({}).items;
+    const items = [
+      { ...mark, ruleId: 'A' },
+      { ...mark, ruleId: 'B', points: -20 },
+      { ...mark, ruleId: 'C', type: 'percent' as const, points: -100 },
+    ];
+    const task = { ...rules({}), items };
+    // 40 x (1 - 50%) - 20
+    expect(scoreTask(task, entries(null, { A: 40, B: -20, C: 50 })).total).toBe(0);
+  });
+
   it('cap a penalty that has a maximum count', () => {
     const capped = rules({ type: 'penalty', points: -20, maxCount: 1 });
     expect(scoreTask(capped, entries(null, { R: 3 })).total).toBe(-20);
@@ -167,6 +190,218 @@ describe('other item types', () => {
   it('leave no binary tails in a sum', () => {
     const three = { type: 'perUnit', points: 0.7, maxCount: 3 };
     expect(scoreTask(rules(three), entries(null, { R: 3 })).total).toBe(2.1);
+  });
+});
+
+describe('Sampling points', () => {
+  const SAMPLING = sampling();
+  const rules = scoringRules(SAMPLING, 1);
+  const LATE = 'O/SCI-940';
+  // prettier-ignore
+  const MEASURED = [
+    'O/SCI-210-1', 'O/SCI-210-3', 'O/SCI-210-4', 'O/SCI-310-1', 'O/SCI-310-2',
+    'O/SCI-240-1', 'O/SCI-240-2', 'O/SCI-340',
+  ];
+  // prettier-ignore
+  const MARKED = [
+    'O/SCI-210-2', 'O/SCI-210-5', 'O/SCI-220', 'O/SCI-230', 'O/SCI-310-3', 'O/SCI-320', 'O/SCI-900',
+  ];
+  const worth = (values: Parameters<typeof entries>[1], ruleId: string) =>
+    scoreTask(rules, entries(null, values)).items.find((item) => item.ruleId === ruleId)!.points;
+
+  // Invented runs, with points worked out by hand from the limits.
+  // prettier-ignore
+  it.each([
+    { measured: [30, 120, 16, 60, 35, 35, 120.5, 100], marks: [0, 10, 20, 2, 50, 15, 1], points: [10, 25, 30, 20, 70, 6, 10, 3], sum: 269 },
+    { measured: [60, 90, 11, 110, 20, 180, 400, 600], marks: [30, 0, 15, 1, 0, 20, 0], points: [15, 20, 15, 50, 40, 1, 1, 1], sum: 218 },
+    { measured: [0, 20, 4, 0, 0, 5, 0, 0], marks: [0, 0, 10, 0, 0, 0, 0], points: [0, 5, 0, 0, 0, 0, 0, 0], sum: 15 },
+    { measured: [80, 55, 13, 80, 10, 80, 65, 680], marks: [0, 0, 0, 1, 0, 5, 2], points: [20, 15, 20, 30, 10, 10, 3, 0], sum: 83 },
+  ])('add up to $sum for a whole run', ({ measured, marks, points, sum }) => {
+    const entered = [...measured, ...marks];
+    const values = Object.fromEntries([...MEASURED, ...MARKED].map((id, i) => [id, entered[i]]));
+    expect(MEASURED.map((ruleId) => worth(values, ruleId))).toEqual(points);
+    expect(scoreTask(rules, entries(null, values)).total).toBe(sum);
+  });
+
+  // Both sides of each limit, as the sheet's formulas have them.
+  it.each([
+    [
+      'O/SCI-210-1',
+      [0, 0.1, 25, 25.5, 50, 50.1, 75, 75.1, 100, 100.1],
+      [0, 5, 5, 10, 10, 15, 15, 20, 20, 25],
+    ],
+    [
+      'O/SCI-210-4',
+      [0, 4.9, 5, 6.9, 7, 9.9, 10, 11.9, 12, 14.9, 15],
+      [0, 0, 5, 5, 10, 10, 15, 15, 20, 20, 30],
+    ],
+    [
+      'O/SCI-310-1',
+      [0, 1, 25, 26, 50, 51, 75, 76, 100, 101],
+      [0, 10, 10, 15, 15, 20, 20, 30, 30, 50],
+    ],
+    ['O/SCI-310-2', [0, 0.5, 14.9, 15, 29.9, 30], [0, 10, 10, 40, 40, 70]],
+  ])('of %s change exactly at the limits', (ruleId, measured, points) => {
+    expect(measured.map((value) => worth({ [ruleId]: value }, ruleId))).toEqual(points);
+  });
+
+  it.each([
+    [1000, 10],
+    [1000.9, 10],
+    [1001, 6],
+    [990.1, 6],
+    [990, 3],
+    [1049.9, 3],
+    [1050, 1],
+    [500.1, 1],
+    [500, 0],
+  ])('go by the difference: %d g on the rover, 1000 g weighed', (reading, points) => {
+    expect(worth({ 'O/SCI-210-1': 1000, 'O/SCI-240-1': reading }, 'O/SCI-240-1')).toBe(points);
+  });
+
+  it('leave no binary tails in a difference', () => {
+    // 10.2 - 9.2 is 0.9999999999999991 in binary, which would be under 1 g.
+    expect(measuredDifference(10.2, 9.2)).toBe(1);
+    // A tail here would be under 1 g: 10 points instead of 6.
+    expect(worth({ 'O/SCI-210-1': 1.4, 'O/SCI-240-1': 0.4 }, 'O/SCI-240-1')).toBe(6);
+  });
+
+  it.each([
+    ['no sample', { 'O/SCI-210-1': 0, 'O/SCI-240-1': 0 }],
+    ['no reading', { 'O/SCI-210-1': 5, 'O/SCI-240-1': 0 }],
+    ['a reading of nothing', { 'O/SCI-210-1': 0, 'O/SCI-240-1': 5 }],
+    ['a weight that is still missing', { 'O/SCI-240-1': 5 }],
+  ])('are none for %s', (_case, values) => {
+    expect(worth(values, 'O/SCI-240-1')).toBe(0);
+  });
+
+  it('lose a percentage of what was scored, before the penalties, as the sheet calculates it', () => {
+    const values = { 'O/SCI-220': 20, 'O/SCI-310-2': 30, 'O/SCI-900': 1, [LATE]: 10 };
+    // (20 + 70) x (1 - 10%) - 20
+    expect(scoreTask(rules, entries(null, values)).total).toBe(61);
+    expect(worth(values, LATE)).toBe(-9);
+    expect(worth({ ...values, [LATE]: 100 }, LATE)).toBe(-90);
+    // An override counts as the points it gives.
+    expect(worth({ ...values, 'O/SCI-310-2': { value: 30, override: 40 } }, LATE)).toBe(-6);
+  });
+
+  it('need each measurement and a reason for a percentage, which is optional', () => {
+    const messages = (values: Parameters<typeof entries>[1]) =>
+      scoreProblems(rules, entries(null, values))
+        .filter(({ ruleId }) => ['O/SCI-210-1', LATE].includes(ruleId!))
+        .map(({ message }) => message);
+    expect(messages({ 'O/SCI-220': 20 })).toEqual(['Enter the measurement, or 0 if there is none']);
+    const full = { 'O/SCI-220': 20, 'O/SCI-210-1': 101 };
+    expect(messages(full)).toEqual([]);
+    expect(messages({ ...full, [LATE]: 5 })).toEqual(['Say what the penalty is for']);
+    expect(messages({ ...full, [LATE]: 101 })).toEqual(['Must be from 0 to 100']);
+  });
+
+  it('need the weight even with points of the judge’s own, once a reading is compared with it', () => {
+    const missing = (reading: number | Partial<ItemEntry>) =>
+      scoreProblems(
+        rules,
+        entries(null, { 'O/SCI-210-1': { override: 25 }, 'O/SCI-240-1': reading }),
+      ).filter(({ ruleId }) => ruleId === 'O/SCI-210-1').length;
+    expect(missing(40)).toBe(1);
+    expect(missing(0)).toBe(0);
+    expect(missing({ value: 40, override: 10 })).toBe(0);
+  });
+
+  it('stay as they were when what they are compared with is gone or changed', () => {
+    const [WEIGHT, READING] = ['O/SCI-210-1', 'O/SCI-240-1'];
+    const given = entries(null, { [WEIGHT]: 30, [READING]: 37 });
+    const pointsAfter = (change: object | null) => {
+      const items = rules.items.flatMap((item) =>
+        item.ruleId !== WEIGHT ? item : change ? { ...item, ...change } : [],
+      );
+      const to = { ...rules, version: 2, items };
+      return scoreTask(to, entriesAfter(given, rules, to))
+        .items.filter(({ ruleId }) => [WEIGHT, READING].includes(ruleId))
+        .map(({ points }) => points);
+    };
+    expect(pointsAfter({})).toEqual([10, 6]);
+    expect(pointsAfter(null)).toEqual([6]);
+    expect(pointsAfter({ type: 'manual', unit: null, bands: null })).toEqual([10, 6]);
+    // 30 g isn't 30 kg.
+    expect(pointsAfter({ unit: 'kg', bands: [{ op: '>', limit: 1, points: 25 }] })).toEqual([
+      10, 6,
+    ]);
+  });
+
+  it('stay as they were when compared with something this score has no measurement of', () => {
+    const [WEIGHT, READING, NEW] = ['O/SCI-210-1', 'O/SCI-240-1', 'O/SCI-211'];
+    const given = entries(null, { [WEIGHT]: 30, [READING]: 37 });
+    const weight = rules.items.find(({ ruleId }) => ruleId === WEIGHT)!;
+    const compareWith = (items: typeof rules.items, ruleId: string) =>
+      items.map((item) => (item.ruleId === READING ? { ...item, compareWith: ruleId } : item));
+    // The only way to replace a weight: add the new one, compare with it, delete the old one.
+    const added = [...rules.items, { ...weight, ruleId: NEW }];
+    const compared = compareWith(added, NEW);
+    const deleted = compared.filter(({ ruleId }) => ruleId !== WEIGHT);
+    const changes = [added, compared, deleted].map((items, index) => ({
+      version: index + 2,
+      timeDeductions: [],
+      items,
+      decision: 'recalculate' as const,
+    }));
+    const stored = { rulesVersion: 1, rules, entries: given, result: scoreTask(rules, given) };
+    const { items } = effectiveScore(stored, changes).result;
+    expect(items.find(({ ruleId }) => ruleId === READING)?.points).toBe(6);
+    // With a measurement of the other one, the difference is worked out again.
+    const other = compareWith(rules.items, 'O/SCI-210-3');
+    const both = entries(null, { [WEIGHT]: 30, [READING]: 37, 'O/SCI-210-3': 37.5 });
+    expect(entriesAfter(both, rules, { ...rules, version: 2, items: other })).toBe(both);
+  });
+
+  it('are asked for again when a draft had a reading but not yet the weight', () => {
+    const READING = 'O/SCI-240-1';
+    const items = rules.items.map((item) =>
+      ['O/SCI-210-1', READING].includes(item.ruleId) ? { ...item, unit: 'kg' } : item,
+    );
+    const after = (reading: Partial<ItemEntry>) =>
+      entriesAfter(entries(null, { [READING]: reading }), rules, { ...rules, version: 2, items })
+        .items[0];
+    expect(after({ value: 37 })).toMatchObject({ value: null, override: null });
+    expect(after({ value: 37, override: 6 })).toMatchObject({ value: null, override: 6 });
+  });
+
+  it('change with the rules only as decided', () => {
+    const bands: Band[] = [{ op: '>', limit: 0, points: 25 }];
+    const items = rules.items.map((item) =>
+      item.ruleId === 'O/SCI-210-1' ? { ...item, bands } : item,
+    );
+    const given = entries(null, { 'O/SCI-210-1': 10 });
+    const stored = { rulesVersion: 1, rules, entries: given, result: scoreTask(rules, given) };
+    const after = (decision: RuleChange['decision']) =>
+      effectiveScore(stored, [{ version: 2, timeDeductions: [], items, decision }]).result.total;
+    expect(after('keep')).toBe(5);
+    expect(after('recalculate')).toBe(25);
+  });
+
+  it('are asked about when a band, a unit or a comparison changes', () => {
+    const change = (ruleId: string, part: object) => ({
+      ...SAMPLING,
+      items: SAMPLING.items.map((item) =>
+        item.ruleId === ruleId ? ({ ...item, ...part } as typeof item) : item,
+      ),
+    });
+    expect(sameScoring(SAMPLING, sampling())).toBe(true);
+    const bands: Band[] = [{ op: '>=', limit: 0, points: 25 }];
+    expect(sameScoring(SAMPLING, change('O/SCI-210-1', { bands }))).toBe(false);
+    expect(sameScoring(SAMPLING, change('O/SCI-210-1', { unit: 'kg' }))).toBe(false);
+    expect(sameScoring(SAMPLING, change('O/SCI-240-1', { compareWith: 'O/SCI-310-1' }))).toBe(
+      false,
+    );
+  });
+
+  it('leave scores alone that were stored without the new fields', () => {
+    const [old] = RULES.items;
+    expect(old).not.toHaveProperty('bands');
+    const read = { ...old, unit: null, bands: null, compareWith: null };
+    const items = [read, ...RULES.items.slice(1)];
+    const change = { ...RULES, version: 2, items, decision: 'recalculate' as const };
+    expect(rulesAfter(RULES, [change]).items[0]).toBe(old);
   });
 });
 

@@ -20,6 +20,7 @@ import {
   type TimeDeduction,
   type WorkbookSheets,
   competitionJudges,
+  formatBands,
   itemTypeOf,
   parseCompetition,
   venueWallClock,
@@ -120,6 +121,10 @@ function itemCells(taskId: string, item: CompetitionItem): EditCells {
     maxCount: text('maxCount' in item ? item.maxCount : null),
     requires: text('requires' in item ? item.requires : null),
     warnAt: text('warnAt' in item ? item.warnAt : null),
+    // A comparison takes its unit from the other rule, so that one can still be corrected.
+    unit: text(item.type === 'bands' && !item.compareWith ? item.unit : null),
+    bands: 'bands' in item ? formatBands(item.bands) : '',
+    compareWith: text('compareWith' in item ? item.compareWith : null),
   };
 }
 
@@ -241,6 +246,9 @@ function editedCells(target: SheetKey, cells: EditCells, stored: EditRow | undef
         result[column] = '';
       }
     }
+    if (result['compareWith']) {
+      result['unit'] = '';
+    }
   }
   return result;
 }
@@ -338,8 +346,14 @@ function removalRefusal(
     }
     const ruleId = key.slice(itemKey(task.id, '').length);
     const dependent = task.items.find((item) => 'requires' in item && item.requires === ruleId);
-    return dependent
-      ? problem(`${dependent.ruleId} requires this item. Change that one first`)
+    if (dependent) {
+      return problem(`${dependent.ruleId} requires this item. Change that one first`);
+    }
+    const compared = task.items.find(
+      (item) => item.type === 'bands' && item.compareWith === ruleId,
+    );
+    return compared
+      ? problem(`${compared.ruleId} is compared with this item. Change that one first`)
       : null;
   }
   return null;

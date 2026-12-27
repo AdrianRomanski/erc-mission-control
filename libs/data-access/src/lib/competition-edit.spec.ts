@@ -10,7 +10,7 @@ import {
   hasChanges,
   itemKey,
 } from './competition-edit';
-import { type SampleRows, sampleRows } from './competition.sample';
+import { type SampleRows, addSampling, sampleRows } from './competition.sample';
 
 const JO = 'jo.judge@example.test';
 const GINA = 'gina.google@example.test';
@@ -283,6 +283,44 @@ describe('applyEdit refusals', () => {
     expect(competition.runs).toHaveLength(1);
     expect(competition.teams).toHaveLength(1);
     expect(competition.tasks[0].items).toHaveLength(3);
+  });
+});
+
+describe('editing a measurement', () => {
+  const WEIGHT = itemKey('sampling', 'O/SCI-210-1');
+  const READING = itemKey('sampling', 'O/SCI-240-1');
+  const removal = (key: string): CompetitionEdit => ({ action: 'remove', target: 'items', key });
+  const units = (competition: Competition) =>
+    competition.tasks[2].items
+      .filter(({ ruleId }) => ['O/SCI-210-1', 'O/SCI-240-1'].includes(ruleId))
+      .map((item) => 'unit' in item && item.unit);
+
+  it('gives back the same bands through the parser', () => {
+    const competition = sample(addSampling);
+    const { sheets, runIds } = competitionSheets(competition);
+    expect(expectOk(parseCompetition(sheets, runIds))).toEqual(competition);
+  });
+
+  it('changes a unit for the comparison too', () => {
+    const before = sample(addSampling);
+    const after = expectOk(applyEdit(before, change(before, 'items', WEIGHT, { unit: 'kg' })));
+    expect(units(after)).toEqual(['kg', 'kg']);
+  });
+
+  it('forgets a unit typed before choosing a comparison', () => {
+    const before = sample(addSampling);
+    const after = expectOk(applyEdit(before, change(before, 'items', READING, { unit: 'cm' })));
+    expect(units(after)).toEqual(['g', 'g']);
+  });
+
+  it('refuses to delete or retype what another item is compared with', () => {
+    const before = sample(addSampling);
+    expect(problems(before, removal(WEIGHT))[0].message).toBe(
+      'O/SCI-240-1 is compared with this item. Change that one first',
+    );
+    const retyped = change(before, 'items', WEIGHT, { type: 'manual' });
+    expect(problems(before, retyped)[0].where).toBe('O/SCI-240-1 Regolith on the rover');
+    expect(expectOk(applyEdit(before, removal(READING))).tasks[2].items).toHaveLength(15);
   });
 });
 

@@ -3,7 +3,14 @@
 // A score keeps the rules it was given under. When the head judge changes a rule, their answer is
 // stored next to the task and applied here when a score is read; a stored score is never rewritten
 // (context/changes/probing-run-scoring/plan.md).
-import type { CompetitionItem, CompetitionTask, ItemType, TimeDeduction } from './competition';
+import {
+  type Band,
+  type CompetitionItem,
+  type CompetitionTask,
+  type ItemType,
+  type TimeDeduction,
+  formatBands,
+} from './competition';
 
 export const SCORES_SUBCOLLECTION = 'scores';
 /** Under a task: one document per rules version, holding the head judge's answer. */
@@ -17,6 +24,10 @@ export interface ScoringItem {
   points: number;
   maxCount: number | null;
   requires: string | null;
+  /** The rest only for a measurement. Scores stored before S-04 don't have them. */
+  unit?: string | null;
+  bands?: Band[] | null;
+  compareWith?: string | null;
 }
 
 export interface ScoringRules {
@@ -28,7 +39,10 @@ export interface ScoringRules {
 
 export interface ItemEntry {
   ruleId: string;
-  /** A count, 1 or 0 for yes/no, or the points of a manual item. Null until entered. */
+  /**
+   * A count, 1 or 0 for yes/no, the points of a manual item, a measurement, or a percentage. Null
+   * until entered.
+   */
   value: number | null;
   /** The judge's own points instead of the calculated ones. */
   override: number | null;
@@ -97,11 +111,20 @@ export function scoringItem(item: CompetitionItem): ScoringItem {
     points: item.points,
     maxCount: 'maxCount' in item ? item.maxCount : null,
     requires: 'requires' in item ? item.requires : null,
+    ...(item.type === 'bands'
+      ? { unit: item.unit, bands: item.bands, compareWith: item.compareWith }
+      : {}),
   };
 }
 
 export function scoringRules(task: CompetitionTask, version: number): ScoringRules {
   return { version, timeDeductions: task.timeDeductions, items: task.items.map(scoringItem) };
+}
+
+/** What decides an item's points, in a form that can be compared. */
+function pointsContent(item: ScoringItem): unknown[] {
+  const { type, points, maxCount, requires, unit, bands, compareWith } = item;
+  return [type, points, maxCount, requires, unit, formatBands(bands ?? []), compareWith];
 }
 
 /** Whether two versions of a task's rules give every score the same points. */
@@ -110,13 +133,7 @@ export function sameScoring(a: CompetitionTask, b: CompetitionTask): boolean {
     JSON.stringify(
       task.items
         .map(scoringItem)
-        .map(({ ruleId, type, points, maxCount, requires }) => [
-          ruleId,
-          type,
-          points,
-          maxCount,
-          requires,
-        ])
+        .map((item) => [item.ruleId, ...pointsContent(item)])
         .sort(([x], [y]) => String(x).localeCompare(String(y))),
     );
   return sameSteps(a.timeDeductions, b.timeDeductions) && content(a) === content(b);
@@ -129,6 +146,9 @@ export function pointsRange({ type, points, maxCount }: ScoringItem): { min: num
       return { min: 0, max: clean(points * (maxCount ?? 0)) };
     case 'penalty':
       return { min: maxCount === null ? -Infinity : clean(points * maxCount), max: 0 };
+    case 'percent':
+      // How much that is depends on the other items.
+      return { min: -Infinity, max: 0 };
     default:
       return { min: Math.min(0, points), max: Math.max(0, points) };
   }
@@ -147,9 +167,35 @@ export function entryFor(entries: ScoreEntries, ruleId: string): ItemEntry {
   return entries.items.find((entry) => entry.ruleId === ruleId) ?? blankEntry(ruleId);
 }
 
-function calculate(item: ScoringItem, value: number): number {
+/** How far a measurement is from the one it is compared with; null when one of them is missing or 0. */
+export function measuredDifference(value: number | null, compared: number | null): number | null {
+  return value && compared ? clean(Math.abs(value - compared)) : null;
+}
+
+function bandPoints(bands: readonly Band[], measured: number): number {
+  const fits = ({ op, limit }: Band) =>
+    op === '<' ? measured < limit : op === '>' ? measured > limit : measured >= limit;
+  return Math.max(0, ...bands.filter(fits).map(({ points }) => points));
+}
+
+/** `scored`: the points of all items that can give points, for a percentage of them. */
+function calculate(
+  item: ScoringItem,
+  value: number,
+  entries: ScoreEntries,
+  scored: () => number,
+): number {
   const { min, max } = pointsRange(item);
   switch (item.type) {
+    case 'bands': {
+      // 0 means that there was nothing to measure.
+      const measured = item.compareWith
+        ? measuredDifference(value, entryFor(entries, item.compareWith).value)
+        : value || null;
+      return measured === null ? 0 : bandPoints(item.bands ?? [], measured);
+    }
+    case 'percent':
+      return clean((-scored() * clamp(value, 0, -item.points)) / 100);
     case 'perUnit':
     case 'penalty':
       return clean(item.points * clamp(value, 0, item.maxCount ?? Infinity));
@@ -172,6 +218,11 @@ export function timePercent(steps: readonly TimeDeduction[], seconds: number | n
 export function scoreTask(rules: ScoringRules, entries: ScoreEntries): TaskResult {
   const results = new Map<string, ItemResult>();
 
+  // Never includes a percentage itself, so this ends too.
+  const scored = () =>
+    rules.items
+      .filter((item) => pointsRange(item).max > 0)
+      .reduce((sum, item) => sum + resultOf(item).points, 0);
   const resultOf = (item: ScoringItem): ItemResult => {
     const known = results.get(item.ruleId);
     if (known) {
@@ -183,7 +234,7 @@ export function scoreTask(rules: ScoringRules, entries: ScoreEntries): TaskResul
     const required = rules.items.find(({ ruleId }) => ruleId === item.requires);
     const needs = required ? resultOf(required) : null;
     const requirementUnmet = !!needs && needs.points < needs.max;
-    const calculated = requirementUnmet ? 0 : calculate(item, value ?? 0);
+    const calculated = requirementUnmet ? 0 : calculate(item, value ?? 0, entries, scored);
     const points = override === null ? calculated : clamp(override, min, max);
     const result = {
       ruleId: item.ruleId,
@@ -210,6 +261,16 @@ function rangeMessage(min: number, max: number): string {
   return Number.isFinite(most) ? `Must be from 0 to ${most}` : 'Must be 0 or more';
 }
 
+/** What to ask for when nothing was entered. Null: may stay empty, as no penalty is the normal case. */
+const MISSING: Record<ItemType, string | null> = {
+  perUnit: 'Enter a count',
+  yesNo: 'Choose yes or no',
+  manual: 'Enter points',
+  bands: 'Enter the measurement, or 0 if there is none',
+  penalty: null,
+  percent: null,
+};
+
 /** Everything that still has to be entered before the score can be submitted (FR-009). */
 export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): ScoreProblem[] {
   const problems: ScoreProblem[] = [];
@@ -228,15 +289,23 @@ export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): Score
       problems.push({ ruleId, field, message: rangeMessage(min, max) });
       return;
     }
-    // No penalty is the normal case, and an item that can't count needs no measurement.
-    const optional = type === 'penalty' || result.requirementUnmet || override !== null;
-    if (value === null && !optional) {
-      const message = {
-        perUnit: 'Enter a count',
-        yesNo: 'Choose yes or no',
-        manual: 'Enter points',
-      };
-      problems.push({ ruleId, field: 'value', message: message[type as keyof typeof message] });
+    if (type === 'percent' && value !== null && value > -item.points) {
+      problems.push({ ruleId, field: 'value', message: rangeMessage(item.points, 0) });
+      return;
+    }
+    // Its points may be the judge's own, but another item's still depend on what was measured.
+    const compared = rules.items.some((other) => {
+      if (other.compareWith !== ruleId) {
+        return false;
+      }
+      const entry = entryFor(entries, other.ruleId);
+      return !!entry.value && entry.override === null;
+    });
+    // An item that can't count needs no measurement.
+    const optional = result.requirementUnmet || (override !== null && !compared);
+    const missing = MISSING[type];
+    if (value === null && missing && !optional) {
+      problems.push({ ruleId, field: 'value', message: missing });
     } else if (result.feedbackNeeded && feedback.trim() === '') {
       const message = result.max > 0 ? 'Say why points were lost' : 'Say what the penalty is for';
       problems.push({ ruleId, field: 'feedback', message });
@@ -246,8 +315,7 @@ export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): Score
 }
 
 function sameItem(a: ScoringItem | undefined, b: ScoringItem | undefined): boolean {
-  const content = (item: ScoringItem | undefined) =>
-    item && [item.title, item.type, item.points, item.maxCount, item.requires];
+  const content = (item: ScoringItem | undefined) => item && [item.title, ...pointsContent(item)];
   return JSON.stringify(content(a)) === JSON.stringify(content(b));
 }
 
@@ -301,31 +369,55 @@ export function rulesAfter(rules: ScoringRules, changes: readonly RuleChange[]):
 
 /**
  * The entries of a score given under `from`, for use under `to`. A count means nothing for an item
- * that became, say, manual, so such an item keeps the points it had, within its new range.
+ * that became, say, manual, and grams mean nothing in kilograms. So such an item keeps the points it
+ * had, within its new range, and so does one whose comparison lacks its measurement now.
  */
 export function entriesAfter(
   entries: ScoreEntries,
   from: ScoringRules,
   to: ScoringRules,
 ): ScoreEntries {
-  const types = new Map(to.items.map(({ ruleId, type }) => [ruleId, type]));
-  const changed = from.items.filter(({ ruleId, type }) => (types.get(ruleId) ?? type) !== type);
+  const now = new Map(to.items.map((item) => [item.ruleId, item]));
+  const rewritten = new Set(
+    from.items
+      .filter(({ ruleId, type, unit }) => {
+        const item = now.get(ruleId);
+        return item && (item.type !== type || (item.unit ?? null) !== (unit ?? null));
+      })
+      .map(({ ruleId }) => ruleId),
+  );
+  const changed = from.items.filter(({ ruleId, compareWith }) => {
+    const other = now.get(ruleId)?.compareWith;
+    if (rewritten.has(ruleId)) {
+      return true;
+    }
+    if (!other) {
+      return false;
+    }
+    // Compared with something new that this judge was never asked to measure.
+    const unmeasured = other !== compareWith && entryFor(entries, other).value === null;
+    return !now.has(other) || rewritten.has(other) || unmeasured;
+  });
   if (changed.length === 0) {
     return entries;
   }
   const { items } = scoreTask(from, entries);
   return {
     ...entries,
-    items: entries.items.map((entry) =>
-      (entry.value !== null || entry.override !== null) &&
-      changed.some(({ ruleId }) => ruleId === entry.ruleId)
-        ? {
-            ...entry,
-            value: null,
-            override: items.find(({ ruleId }) => ruleId === entry.ruleId)?.points ?? 0,
-          }
-        : entry,
-    ),
+    items: entries.items.map((entry) => {
+      const item = changed.find(({ ruleId }) => ruleId === entry.ruleId);
+      if (!item || (entry.value === null && entry.override === null)) {
+        return entry;
+      }
+      // A draft's reading without the weight has no points yet, so the judge is asked again.
+      const unfinished =
+        entry.override === null &&
+        !!entry.value &&
+        !!item.compareWith &&
+        entryFor(entries, item.compareWith).value === null;
+      const points = items.find(({ ruleId }) => ruleId === entry.ruleId)?.points ?? 0;
+      return { ...entry, value: null, override: unfinished ? null : points };
+    }),
   };
 }
 

@@ -225,6 +225,7 @@ export class ScorePage {
         result: result.items[index],
         description: live?.description ?? null,
         warnAt: live?.type === 'penalty' ? live.warnAt : null,
+        compared: item.compareWith ? entryFor(view.entries, item.compareWith).value : null,
         problem: this.problems().find(({ ruleId }) => ruleId === item.ruleId) ?? null,
       };
     });

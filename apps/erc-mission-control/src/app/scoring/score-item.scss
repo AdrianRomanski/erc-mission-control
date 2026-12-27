@@ -37,9 +37,19 @@ h3 {
 }
 
 .item__worth,
+.item__bands,
 .item__note {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+.item__bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 summary {
@@ -75,6 +85,7 @@ details[open] > summary::before {
 
 .item__choice {
   display: flex;
+  flex-basis: 100%;
   gap: var(--space-2);
 
   button {
@@ -95,15 +106,14 @@ details[open] > summary::before {
 .item__entry {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.item__entry--choice .item__value {
-  flex-basis: 100%;
+:host > .item__more {
+  align-self: flex-start;
 }
 
 .item__more {
-  align-self: flex-start;
   padding-inline: var(--space-1);
 }

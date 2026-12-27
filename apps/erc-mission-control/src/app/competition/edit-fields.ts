@@ -1,5 +1,6 @@
 import {
   type Competition,
+  type CompetitionItem,
   type EditCells,
   type EditTarget,
   FIXED_COLUMNS,
@@ -51,6 +52,8 @@ const HELP: Record<string, string> = {
   'items.description': 'Full rule text.',
   'items.requires': 'Counts only when this rule has its maximum.',
   'items.warnAt': 'Warn the judge from this occurrence.',
+  'items.unit': 'What the judge measures in, for example g or cm.',
+  'items.compareWith': 'The points then go by the difference between the two measurements.',
   'schedule.date': 'YYYY-MM-DD.',
   'schedule.start': `HH:MM, venue time (${VENUE_TIME_ZONE}).`,
   'schedule.end': 'HH:MM, on the same day.',
@@ -74,6 +77,14 @@ const TYPE_HELP: Record<ItemType, { type: string; points: string; maxCount?: str
     type: 'The judge enters the points.',
     points: 'The most that can be given; negative for a deduction.',
   },
+  bands: {
+    type: 'The judge enters a measurement, and its band gives the points.',
+    points: 'The most that the bands give.',
+  },
+  percent: {
+    type: 'The judge enters a percentage, taken off the points of the scored items.',
+    points: 'The most percent, negative, for example -100.',
+  },
 };
 
 /** The fields of the form for one row, given what is filled in so far. */
@@ -89,7 +100,12 @@ export function editFields(
     return [textField('judges', 'email', 'email', true), textField('judges', 'name', 'text', true)];
   }
   const type = itemTypeOf(cells['type'] ?? '');
-  const columns: Record<string, TemplateColumn> = TEMPLATE[target].columns;
+  let columns: Record<string, TemplateColumn> = TEMPLATE[target].columns;
+  if (target === 'items') {
+    // What an item is compared with decides what its unit and bands mean, so it is asked for first.
+    const { unit, bands, compareWith, ...others } = TEMPLATE.items.columns;
+    columns = { ...others, compareWith, unit, bands };
+  }
   return Object.entries(columns).flatMap(([column, { required }]): EditField[] => {
     const field = textField(target, column, 'text', required);
     if (target === 'items') {
@@ -126,6 +142,17 @@ export function editFields(
       return [];
     }
     const help = itemType ? TYPE_HELP[itemType] : null;
+    /** The task's other rules; what is chosen already stays, even if it no longer fits. */
+    const ruleSelect = (fits: (item: CompetitionItem) => boolean): EditField[] => {
+      const items = tasks.find(({ id }) => id === values['taskId'])?.items ?? [];
+      const options = items
+        .filter(
+          (item) =>
+            item.ruleId === values[column] || (item.ruleId !== values['ruleId'] && fits(item)),
+        )
+        .map(({ ruleId, title }) => ({ value: ruleId, label: `${ruleId} ${title}` }));
+      return [{ ...field, kind: 'select', options: [{ value: '', label: 'Nothing' }, ...options] }];
+    };
     switch (column) {
       case 'ruleId':
         return [action === 'change' ? { ...field, kind: 'fixed', help: null } : field];
@@ -143,19 +170,19 @@ export function editFields(
         return [{ ...field, help: help?.points ?? null }];
       case 'maxCount':
         return [{ ...field, help: help?.maxCount ?? null, required: itemType === 'perUnit' }];
-      case 'requires': {
-        const items = tasks.find(({ id }) => id === values['taskId'])?.items ?? [];
-        const scored = items.filter(
-          (item) =>
-            item.ruleId === values['requires'] ||
-            (item.ruleId !== values['ruleId'] && item.type !== 'penalty' && item.points > 0),
-        );
-        const options = [
-          { value: '', label: 'Nothing' },
-          ...scored.map(({ ruleId, title }) => ({ value: ruleId, label: `${ruleId} ${title}` })),
-        ];
-        return [{ ...field, kind: 'select', options }];
+      case 'unit':
+        // A comparison has the unit of the other item.
+        return values['compareWith'] ? [] : [{ ...field, required: true }];
+      case 'bands': {
+        const bandsHelp = values['compareWith']
+          ? 'Points below each difference, for example <1: 10; <10: 6.'
+          : 'Points above a limit (>) or from it on (>=), for example >0: 5; >=25: 10.';
+        return [{ ...field, help: bandsHelp, required: true }];
       }
+      case 'compareWith':
+        return ruleSelect((item) => item.type === 'bands' && !item.compareWith);
+      case 'requires':
+        return ruleSelect((item) => item.points > 0);
       default:
         return [field];
     }

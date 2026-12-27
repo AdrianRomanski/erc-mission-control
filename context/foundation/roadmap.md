@@ -44,7 +44,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | S-01 | judge-sign-in                          | judge can sign in once on a device and stay signed in for the event                  | —             | FR-004                      | in-progress |
 | S-02 | probing-run-scoring                    | judge can score a Probing run: see rules, enter measurements, get points, give feedback, submit offline | S-01, F-01, seeded Probing fixture | US-01, FR-007, FR-008, FR-009 | in-progress |
 | S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | in-progress |
-| S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | proposed |
+| S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | in-progress |
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | proposed |
 | S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
 | S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
@@ -156,9 +156,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** F-02, S-03, S-05, S-06, S-07, S-08, S-09, S-10, S-11, S-12, S-13, S-14
 - **Blockers:** —
 - **Unknowns:**
-  - Exact science-task (`O/SCI-*`) band formulas from the current rulebook. — Owner: user. Block: no.
+  - Resolved 2026-12-27 for the last edition: the bands come from its score sheet, which is more exact than the rule texts (`context/changes/science-tasks-scoring/research.md`). They are data in the import file. The owner checks them against the 2027 rules.
 - **Risk:** Reuses the S-02 scoring screen. The risk is formula breadth: bands must match the rulebook exactly (guardrail).
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-05: Navigation and remaining tasks scoring
 

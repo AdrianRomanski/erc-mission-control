@@ -5,7 +5,13 @@
   <p class="item__points" data-testid="item-points">{{ points() }}</p>
 </header>
 <p class="item__worth">{{ worth() }}</p>
-@if (description(); as description) {
+@if (bands().length > 0) {
+<ul class="item__bands" data-testid="item-bands">
+  @for (band of bands(); track band.from) {
+  <li>{{ band.from }}: {{ band.points }}</li>
+  }
+</ul>
+} @if (description(); as description) {
 <details data-testid="item-description">
   <summary>Full rule</summary>
   <p class="item__description">{{ description }}</p>
@@ -16,14 +22,11 @@
 </p>
 }
 
-<div class="item__entry" [class.item__entry--choice]="item().type === 'yesNo'">
-  <div
-    appField
-    #value="appField"
-    class="item__value"
-    [name]="name() + '-value'"
-    [error]="error('value')"
-  >
+<div appField #value="appField" [name]="name() + '-value'" [error]="error('value')">
+  @if (numberLabel(); as label) {
+  <label [for]="name() + '-value'">{{ label }}</label>
+  }
+  <div class="item__entry">
     @switch (item().type) { @case ('yesNo') {
     <div
       class="item__choice"
@@ -55,8 +58,7 @@
         No
       </button>
     </div>
-    } @case ('manual') {
-    <label [for]="name() + '-value'">{{ takesOff() ? 'Points to take off' : 'Points' }}</label>
+    } @case ('manual') @case ('bands') @case ('percent') {
     <input
       appNumberInput
       decimal
@@ -67,7 +69,7 @@
       [disabled]="locked()"
       [attr.aria-invalid]="!!error('value') || null"
       [attr.aria-describedby]="value.describedBy()"
-      (valueChange)="enter(signed($event))"
+      (valueChange)="enterNumber($event)"
     />
     } @default {
     <div
@@ -81,23 +83,24 @@
       [describedBy]="value.describedBy()"
       (valueChange)="enter($event)"
     ></div>
-    } }
+    } } @if (item().type !== 'manual' && !overriding() && !locked()) {
+    <button
+      appButton
+      variant="quiet"
+      type="button"
+      class="item__more"
+      data-testid="item-change-points"
+      [id]="name() + '-change'"
+      (click)="changePoints()"
+    >
+      Change points
+    </button>
+    }
   </div>
-  @if (item().type !== 'manual' && !overriding() && !locked()) {
-  <button
-    appButton
-    variant="quiet"
-    type="button"
-    class="item__more"
-    data-testid="item-change-points"
-    [id]="name() + '-change'"
-    (click)="changePoints()"
-  >
-    Change points
-  </button>
-  }
 </div>
-@if (warning(); as warning) {
+@if (comparison(); as comparison) {
+<p class="item__note" role="status" data-testid="item-comparison">{{ comparison }}</p>
+} @if (warning(); as warning) {
 <p class="item__warning" role="status" data-testid="item-warning">{{ warning }}</p>
 } @if (overriding()) {
 <div

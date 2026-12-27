@@ -12,6 +12,7 @@ import {
   type ItemEntry,
   type ItemResult,
   MAX_FEEDBACK,
+  measuredDifference,
   type ScoreProblem,
   type ScoringItem,
 } from '@erc-mission-control/data-access';
@@ -44,6 +45,8 @@ export class ScoreItem {
   readonly description = input<string | null>(null);
   /** From this many on, the task main judge has to look at the run. */
   readonly warnAt = input<number | null>(null);
+  /** What was entered for the item this one is compared with. */
+  readonly compared = input<number | null>(null);
   readonly problem = input<ScoreProblem | null>(null);
   readonly locked = input(false);
   readonly entryChange = output<ItemEntry>();
@@ -64,9 +67,53 @@ export class ScoreItem {
         return maxCount === null ? `${each} each time` : `${each} each time, up to ${maxCount}`;
       case 'manual':
         return points > 0 ? `0 to ${each}` : `${each} at most`;
+      case 'percent':
+        return `Up to ${-points}% off the points of the scored items`;
+      case 'bands':
+        return `Up to ${each}`;
       default:
         return each;
     }
+  });
+  /** What is typed in; a count and a yes or no go by the title instead. */
+  protected readonly numberLabel = computed(() => {
+    const { type, unit, compareWith } = this.item();
+    switch (type) {
+      case 'manual':
+        return this.takesOff() ? 'Points to take off' : 'Points';
+      case 'percent':
+        return 'Percent to take off';
+      case 'bands':
+        return `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
+      default:
+        return null;
+    }
+  });
+  /** "> 25 g: 10 pts", one for each band. */
+  protected readonly bands = computed(() => {
+    const { bands, unit } = this.item();
+    return (bands ?? []).map(({ op, limit, points }) => ({
+      from: `${op} ${limit} ${unit}`,
+      points: pointsText(points),
+    }));
+  });
+  protected readonly comparison = computed(() => {
+    const { compareWith, unit } = this.item();
+    if (!compareWith) {
+      return null;
+    }
+    const [value, compared] = [this.entry().value, this.compared()];
+    if (!value) {
+      return `Points go by the difference from ${compareWith}.`;
+    }
+    if (compared === null) {
+      return `Enter the measurement for ${compareWith} too.`;
+    }
+    if (compared === 0) {
+      return `No points: ${compareWith} is 0.`;
+    }
+    const difference = measuredDifference(value, compared);
+    return `Difference from ${compareWith} (${compared} ${unit}): ${difference} ${unit}.`;
   });
   protected readonly points = computed(() => {
     const { points, max } = this.result();
@@ -100,6 +147,11 @@ export class ScoreItem {
 
   protected enter(value: number | null): void {
     this.entryChange.emit({ ...this.entry(), value });
+  }
+
+  /** A percentage to take off is stored as typed; its points are the negative part. */
+  protected enterNumber(value: number | null): void {
+    this.enter(this.item().type === 'percent' ? value : this.signed(value));
   }
 
   /** What is typed for an item that takes points off has no minus. */

@@ -280,6 +280,17 @@ Change `competition-editing` (issue #8). Owner runs every step; nothing below ha
   `firestore.rules` from its commit. The older app can read edited data.
 - A wrong edit: correct it again in the app. There is no edit history.
 
+## Science tasks rollout (S-04) — prepared, not yet run
+
+Change `science-tasks-scoring` (issue #12). Hosting only: rules, indexes, functions and stored data don't
+change. It needs S-02's rollout below, and can go out together with it.
+
+- Before importing, the head judge downloads the new template or adds three columns to the Items sheet: Unit,
+  Bands, Compare with. A file without them still imports, but its bands stay marks that judges work out.
+- Check: score a Sampling run with 30 g of regolith and a rover reading of 37 g; it gives 10 and 6 points.
+- Rollback: as for S-02. An older app can't open a competition with the new item types, so also set
+  `config/currentEdition` back to an edition without them.
+
 ## Probing scoring rollout (S-02) — prepared, not yet run
 
 Change `probing-run-scoring` (issue #10). Owner runs every step; nothing below has been executed. It can

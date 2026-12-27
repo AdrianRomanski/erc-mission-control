@@ -5,14 +5,19 @@ import {
   editRows,
   parseCompetition,
 } from '@erc-mission-control/data-access';
-import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
+import {
+  addSampling,
+  sampleRows,
+} from '../../../../../libs/data-access/src/lib/competition.sample';
 import { NEW_JUDGE } from './edit-fields';
 import { EditForm } from './edit-form';
 import { buildTemplate } from './template';
 import { readXlsx } from './xlsx';
 
 function sample() {
-  const result = parseCompetition(readXlsx(buildTemplate(sampleRows())));
+  const rows = sampleRows();
+  addSampling(rows);
+  const result = parseCompetition(readXlsx(buildTemplate(rows)));
   if (!result.ok) {
     throw new Error('the sample must be valid');
   }
@@ -54,6 +59,27 @@ describe('EditForm', () => {
     expect(fixture.componentInstance.changed()).toBe(true);
     await click('edit-save');
     expect(saved).toHaveBeenCalledWith({ ...opened, name: 'Alpha' });
+  });
+
+  it('asks for a unit and bands, or for what to compare with instead of a unit', async () => {
+    const opened = { taskId: 'sampling', type: 'bands', ruleId: 'O/SCI-999' };
+    const { get, el, type } = await render('items', { action: 'add', opened });
+    expect(get('field-unit')).not.toBeNull();
+    expect(get('field-maxCount')).toBeNull();
+    const choices = [...get('field-compareWith').querySelectorAll('option')].map((o) => o.value);
+    // Only what is measured itself: no marks, and no readings that are compared already.
+    expect(choices).toEqual([
+      '',
+      'O/SCI-210-1',
+      'O/SCI-210-3',
+      'O/SCI-210-4',
+      'O/SCI-310-1',
+      'O/SCI-310-2',
+    ]);
+    expect(el.textContent).toContain('Points above a limit');
+    await type('field-compareWith', 'O/SCI-210-1');
+    expect(get('field-unit')).toBeNull();
+    expect(el.textContent).toContain('Points below each difference');
   });
 
   it('refuses a blank new judge instead of saving the run without one', async () => {

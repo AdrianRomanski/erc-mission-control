@@ -234,7 +234,7 @@ include a refused write, not only a clean reconnect.
 #### Automated
 
 - [x] 3.1 App unit tests pass — 0d69eeb
-- [ ] 3.2 Editing e2e passes with the question answered
+- [x] 3.2 Editing e2e passes with the question answered — fa9aa49
 
 ### Phase 4: Scoring screen
 
@@ -262,7 +262,7 @@ include a refused write, not only a clean reconnect.
 
 #### Automated
 
-- [ ] 6.1 Full CI gate passes
+- [x] 6.1 Full CI gate passes — fa9aa49
 
 #### Manual
 

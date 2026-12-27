@@ -1,7 +1,7 @@
 ---
 change_id: independent-second-judge-scoring
 title: Both judges of a run score it independently
-status: implementing
+status: impl_reviewed
 created: 2026-12-27
 updated: 2026-12-27
 archived_at: null

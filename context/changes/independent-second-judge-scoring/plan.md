@@ -151,14 +151,14 @@ mix-up can't pass unnoticed.
 
 #### Automated
 
-- [ ] 1.1 Rules tests pass
+- [x] 1.1 Rules tests pass — 0b32a39
 
 ### Phase 2: Scoring page
 
 #### Automated
 
-- [ ] 2.1 App and library unit tests and lint pass
-- [ ] 2.2 Screenshot gate passes, with only the new state's pictures added
+- [x] 2.1 App and library unit tests and lint pass — 8d7285b
+- [x] 2.2 Screenshot gate passes, with only the new state's pictures added — 8d7285b
 
 #### Manual
 
@@ -168,10 +168,10 @@ mix-up can't pass unnoticed.
 
 #### Automated
 
-- [ ] 3.1 Offline e2e passes on both engines
+- [x] 3.1 Offline e2e passes on both engines — a53abc4
 
 ### Phase 4: Reviews and docs
 
 #### Automated
 
-- [ ] 4.1 Full CI gate passes
+- [x] 4.1 Full CI gate passes — ce348eb

@@ -1,0 +1,308 @@
+import { Component, Injectable, Signal, computed, inject, input, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import {
+  type CompetitionRun,
+  type CompetitionTask,
+  type ItemEntry,
+  type ScoreEntries,
+  type StoredScore,
+  scoreTask,
+  scoringRules,
+} from '@erc-mission-control/data-access';
+import { AuthSession } from '../auth/auth-session';
+import { type LocalScore, LocalScores } from '../scoring/local-scores';
+import { type RemoteScore, type RunSheet, ScoreGateway } from '../scoring/score-gateway';
+import { ScoreItem } from '../scoring/score-item';
+import { ScorePage } from '../scoring/score-page';
+import { Button } from '../ui/button';
+import { Field } from '../ui/field';
+import { NumberInput } from '../ui/number-input';
+import { Page } from '../ui/page';
+
+const UID = 'ks-judge';
+const EMAIL = 'jo.judge@example.test';
+
+const RUN: CompetitionRun = {
+  id: 'ks-run',
+  date: '2026-06-15',
+  // Local time, so the screenshot is the same in every time zone.
+  startsAt: new Date(2026, 5, 15, 11, 0),
+  endsAt: new Date(2026, 5, 15, 11, 30),
+  task: { id: 'probing', name: 'Probing' },
+  team: { id: 'T01', name: 'Rover Team Alpha', origin: 'Poland, Wrocław' },
+  judges: [{ email: EMAIL, name: 'Jo Judge' }],
+};
+const TASK: CompetitionTask = {
+  id: 'probing',
+  name: 'Probing',
+  timeDeductions: [{ afterSeconds: 450, percent: 10 }],
+  items: [
+    {
+      ruleId: 'O/PRB-010',
+      title: 'Find probes',
+      description: '40 pts per probe.',
+      type: 'perUnit',
+      points: 40,
+      maxCount: 3,
+      requires: null,
+    },
+    {
+      ruleId: 'O/PRB-050',
+      title: 'Finish line',
+      description: 'Only with 3 probes.',
+      type: 'yesNo',
+      points: 20,
+      requires: 'O/PRB-010',
+    },
+    {
+      ruleId: 'O/PRB-060',
+      title: 'Handling',
+      description: 'Up to 10 pts.',
+      type: 'manual',
+      points: 10,
+    },
+    {
+      ruleId: 'O/PRB-110',
+      title: 'Observer contact',
+      description: '-20 pts each time.',
+      type: 'penalty',
+      points: -20,
+      maxCount: null,
+      warnAt: 3,
+    },
+  ],
+};
+/** One item is enough where only the message matters. */
+const SHORT_TASK: CompetitionTask = { ...TASK, timeDeductions: [], items: [TASK.items[0]] };
+
+function entry(ruleId: string, value: number | null, more: Partial<ItemEntry> = {}): ItemEntry {
+  return { ruleId, value, override: null, feedback: '', ...more };
+}
+
+const FILLED: ScoreEntries = {
+  seconds: 495,
+  items: [
+    entry('O/PRB-010', 2, { feedback: 'The third probe was never found.' }),
+    entry('O/PRB-060', 7.5, { override: 8, feedback: 'Dropped one probe.' }),
+    entry('O/PRB-110', 3, { feedback: 'Stuck at the start, twice at the ramp.' }),
+  ],
+};
+const HALF: ScoreEntries = { seconds: null, items: [entry('O/PRB-010', 2)] };
+const SHORT: ScoreEntries = { seconds: null, items: [FILLED.items[0]] };
+
+function local(entries: ScoreEntries, task: CompetitionTask, submitted: boolean): LocalScore {
+  return {
+    uid: UID,
+    editionId: 'ks',
+    run: {
+      id: RUN.id,
+      taskId: task.id,
+      taskName: task.name,
+      teamId: RUN.team.id,
+      teamName: RUN.team.name,
+      startsAt: RUN.startsAt.toISOString(),
+    },
+    judgeName: 'Jo Judge',
+    rules: scoringRules(task, 1),
+    entries,
+    changed: !submitted,
+    basedOn: null,
+    submission: submitted ? { id: 'mine', confirmed: false } : null,
+  };
+}
+
+function remote(submissionId: string, pending: boolean, more: Partial<StoredScore> = {}) {
+  const { version: rulesVersion, ...rules } = scoringRules(SHORT_TASK, 1);
+  const score: StoredScore = {
+    runId: RUN.id,
+    taskId: 'probing',
+    teamId: 'T01',
+    judgeUid: UID,
+    judgeEmail: EMAIL,
+    judgeName: 'Jo Judge',
+    rulesVersion,
+    rules,
+    entries: SHORT,
+    result: scoreTask({ version: rulesVersion, ...rules }, SHORT),
+    status: 'submitted',
+    submissionId,
+    replaces: null,
+    ...more,
+  };
+  return { score, pending, fromCache: pending };
+}
+
+const NOTHING: RemoteScore = { score: null, pending: false, fromCache: false };
+const SHEET: RunSheet = {
+  run: RUN,
+  task: TASK,
+  rulesVersion: 1,
+  changes: [],
+  current: true,
+  fromCache: false,
+};
+const SHORT_SHEET: RunSheet = { ...SHEET, task: SHORT_TASK };
+const SENT_ELSEWHERE = remote('theirs', false, {
+  entries: { seconds: null, items: [entry('O/PRB-010', 3)] },
+  result: scoreTask(scoringRules(SHORT_TASK, 1), {
+    seconds: null,
+    items: [entry('O/PRB-010', 3)],
+  }),
+});
+
+interface KsScore {
+  name: string;
+  label: string;
+  /** Null never answers. */
+  sheet: RunSheet | 'error' | null;
+  remote?: RemoteScore;
+  local?: LocalScore;
+  checked?: boolean;
+  storageFailed?: boolean;
+}
+
+export const KS_SCORES: KsScore[] = [
+  { name: 'loading', label: 'Loading, then waiting for a connection', sheet: null },
+  { name: 'failed', label: 'Load failed', sheet: 'error' },
+  { name: 'missing', label: 'Run deleted', sheet: { ...SHEET, run: null, task: null } },
+  {
+    name: 'not-assigned',
+    label: "Someone else's run",
+    sheet: { ...SHEET, run: { ...RUN, judges: [] } },
+  },
+  { name: 'blank', label: 'Nothing entered', sheet: SHEET },
+  { name: 'filled', label: 'Filled in', sheet: SHEET, local: local(FILLED, TASK, false) },
+  {
+    name: 'problems',
+    label: 'Submitted with something missing',
+    sheet: SHEET,
+    local: local(HALF, TASK, false),
+    checked: true,
+  },
+  {
+    name: 'sync',
+    label: 'Waiting to sync',
+    sheet: SHORT_SHEET,
+    remote: remote('mine', true),
+    local: local(SHORT, SHORT_TASK, true),
+  },
+  { name: 'sent', label: 'Sent', sheet: SHORT_SHEET, remote: remote('mine', false) },
+  {
+    name: 'refused',
+    label: 'Not accepted by the server',
+    sheet: SHORT_SHEET,
+    local: local(SHORT, SHORT_TASK, true),
+  },
+  {
+    name: 'conflict',
+    label: 'Submitted from another device',
+    sheet: SHORT_SHEET,
+    remote: SENT_ELSEWHERE,
+    local: local(SHORT, SHORT_TASK, false),
+  },
+  {
+    name: 'blocked',
+    label: 'Taken off the run',
+    sheet: { ...SHORT_SHEET, run: { ...RUN, judges: [] } },
+    local: local(SHORT, SHORT_TASK, true),
+  },
+  {
+    name: 'storage',
+    label: "The device can't store entries",
+    sheet: SHORT_SHEET,
+    local: local(SHORT, SHORT_TASK, false),
+    storageFailed: true,
+  },
+];
+
+/** The device's scores for one kitchen-sink row; nothing is stored. */
+@Injectable()
+class StaticLocalScores {
+  state: () => KsScore | null = () => null;
+  private readonly edited = signal<LocalScore | null>(null);
+  readonly failed: Signal<boolean> = computed(() => !!this.state()?.storageFailed);
+
+  get(): LocalScore | null {
+    return this.edited() ?? this.state()?.local ?? null;
+  }
+
+  unsent(): LocalScore[] {
+    return [];
+  }
+
+  save(score: LocalScore): void {
+    this.edited.set(score);
+  }
+
+  remove(): void {
+    this.edited.set(null);
+  }
+}
+
+@Injectable()
+class StaticScoreGateway {
+  state: () => KsScore | null = () => null;
+
+  newSubmissionId(): string {
+    return 'ks-submission';
+  }
+
+  watchScore(_key: unknown, next: (score: RemoteScore) => void): () => void {
+    next(this.state()?.remote ?? NOTHING);
+    return () => undefined;
+  }
+
+  watchSheet(
+    _editionId: string,
+    _runId: string,
+    next: (sheet: RunSheet) => void,
+    error: (code: string) => void,
+  ): () => void {
+    const sheet = this.state()?.sheet;
+    if (sheet === 'error') {
+      error('unavailable');
+    } else if (sheet) {
+      next(sheet);
+    }
+    return () => undefined;
+  }
+
+  submit(): Promise<void> {
+    return new Promise(() => undefined);
+  }
+}
+
+/** Kitchen-sink only: the real scoring page in one state, fed by a fake device and server. */
+@Component({
+  selector: 'app-ks-score-state',
+  imports: [Button, DatePipe, Field, NumberInput, Page, RouterLink, ScoreItem],
+  providers: [
+    StaticLocalScores,
+    StaticScoreGateway,
+    { provide: LocalScores, useExisting: StaticLocalScores },
+    { provide: ScoreGateway, useExisting: StaticScoreGateway },
+    {
+      provide: AuthSession,
+      useValue: {
+        user: signal({ uid: UID, email: EMAIL, displayName: 'Jo Judge', role: 'judge' }),
+      },
+    },
+  ],
+  templateUrl: '../scoring/score-page.html',
+  styleUrl: '../scoring/score-page.scss',
+  // In a screenshot of a whole row, the bar belongs at the end.
+  styles: '.score__bar { position: static; }',
+})
+export class KsScoreState extends ScorePage {
+  readonly state = input.required<KsScore>();
+
+  constructor() {
+    super();
+    inject(StaticLocalScores).state = () => this.state();
+    inject(StaticScoreGateway).state = () => {
+      this.checked.set(!!this.state().checked);
+      return this.state();
+    };
+  }
+}

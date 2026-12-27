@@ -231,7 +231,7 @@ include a refused write, not only a clean reconnect.
 
 #### Automated
 
-- [ ] 3.1 App unit tests pass
+- [x] 3.1 App unit tests pass — 0d69eeb
 - [ ] 3.2 Editing e2e passes with the question answered
 
 ### Phase 4: Scoring screen

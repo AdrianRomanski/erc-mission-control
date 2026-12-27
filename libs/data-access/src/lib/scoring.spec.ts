@@ -211,6 +211,18 @@ describe('what is missing before submitting', () => {
     expect(problems(score)).toEqual([]);
   });
 
+  it('is a value within the range of the item', () => {
+    const messages = (rules: ScoringRules, score: ScoreEntries) =>
+      scoreProblems(rules, score).map(({ field, message }) => `${field}: ${message}`);
+    const override = (ruleId: string, points: number) =>
+      entries(300, { ...FULL, [ruleId]: { value: 1, override: points, feedback: 'x' } });
+    expect(messages(RULES, override(FIND, 130))).toEqual(['override: Must be from 0 to 120']);
+    expect(messages(RULES, override(CONTACT, 5))).toEqual(['override: Must be 0 or more']);
+    const manual = { ...RULES.items[0], type: 'manual', points: 50, maxCount: null } as const;
+    const rules = { ...RULES, timeDeductions: [], items: [manual] };
+    expect(messages(rules, entries(null, { [FIND]: 51 }))).toEqual(['value: Must be from 0 to 50']);
+  });
+
   it('is no time for a task without time deductions', () => {
     expect(scoreProblems({ ...RULES, timeDeductions: [] }, entries(null, FULL))).toEqual([]);
   });

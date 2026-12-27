@@ -170,23 +170,6 @@ export const KS_EDIT_FORMS: KsForm[] = [
     ],
   },
   {
-    name: 'question',
-    label: 'A change that affects points',
-    heading: 'Edit O/PRB-050 Finish line',
-    target: 'items',
-    action: 'change',
-    opened: {
-      taskId: 'probing',
-      ruleId: FINISH.ruleId,
-      title: FINISH.title,
-      description: FINISH.description,
-      type: 'yes/no',
-      points: '10',
-      requires: 'O/PRB-010',
-    },
-    asking: true,
-  },
-  {
     name: 'add-run',
     label: 'Add a run',
     heading: 'Add a run',
@@ -242,6 +225,23 @@ export const KS_EDIT_FORMS: KsForm[] = [
       message: 'Another competition was imported. Your change was not saved.',
       action: 'Open the current competition',
     },
+  },
+  {
+    name: 'question',
+    label: 'A change that affects points',
+    heading: 'Edit O/PRB-050 Finish line',
+    target: 'items',
+    action: 'change',
+    opened: {
+      taskId: 'probing',
+      ruleId: FINISH.ruleId,
+      title: FINISH.title,
+      description: FINISH.description,
+      type: 'yes/no',
+      points: '10',
+      requires: 'O/PRB-010',
+    },
+    asking: true,
   },
 ];
 

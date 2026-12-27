@@ -61,7 +61,7 @@ export interface TaskResult {
   total: number;
 }
 
-export type ProblemField = 'seconds' | 'value' | 'feedback';
+export type ProblemField = 'seconds' | 'value' | 'override' | 'feedback';
 
 export interface ScoreProblem {
   /** Null for the run's time. */
@@ -200,6 +200,12 @@ export function scoreTask(rules: ScoringRules, entries: ScoreEntries): TaskResul
   return { items, net, timePercent: percent, total: clean((net * (100 - percent)) / 100) };
 }
 
+/** Penalties are entered as points to take off, so the range is said without a minus. */
+function rangeMessage(min: number, max: number): string {
+  const most = max > 0 ? max : -min;
+  return Number.isFinite(most) ? `Must be from 0 to ${most}` : 'Must be 0 or more';
+}
+
 /** Everything that still has to be entered before the score can be submitted (FR-009). */
 export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): ScoreProblem[] {
   const problems: ScoreProblem[] = [];
@@ -211,6 +217,13 @@ export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): Score
     const { ruleId, type } = item;
     const { value, override, feedback } = entryFor(entries, ruleId);
     const result = items[index];
+    const { min, max } = pointsRange(item);
+    const outside = (points: number | null) => points !== null && (points < min || points > max);
+    if (outside(override) || (type === 'manual' && outside(value))) {
+      const field = outside(override) ? 'override' : 'value';
+      problems.push({ ruleId, field, message: rangeMessage(min, max) });
+      return;
+    }
     // No penalty is the normal case, and an item that can't count needs no measurement.
     const optional = type === 'penalty' || result.requirementUnmet || override !== null;
     if (value === null && !optional) {

@@ -3,6 +3,7 @@ import type { ScheduleSlot } from '@erc-mission-control/data-access';
 import { Clock } from '../schedule/clock';
 import { ScheduleGateway, type ScheduleSnapshot } from '../schedule/schedule-gateway';
 import { TodaySchedule } from '../schedule/today-schedule';
+import { ScoreGateway } from '../scoring/score-gateway';
 
 export type ScheduleStateName =
   | 'loading'
@@ -55,9 +56,9 @@ const ANSWERS: Record<ScheduleStateName, ScheduleSnapshot | 'error' | null> = {
   waiting: { slots: [], fromCache: true },
   error: 'error',
   empty: { slots: [], fromCache: false },
-  'no-runs': { slots: [DAY[2]], fromCache: false },
-  offline: { slots: DAY, fromCache: true },
-  'in-progress': { slots: DAY, fromCache: false },
+  'no-runs': { slots: [DAY[2]], editionId: 'ks', fromCache: false },
+  offline: { slots: DAY, editionId: 'ks', fromCache: true },
+  'in-progress': { slots: DAY, editionId: 'ks', fromCache: false },
 };
 
 /** Fake listener for one kitchen-sink row; reads its state when the view subscribes. */
@@ -91,6 +92,8 @@ class StaticScheduleGateway {
   providers: [
     StaticScheduleGateway,
     { provide: ScheduleGateway, useExisting: StaticScheduleGateway },
+    // Links only: the row's status needs a signed-in judge.
+    { provide: ScoreGateway, useValue: { watchScore: () => () => undefined } },
     { provide: Clock, useValue: { now: signal(KS_NOW).asReadonly(), refresh: () => undefined } },
   ],
   template: `<app-today-schedule [email]="'jo.judge@example.test'" />`,

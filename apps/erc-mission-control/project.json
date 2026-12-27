@@ -37,7 +37,8 @@
               "maximumError": "8kb"
             }
           ],
-          "outputHashing": "all"
+          "outputHashing": "all",
+          "serviceWorker": "apps/erc-mission-control/ngsw-config.json"
         },
         "development": {
           "fileReplacements": [
@@ -70,6 +71,7 @@
             }
           ],
           "outputPath": "dist/apps/erc-mission-control-emulator",
+          "serviceWorker": "apps/erc-mission-control/ngsw-config.json",
           "optimization": false,
           "extractLicenses": false,
           "sourceMap": true

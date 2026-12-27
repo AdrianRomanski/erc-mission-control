@@ -31,6 +31,11 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./home/home').then((m) => m.Home),
   },
   {
+    path: 'score/:editionId/:runId',
+    canMatch: [signedInWithRole],
+    loadComponent: () => import('./scoring/score-page').then((m) => m.ScorePage),
+  },
+  {
     path: 'competition/import',
     canMatch: [signedInAsHeadJudge],
     loadComponent: () =>

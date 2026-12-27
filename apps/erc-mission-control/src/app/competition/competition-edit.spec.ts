@@ -1,12 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import {
-  type Competition,
-  type CompetitionEdit as Edit,
-  type EditCells,
-  applyEdit,
-  parseCompetition,
-} from '@erc-mission-control/data-access';
+import { type Competition, applyEdit, parseCompetition } from '@erc-mission-control/data-access';
 import { signal } from '@angular/core';
 import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
 import { CONFIRM } from '../auth/sign-out';

@@ -1,0 +1,144 @@
+<header class="item__header">
+  <h3 [id]="name() + '-title'">
+    <span class="item__rule">{{ item().ruleId }}</span> {{ item().title }}
+  </h3>
+  <p class="item__points" data-testid="item-points">{{ points() }}</p>
+</header>
+<p class="item__worth">{{ worth() }}</p>
+@if (description(); as description) {
+<details data-testid="item-description">
+  <summary>Full rule</summary>
+  <p class="item__description">{{ description }}</p>
+</details>
+} @if (result().requirementUnmet) {
+<p class="item__note" data-testid="item-requires">
+  Counts only with full points for {{ item().requires }}.
+</p>
+}
+
+<div appField #value="appField" [name]="name() + '-value'" [error]="error('value')">
+  @switch (item().type) { @case ('yesNo') {
+  <div
+    class="item__choice"
+    role="group"
+    [attr.aria-labelledby]="name() + '-title'"
+    [attr.aria-describedby]="value.describedBy()"
+  >
+    <button
+      appButton
+      type="button"
+      data-testid="item-yes"
+      [id]="name() + '-value'"
+      [variant]="(entry().value ?? 0) > 0 ? 'primary' : 'secondary'"
+      [attr.aria-pressed]="(entry().value ?? 0) > 0"
+      [disabled]="locked()"
+      (click)="enter(1)"
+    >
+      Yes
+    </button>
+    <button
+      appButton
+      type="button"
+      data-testid="item-no"
+      [variant]="entry().value === 0 ? 'primary' : 'secondary'"
+      [attr.aria-pressed]="entry().value === 0"
+      [disabled]="locked()"
+      (click)="enter(0)"
+    >
+      No
+    </button>
+  </div>
+  } @case ('manual') {
+  <label [for]="name() + '-value'">{{ takesOff() ? 'Points to take off' : 'Points' }}</label>
+  <input
+    appNumberInput
+    decimal
+    class="item__number"
+    data-testid="item-value"
+    [id]="name() + '-value'"
+    [value]="unsigned(entry().value)"
+    [disabled]="locked()"
+    [attr.aria-invalid]="!!error('value') || null"
+    [attr.aria-describedby]="value.describedBy()"
+    (valueChange)="enter(signed($event))"
+  />
+  } @default {
+  <div
+    appStepper
+    [label]="item().title"
+    [inputId]="name() + '-value'"
+    [value]="entry().value"
+    [max]="maxCount()"
+    [disabled]="locked()"
+    [invalid]="!!error('value')"
+    [describedBy]="value.describedBy()"
+    (valueChange)="enter($event)"
+  ></div>
+  } }
+</div>
+@if (warning(); as warning) {
+<p class="item__warning" role="status" data-testid="item-warning">{{ warning }}</p>
+} @if (overriding()) {
+<div
+  appField
+  #changed="appField"
+  [name]="name() + '-override'"
+  [help]="'Calculated: ' + pointsText(result().calculated)"
+  [error]="error('override')"
+>
+  <label [for]="name() + '-override'">
+    {{ takesOff() ? 'Points to take off instead' : 'Points instead of the calculated ones' }}
+  </label>
+  <input
+    appNumberInput
+    decimal
+    class="item__number"
+    data-testid="item-override"
+    [id]="name() + '-override'"
+    [value]="unsigned(entry().override)"
+    [disabled]="locked()"
+    [attr.aria-invalid]="!!error('override') || null"
+    [attr.aria-describedby]="changed.describedBy()"
+    (valueChange)="override($event)"
+  />
+</div>
+@if (!locked()) {
+<button
+  appButton
+  variant="quiet"
+  type="button"
+  class="item__more"
+  data-testid="item-calculated"
+  (click)="useCalculated()"
+>
+  Use the calculated points
+</button>
+} } @else if (item().type !== 'manual' && !locked()) {
+<button
+  appButton
+  variant="quiet"
+  type="button"
+  class="item__more"
+  data-testid="item-change-points"
+  (click)="overriding.set(true)"
+>
+  Change points
+</button>
+} @if (showFeedback()) {
+<div appField #said="appField" [name]="name() + '-feedback'" [error]="error('feedback')">
+  <label [for]="name() + '-feedback'">
+    {{ takesOff() ? 'What is the penalty for?' : 'Why were points lost?' }}
+  </label>
+  <textarea
+    rows="2"
+    data-testid="item-feedback"
+    [id]="name() + '-feedback'"
+    [value]="entry().feedback"
+    [disabled]="locked()"
+    [maxLength]="maxFeedback"
+    [attr.aria-invalid]="!!error('feedback') || null"
+    [attr.aria-describedby]="said.describedBy()"
+    (input)="say($any($event.target).value)"
+  ></textarea>
+</div>
+}

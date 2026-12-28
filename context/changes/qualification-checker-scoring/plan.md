@@ -375,22 +375,22 @@ Prove the full qualification checker workflow end-to-end in Playwright against r
 
 #### Automated
 
-- [x] 1.1 Data-access and app unit tests pass (`npx nx test erc-mission-control`)
-- [x] 1.2 Lint passes (`npx nx lint erc-mission-control`)
+- [x] 1.1 Data-access and app unit tests pass (`npx nx test erc-mission-control`) — 2f78f99
+- [x] 1.2 Lint passes (`npx nx lint erc-mission-control`) — 2f78f99
 
 #### Manual
 
-- [x] 1.3 Confirm `scoreQualification` boundary cases match FR-011 decisions
+- [x] 1.3 Confirm `scoreQualification` boundary cases match FR-011 decisions — 2f78f99
 
 ### Phase 2: Firestore security rules & rules tests
 
 #### Automated
 
-- [ ] 2.1 Firestore rules tests pass (`npx nx test firestore-rules-tests`)
+- [x] 2.1 Firestore rules tests pass (`npx nx test firestore-rules-tests`)
 
 #### Manual
 
-- [ ] 2.2 Review `firestore.rules` diff for privilege escalation or finals-score exposure
+- [x] 2.2 Review `firestore.rules` diff for privilege escalation or finals-score exposure
 
 ### Phase 3: Checker scoring flow, Home qualification list & task editing
 

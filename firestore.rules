@@ -13,6 +13,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.role == 'headJudge';
     }
 
+    function isReviewer() {
+      return request.auth != null
+        && request.auth.token.role in ['taskMainJudge', 'headJudge'];
+    }
+
     function editionPath(editionId) {
       return /databases/$(database)/documents/editions/$(editionId);
     }
@@ -65,6 +70,10 @@ service cloud.firestore {
 
       function taskPath(taskId) {
         return /databases/$(database)/documents/editions/$(editionId)/tasks/$(taskId);
+      }
+
+      function isQualificationTask(taskId) {
+        return get(taskPath(taskId)).data.get('qualification', false) == true;
       }
 
       function runPath(runId) {
@@ -128,6 +137,38 @@ service cloud.firestore {
         }
       }
       match /schedule/{runId} {
+        // A reviewer assigns a 3rd checker to a qualification run when the first two disagree (S-06).
+        function assignsThirdChecker() {
+          return isReviewer()
+            && isCurrent()
+            && isQualificationTask(resource.data.taskId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['judges', 'judgeEmails'])
+            && resource.data.judges is list
+            && request.resource.data.judges is list
+            && resource.data.judges.size() == 2
+            && request.resource.data.judges.size() == 3
+            && resource.data.judgeEmails is list
+            && request.resource.data.judgeEmails is list
+            && resource.data.judgeEmails.size() == 2
+            && request.resource.data.judgeEmails.size() == 3
+            && request.resource.data.judges[0] == resource.data.judges[0]
+            && request.resource.data.judges[1] == resource.data.judges[1]
+            && request.resource.data.judgeEmails[0] == resource.data.judgeEmails[0]
+            && request.resource.data.judgeEmails[1] == resource.data.judgeEmails[1]
+            && request.resource.data.judges[2] is map
+            && request.resource.data.judges[2].keys().hasOnly(['email', 'name'])
+            && request.resource.data.judges[2].email is string
+            && request.resource.data.judges[2].email.size() > 0
+            && request.resource.data.judges[2].email.size() <= 254
+            && request.resource.data.judges[2].name is string
+            && request.resource.data.judges[2].name.size() > 0
+            && request.resource.data.judges[2].name.size() <= 200
+            && request.resource.data.judgeEmails[2] is string
+            && request.resource.data.judgeEmails[2] == request.resource.data.judges[2].email.lower()
+            && !(request.resource.data.judgeEmails[2] in resource.data.judgeEmails);
+        }
+
         allow read: if hasJudgeRole();
         allow create: if createdWithEdition() || editsEdition();
         // Another team or task is another run, or one team's score could end up under another's.
@@ -138,6 +179,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasScores'])
           && request.resource.data.hasScores == true
           && existsAfter(scorePath(runId));
+        allow update: if assignsThirdChecker();
         // A score must not lose its run.
         allow delete: if editsEdition() && !resource.data.get('hasScores', false);
       }
@@ -153,13 +195,14 @@ service cloud.firestore {
         function submits() {
           return score().keys().hasOnly(['runId', 'taskId', 'teamId', 'judgeUid', 'judgeEmail',
               'judgeName', 'rulesVersion', 'rules', 'entries', 'result', 'status', 'submissionId',
-              'replaces', 'submittedAt'])
+              'replaces', 'submittedAt', 'qualification'])
             && scoreId == request.auth.uid + '~' + score().runId
             && isCurrent()
             && isAssigned(get(runPath(score().runId)).data)
             && getAfter(runPath(score().runId)).data.hasScores == true
             && score().taskId == get(runPath(score().runId)).data.taskId
             && score().teamId == get(runPath(score().runId)).data.teamId
+            && score().get('qualification', false) == isQualificationTask(score().taskId)
             && score().judgeUid == request.auth.uid
             && score().judgeEmail == request.auth.token.email.lower()
             && score().judgeName is string
@@ -176,6 +219,8 @@ service cloud.firestore {
         }
 
         allow get: if hasJudgeRole() && scoreId.split('~')[0] == request.auth.uid;
+        // Reviewers (taskMainJudge, headJudge) can read and query qualification scores only (S-06).
+        allow get, list: if isReviewer() && resource.data.get('qualification', false) == true;
         // Each submission names the one it replaces, so an outdated device can't overwrite a newer
         // one, not even with the second of two queued submissions.
         allow create: if submits() && score().replaces == null;

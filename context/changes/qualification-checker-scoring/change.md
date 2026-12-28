@@ -1,7 +1,7 @@
 ---
 change_id: qualification-checker-scoring
 title: Qualification checker scoring with averaging and third-checker review
-status: implementing
+status: impl_reviewed
 created: 2026-12-28
 updated: 2026-12-28
 archived_at: null

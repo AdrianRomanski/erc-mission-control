@@ -420,11 +420,11 @@ Prove the full qualification checker workflow end-to-end in Playwright against r
 
 #### Automated
 
-- [x] 5.1 Full CI gate passes (`npx nx run-many -t lint test build e2e`)
-- [x] 5.2 Firestore rules suite passes (`npx nx test firestore-rules-tests`)
-- [x] 5.3 Offline E2E passes (`npx nx e2e erc-mission-control-offline-e2e`)
+- [x] 5.1 Full CI gate passes (`npx nx run-many -t lint test build e2e`) — 6ee9688
+- [x] 5.2 Firestore rules suite passes (`npx nx test firestore-rules-tests`) — 6ee9688
+- [x] 5.3 Offline E2E passes (`npx nx e2e erc-mission-control-offline-e2e`) — 6ee9688
 
 #### Manual
 
-- [x] 5.4 Review visual diff of newly added kitchen-sink snapshots
-- [x] 5.5 Confirm zero real team/checker names or measurements from `context/private/` in git diff
+- [x] 5.4 Review visual diff of newly added kitchen-sink snapshots — 6ee9688
+- [x] 5.5 Confirm zero real team/checker names or measurements from `context/private/` in git diff — 6ee9688

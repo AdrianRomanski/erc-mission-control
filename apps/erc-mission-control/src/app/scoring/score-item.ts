@@ -7,14 +7,18 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 import {
+  type FormulaLine,
   type ItemEntry,
   type ItemResult,
   MAX_FEEDBACK,
   measuredDifference,
   type ScoreProblem,
   type ScoringItem,
+  pointsRange,
+  zeroIsMeasured,
 } from '@erc-mission-control/data-access';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
@@ -25,6 +29,18 @@ import { Stepper } from '../ui/stepper';
 export function pointsText(points: number): string {
   const amount = `${points}`.replace('-', '−');
   return `${amount} ${Math.abs(points) === 1 ? 'pt' : 'pts'}`;
+}
+
+/** "15 pts, +1 for each full 1 kg below", with a real minus sign. */
+function formulaText({ op, limit, start, step, per, count }: FormulaLine, unit: string): string {
+  if (step === 0) {
+    return pointsText(start);
+  }
+  const change = `${step > 0 ? '+' : '−'}${Math.abs(step)}`;
+  const part = { full: 'full ', started: 'started ', rounded: '', exact: '' }[count];
+  const side = op.startsWith('<') ? ' below' : limit > 0 ? ' above' : '';
+  const ending = count === 'rounded' ? ', rounded' : '';
+  return `${pointsText(start)}, ${change} for each ${part}${per} ${unit}${side}${ending}`;
 }
 
 /** One scored item: its rule, what the judge measured, the points, and the feedback (FR-007 to 009). */
@@ -56,6 +72,16 @@ export class ScoreItem {
 
   /** An item that only costs points; they are entered without the minus. */
   protected readonly takesOff = computed(() => this.result().max <= 0);
+  private readonly range = computed(() => pointsRange(this.item()));
+  /** It can be worth more or less than 0, and a phone's number keyboard has no minus. */
+  protected readonly eitherSign = computed(() => this.range().min < 0 && this.range().max > 0);
+  /** The side the judge chose, or typed points on. */
+  private readonly side = signal<boolean | null>(null);
+  /** Whether the judge's own points take off. Until they say so, like the calculated ones. */
+  protected readonly minus = computed(() => {
+    const own = this.entry().override;
+    return own ? own < 0 : (this.side() ?? this.result().calculated < 0);
+  });
   protected readonly maxCount = computed(() => this.item().maxCount ?? Infinity);
   protected readonly worth = computed(() => {
     const { type, points, maxCount } = this.item();
@@ -71,6 +97,8 @@ export class ScoreItem {
         return `Up to ${-points}% off the points of the scored items`;
       case 'bands':
         return `Up to ${each}`;
+      case 'formula':
+        return `${this.range().min} to ${each}`.replace('-', '−');
       default:
         return each;
     }
@@ -84,18 +112,32 @@ export class ScoreItem {
       case 'percent':
         return 'Percent to take off';
       case 'bands':
+      case 'formula':
         return `${compareWith ? 'Reading' : 'Measured'} (${unit})`;
       default:
         return null;
     }
   });
-  /** "> 25 g: 10 pts", one for each band. */
+  /** "> 25 g: 10 pts", one for each band or line of the formula. */
   protected readonly bands = computed(() => {
-    const { bands, unit } = this.item();
-    return (bands ?? []).map(({ op, limit, points }) => ({
-      from: `${op} ${limit} ${unit}`,
-      points: pointsText(points),
-    }));
+    const { bands, formula, unit } = this.item();
+    return [
+      ...(bands ?? []).map((band) => ({ ...band, text: pointsText(band.points) })),
+      ...(formula ?? []).map((line) => ({ ...line, text: formulaText(line, unit ?? '') })),
+    ].map(({ op, limit, text }) => ({ from: `${op} ${limit} ${unit}`, points: text }));
+  });
+  /** 0 is easily typed for "not reached", where it is the best there is. */
+  protected readonly zeroNote = computed(() => {
+    const { type, unit } = this.item();
+    const { value, override } = this.entry();
+    // The message about a missing measurement says the same.
+    if (type !== 'formula' || value || override !== null || this.error('value')) {
+      return null;
+    }
+    if (!zeroIsMeasured(this.item())) {
+      return `0 ${unit} means not measured, and gives no points.`;
+    }
+    return `0 ${unit} is a real measurement. If there is none, change the points to 0.`;
   });
   protected readonly comparison = computed(() => {
     const { compareWith, unit } = this.item();
@@ -149,14 +191,15 @@ export class ScoreItem {
     this.entryChange.emit({ ...this.entry(), value });
   }
 
-  /** A percentage to take off is stored as typed; its points are the negative part. */
+  /** Only points have a sign. A measurement, or a percentage to take off, is stored as typed. */
   protected enterNumber(value: number | null): void {
-    this.enter(this.item().type === 'percent' ? value : this.signed(value));
+    this.enter(this.item().type === 'manual' ? this.signed(value) : value);
   }
 
   /** What is typed for an item that takes points off has no minus. */
   protected signed(points: number | null): number | null {
-    return points !== null && this.takesOff() ? 0 - points : points;
+    const takesOff = this.eitherSign() ? this.minus() : this.takesOff();
+    return points !== null && takesOff ? 0 - points : points;
   }
 
   protected unsigned(points: number | null): number | null {
@@ -164,10 +207,19 @@ export class ScoreItem {
   }
 
   protected override(points: number | null): void {
+    // Kept when the field is emptied to type another number.
+    this.side.set(this.minus());
     this.entryChange.emit({ ...this.entry(), override: this.signed(points) });
   }
 
+  protected setMinus(minus: boolean): void {
+    const points = this.unsigned(this.entry().override);
+    this.side.set(minus);
+    this.entryChange.emit({ ...this.entry(), override: points && minus ? -points : points });
+  }
+
   protected changePoints(): void {
+    this.side.set(null);
     this.overriding.set(true);
     this.focusOn('override');
   }

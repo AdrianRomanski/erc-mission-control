@@ -21,6 +21,7 @@ import {
   type WorkbookSheets,
   competitionJudges,
   formatBands,
+  formatFormula,
   itemTypeOf,
   parseCompetition,
   venueWallClock,
@@ -122,9 +123,11 @@ function itemCells(taskId: string, item: CompetitionItem): EditCells {
     requires: text('requires' in item ? item.requires : null),
     warnAt: text('warnAt' in item ? item.warnAt : null),
     // A comparison takes its unit from the other rule, so that one can still be corrected.
-    unit: text(item.type === 'bands' && !item.compareWith ? item.unit : null),
+    unit: text('unit' in item && !('compareWith' in item && item.compareWith) ? item.unit : null),
     bands: 'bands' in item ? formatBands(item.bands) : '',
     compareWith: text('compareWith' in item ? item.compareWith : null),
+    formula: 'formula' in item ? formatFormula(item.formula) : '',
+    minPoints: text('minPoints' in item ? item.minPoints : null),
   };
 }
 

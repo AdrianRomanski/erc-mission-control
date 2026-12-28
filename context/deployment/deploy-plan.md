@@ -291,6 +291,16 @@ change. It needs S-02's rollout below, and can go out together with it.
 - Rollback: as for S-02. An older app can't open a competition with the new item types, so also set
   `config/currentEdition` back to an edition without them.
 
+## Navigation and remaining tasks rollout (S-05) — prepared, not yet run
+
+Change `navigation-and-remaining-tasks-scoring` (issue #13). Hosting only, like S-04, and can go out together with it.
+
+- Before importing, the head judge downloads the new template or adds two columns to the Items sheet: Formula and
+  Lowest points. A file without them still imports, but distance and mass stay marks that judges work out.
+- Each waypoint is an item of its own. Additional Points needs a run in the schedule for each team.
+- Check: a waypoint at 1.5 m gives 21 points, a rover of 70.5 kg gives 19 and one of 80 kg gives -10.
+- Rollback: as for S-04. An older app can't open a competition with a `formula` item.
+
 ## Probing scoring rollout (S-02) — prepared, not yet run
 
 Change `probing-run-scoring` (issue #10). Owner runs every step; nothing below has been executed. It can

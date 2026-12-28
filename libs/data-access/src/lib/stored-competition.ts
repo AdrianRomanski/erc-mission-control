@@ -85,7 +85,11 @@ function isItem(value: Partial<CompetitionItem> | null): value is CompetitionIte
     allText([value.ruleId, value.title, value.description]) &&
     typeof value.points === 'number' &&
     Object.keys(ITEM_TYPE_LABELS).includes(String(value.type)) &&
-    (value.type !== 'bands' || (allText([value.unit]) && Array.isArray(value.bands)))
+    (value.type !== 'bands' || (allText([value.unit]) && Array.isArray(value.bands))) &&
+    (value.type !== 'formula' ||
+      (allText([value.unit]) &&
+        Array.isArray(value.formula) &&
+        typeof value.minPoints === 'number'))
   );
 }
 

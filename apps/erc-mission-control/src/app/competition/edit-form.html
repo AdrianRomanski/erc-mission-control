@@ -34,7 +34,7 @@
     } @case ('textarea') {
     <textarea
       #control
-      rows="6"
+      [rows]="field.rows ?? 6"
       [id]="field.id"
       [value]="value(field)"
       [disabled]="locked()"

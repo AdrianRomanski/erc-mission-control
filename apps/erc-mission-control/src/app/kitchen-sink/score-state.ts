@@ -130,6 +130,40 @@ export const SCIENCE_TASK: CompetitionTask = {
   ],
 };
 
+/** Formulas: a distance, where 0 is the best, and a mass that can cost points. */
+const FORMULA_TASK: CompetitionTask = {
+  id: 'formulas',
+  name: 'Traverse and mass',
+  timeDeductions: [],
+  items: [
+    ...['O/NAV-010-1', 'O/NAV-010-2', 'O/NAV-010-3'].map((ruleId, i) => ({
+      ruleId,
+      title: `Waypoint ${i + 1}`,
+      description: '30 less 6 for each metre.',
+      type: 'formula' as const,
+      points: 30,
+      minPoints: 0,
+      unit: 'm',
+      formula: [
+        { op: '>=' as const, limit: 0, start: 30, step: -6, per: 1, count: 'rounded' as const },
+      ],
+    })),
+    {
+      ruleId: 'O/ADP-TRV',
+      title: 'Rover mass',
+      description: 'Up to 75 kg a bonus, above it a penalty.',
+      type: 'formula',
+      points: 30,
+      minPoints: -50,
+      unit: 'kg',
+      formula: [
+        { op: '<=', limit: 75, start: 15, step: 1, per: 1, count: 'full' },
+        { op: '>', limit: 75, start: 0, step: -1, per: 0.5, count: 'started' },
+      ],
+    },
+  ],
+};
+
 function entry(ruleId: string, value: number | null, more: Partial<ItemEntry> = {}): ItemEntry {
   return { ruleId, value, override: null, feedback: '', ...more };
 }
@@ -140,6 +174,14 @@ const FILLED: ScoreEntries = {
     entry('O/PRB-010', 2, { feedback: 'The third probe was never found.' }),
     entry('O/PRB-060', 7.5, { override: 8, feedback: 'Dropped one probe.' }),
     entry('O/PRB-110', 3, { feedback: 'Stuck at the start, twice at the ramp.' }),
+  ],
+};
+const BY_FORMULA: ScoreEntries = {
+  seconds: null,
+  items: [
+    entry('O/NAV-010-1', 1.5, { feedback: 'Stopped 1.5 m short.' }),
+    entry('O/NAV-010-3', 0),
+    entry('O/ADP-TRV', 80, { override: -8, feedback: 'The scale was not level.' }),
   ],
 };
 const MEASURED: ScoreEntries = {
@@ -288,6 +330,13 @@ export const KS_SCORES: KsScore[] = [
     label: 'Measurements and a percentage',
     sheet: { ...SHEET, run: { ...RUN, task: SCIENCE_TASK }, task: SCIENCE_TASK },
     local: local(MEASURED, SCIENCE_TASK, false),
+    checked: true,
+  },
+  {
+    name: 'formula',
+    label: 'Formulas, one with points of the judge’s own below 0',
+    sheet: { ...SHEET, run: { ...RUN, task: FORMULA_TASK }, task: FORMULA_TASK },
+    local: local(BY_FORMULA, FORMULA_TASK, false),
     checked: true,
   },
 ];

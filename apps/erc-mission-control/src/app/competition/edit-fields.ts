@@ -24,6 +24,8 @@ export interface EditField {
   column: string;
   label: string;
   kind: 'text' | 'email' | 'textarea' | 'select' | 'fixed';
+  /** Of a textarea. */
+  rows?: number;
   required: boolean;
   help: string | null;
   options: { value: string; label: string }[];
@@ -53,6 +55,9 @@ const HELP: Record<string, string> = {
   'items.requires': 'Counts only when this rule has its maximum.',
   'items.warnAt': 'Warn the judge from this occurrence.',
   'items.unit': 'What the judge measures in, for example g or cm.',
+  'items.formula':
+    'Points at a limit, then for each step away from it, for example <=75: 15 +1 per full 1; >75: 0 -1 per started 0.5. To round the points instead: >=0: 30 -6 per 1 rounded, or exact for fractions. A 0 counts only with a line >=0.',
+  'items.minPoints': 'The fewest that the formula gives: 0 or negative.',
   'items.compareWith': 'The points then go by the difference between the two measurements.',
   'schedule.date': 'YYYY-MM-DD.',
   'schedule.start': `HH:MM, venue time (${VENUE_TIME_ZONE}).`,
@@ -81,6 +86,10 @@ const TYPE_HELP: Record<ItemType, { type: string; points: string; maxCount?: str
     type: 'The judge enters a measurement, and its band gives the points.',
     points: 'The most that the bands give.',
   },
+  formula: {
+    type: 'The judge enters a measurement, and each step of it gives or takes points.',
+    points: 'The most that the formula gives.',
+  },
   percent: {
     type: 'The judge enters a percentage, taken off the points of the scored items.',
     points: 'The most percent, negative, for example -100.',
@@ -103,8 +112,8 @@ export function editFields(
   let columns: Record<string, TemplateColumn> = TEMPLATE[target].columns;
   if (target === 'items') {
     // What an item is compared with decides what its unit and bands mean, so it is asked for first.
-    const { unit, bands, compareWith, ...others } = TEMPLATE.items.columns;
-    columns = { ...others, compareWith, unit, bands };
+    const { unit, bands, compareWith, formula, minPoints, ...others } = TEMPLATE.items.columns;
+    columns = { ...others, compareWith, unit, bands, formula, minPoints };
   }
   return Object.entries(columns).flatMap(([column, { required }]): EditField[] => {
     const field = textField(target, column, 'text', required);
@@ -179,10 +188,14 @@ export function editFields(
           : 'Points above a limit (>) or from it on (>=), for example >0: 5; >=25: 10.';
         return [{ ...field, help: bandsHelp, required: true }];
       }
+      case 'formula':
+        return [{ ...field, kind: 'textarea', rows: 3, required: true }];
+      case 'minPoints':
+        return [{ ...field, required: true }];
       case 'compareWith':
         return ruleSelect((item) => item.type === 'bands' && !item.compareWith);
       case 'requires':
-        return ruleSelect((item) => item.points > 0);
+        return ruleSelect((item) => item.points > 0 && item.type !== 'formula');
       default:
         return [field];
     }

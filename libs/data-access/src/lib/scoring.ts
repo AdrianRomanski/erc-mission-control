@@ -7,9 +7,15 @@ import {
   type Band,
   type CompetitionItem,
   type CompetitionTask,
+  type FormulaLine,
   type ItemType,
   type TimeDeduction,
+  countsZero,
+  fitsLimit,
   formatBands,
+  formatFormula,
+  formulaPoints,
+  withoutTail,
 } from './competition';
 
 export const SCORES_SUBCOLLECTION = 'scores';
@@ -28,6 +34,9 @@ export interface ScoringItem {
   unit?: string | null;
   bands?: Band[] | null;
   compareWith?: string | null;
+  /** Only for a formula, together with the unit. */
+  formula?: FormulaLine[] | null;
+  minPoints?: number | null;
 }
 
 export interface ScoringRules {
@@ -94,11 +103,6 @@ export interface RuleChange extends ScoringRules {
 
 export const MAX_FEEDBACK = 2_000;
 
-/** Adding fractions in binary leaves tails such as 2.0999999999999996. */
-function clean(value: number): number {
-  return Number(value.toFixed(6)) + 0;
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -114,6 +118,9 @@ export function scoringItem(item: CompetitionItem): ScoringItem {
     ...(item.type === 'bands'
       ? { unit: item.unit, bands: item.bands, compareWith: item.compareWith }
       : {}),
+    ...(item.type === 'formula'
+      ? { unit: item.unit, formula: item.formula, minPoints: item.minPoints }
+      : {}),
   };
 }
 
@@ -123,8 +130,9 @@ export function scoringRules(task: CompetitionTask, version: number): ScoringRul
 
 /** What decides an item's points, in a form that can be compared. */
 function pointsContent(item: ScoringItem): unknown[] {
-  const { type, points, maxCount, requires, unit, bands, compareWith } = item;
-  return [type, points, maxCount, requires, unit, formatBands(bands ?? []), compareWith];
+  const { type, points, maxCount, requires, unit, compareWith, minPoints } = item;
+  const [bands, formula] = [formatBands(item.bands ?? []), formatFormula(item.formula ?? [])];
+  return [type, points, maxCount, requires, unit, bands, compareWith, formula, minPoints];
 }
 
 /** Whether two versions of a task's rules give every score the same points. */
@@ -140,15 +148,18 @@ export function sameScoring(a: CompetitionTask, b: CompetitionTask): boolean {
 }
 
 /** The lowest and highest points an item can have. A penalty without a cap has no lowest. */
-export function pointsRange({ type, points, maxCount }: ScoringItem): { min: number; max: number } {
+export function pointsRange(item: ScoringItem): { min: number; max: number } {
+  const { type, points, maxCount } = item;
   switch (type) {
     case 'perUnit':
-      return { min: 0, max: clean(points * (maxCount ?? 0)) };
+      return { min: 0, max: withoutTail(points * (maxCount ?? 0)) };
     case 'penalty':
-      return { min: maxCount === null ? -Infinity : clean(points * maxCount), max: 0 };
+      return { min: maxCount === null ? -Infinity : withoutTail(points * maxCount), max: 0 };
     case 'percent':
       // How much that is depends on the other items.
       return { min: -Infinity, max: 0 };
+    case 'formula':
+      return { min: item.minPoints ?? 0, max: points };
     default:
       return { min: Math.min(0, points), max: Math.max(0, points) };
   }
@@ -156,7 +167,7 @@ export function pointsRange({ type, points, maxCount }: ScoringItem): { min: num
 
 /** The most points a team can get in a task. */
 export function maxTaskPoints(task: CompetitionTask): number {
-  return clean(task.items.reduce((sum, item) => sum + pointsRange(scoringItem(item)).max, 0));
+  return withoutTail(task.items.reduce((sum, item) => sum + pointsRange(scoringItem(item)).max, 0));
 }
 
 export function blankEntry(ruleId: string): ItemEntry {
@@ -169,13 +180,17 @@ export function entryFor(entries: ScoreEntries, ruleId: string): ItemEntry {
 
 /** How far a measurement is from the one it is compared with; null when one of them is missing or 0. */
 export function measuredDifference(value: number | null, compared: number | null): number | null {
-  return value && compared ? clean(Math.abs(value - compared)) : null;
+  return value && compared ? withoutTail(Math.abs(value - compared)) : null;
+}
+
+/** Whether a 0 entered for this item is a measurement, and not "nothing was measured". */
+export function zeroIsMeasured({ formula }: ScoringItem): boolean {
+  return countsZero(formula ?? []);
 }
 
 function bandPoints(bands: readonly Band[], measured: number): number {
-  const fits = ({ op, limit }: Band) =>
-    op === '<' ? measured < limit : op === '>' ? measured > limit : measured >= limit;
-  return Math.max(0, ...bands.filter(fits).map(({ points }) => points));
+  const fitting = bands.filter((band) => fitsLimit(band, measured));
+  return Math.max(0, ...fitting.map(({ points }) => points));
 }
 
 /** `scored`: the points of all items that can give points, for a percentage of them. */
@@ -195,10 +210,13 @@ function calculate(
       return measured === null ? 0 : bandPoints(item.bands ?? [], measured);
     }
     case 'percent':
-      return clean((-scored() * clamp(value, 0, -item.points)) / 100);
+      // A sum below 0 has nothing to take off; the percentage would add points.
+      return withoutTail((-Math.max(0, scored()) * clamp(value, 0, -item.points)) / 100);
+    case 'formula':
+      return clamp(formulaPoints(item.formula ?? [], value), min, max);
     case 'perUnit':
     case 'penalty':
-      return clean(item.points * clamp(value, 0, item.maxCount ?? Infinity));
+      return withoutTail(item.points * clamp(value, 0, item.maxCount ?? Infinity));
     case 'yesNo':
       return value > 0 ? item.points : 0;
     case 'manual':
@@ -234,7 +252,9 @@ export function scoreTask(rules: ScoringRules, entries: ScoreEntries): TaskResul
     const required = rules.items.find(({ ruleId }) => ruleId === item.requires);
     const needs = required ? resultOf(required) : null;
     const requirementUnmet = !!needs && needs.points < needs.max;
-    const calculated = requirementUnmet ? 0 : calculate(item, value ?? 0, entries, scored);
+    // Nothing entered gives nothing. It is not a 0, which can be a perfect distance.
+    const calculated =
+      requirementUnmet || value === null ? 0 : calculate(item, value, entries, scored);
     const points = override === null ? calculated : clamp(override, min, max);
     const result = {
       ruleId: item.ruleId,
@@ -249,14 +269,17 @@ export function scoreTask(rules: ScoringRules, entries: ScoreEntries): TaskResul
   };
 
   const items = rules.items.map(resultOf);
-  const net = clean(items.reduce((sum, { points }) => sum + points, 0));
+  const net = withoutTail(items.reduce((sum, { points }) => sum + points, 0));
   const percent = timePercent(rules.timeDeductions, entries.seconds);
   // As in the score sheet, a negative sum is cut too.
-  return { items, net, timePercent: percent, total: clean((net * (100 - percent)) / 100) };
+  return { items, net, timePercent: percent, total: withoutTail((net * (100 - percent)) / 100) };
 }
 
-/** Penalties are entered as points to take off, so the range is said without a minus. */
+/** Penalties are entered as points to take off, so their range is said without a minus. */
 function rangeMessage(min: number, max: number): string {
+  if (min < 0 && max > 0) {
+    return `Must be from −${-min} to ${max}`;
+  }
   const most = max > 0 ? max : -min;
   return Number.isFinite(most) ? `Must be from 0 to ${most}` : 'Must be 0 or more';
 }
@@ -267,6 +290,7 @@ const MISSING: Record<ItemType, string | null> = {
   yesNo: 'Choose yes or no',
   manual: 'Enter points',
   bands: 'Enter the measurement, or 0 if there is none',
+  formula: 'Enter the measurement, or 0 if there is none',
   penalty: null,
   percent: null,
 };
@@ -303,7 +327,9 @@ export function scoreProblems(rules: ScoringRules, entries: ScoreEntries): Score
     });
     // An item that can't count needs no measurement.
     const optional = result.requirementUnmet || (override !== null && !compared);
-    const missing = MISSING[type];
+    const missing = zeroIsMeasured(item)
+      ? 'Enter the measurement, or change the points to 0 if there is none'
+      : MISSING[type];
     if (value === null && missing && !optional) {
       problems.push({ ruleId, field: 'value', message: missing });
     } else if (result.feedbackNeeded && feedback.trim() === '') {
@@ -380,9 +406,15 @@ export function entriesAfter(
   const now = new Map(to.items.map((item) => [item.ruleId, item]));
   const rewritten = new Set(
     from.items
-      .filter(({ ruleId, type, unit }) => {
-        const item = now.get(ruleId);
-        return item && (item.type !== type || (item.unit ?? null) !== (unit ?? null));
+      .filter((old) => {
+        const item = now.get(old.ruleId);
+        if (!item) {
+          return false;
+        }
+        // A 0 that meant "not measured" doesn't become a perfect distance, or the other way round.
+        const zeroChanged =
+          zeroIsMeasured(item) !== zeroIsMeasured(old) && entryFor(entries, old.ruleId).value === 0;
+        return item.type !== old.type || (item.unit ?? null) !== (old.unit ?? null) || zeroChanged;
       })
       .map(({ ruleId }) => ruleId),
   );

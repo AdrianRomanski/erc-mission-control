@@ -93,6 +93,11 @@ details[open] > summary::before {
   }
 }
 
+/* Apart from the points under it, so the wrong side isn't tapped by accident. */
+[appField] > .item__choice {
+  margin-bottom: var(--space-1);
+}
+
 .item__number {
   width: 8rem;
 }

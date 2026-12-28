@@ -74,12 +74,38 @@ export interface PercentItem extends ItemBase {
   points: number;
 }
 
+/**
+ * For a measurement on this side of `limit`: `start`, plus `step` for every `per` that it is away from
+ * the limit. `full` drops a part of a step, `started` counts it as a whole one, `rounded` rounds the
+ * points, and `exact` keeps fractions. Without a step, `start` is all there is.
+ */
+export interface FormulaLine {
+  op: '<' | '<=' | '>' | '>=';
+  limit: number;
+  start: number;
+  step: number;
+  per: number;
+  count: 'full' | 'started' | 'rounded' | 'exact';
+}
+
+/** The judge enters a measurement, e.g. kilograms, and the line that fits gives the points. */
+export interface FormulaItem extends ItemBase {
+  type: 'formula';
+  /** The most points; the line may give more. */
+  points: number;
+  /** The fewest points, 0 or negative. */
+  minPoints: number;
+  unit: string;
+  formula: FormulaLine[];
+}
+
 export type CompetitionItem =
   | PerUnitItem
   | YesNoItem
   | PenaltyItem
   | ManualItem
   | BandsItem
+  | FormulaItem
   | PercentItem;
 export type ItemType = CompetitionItem['type'];
 
@@ -158,6 +184,7 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   penalty: 'penalty',
   manual: 'manual',
   bands: 'bands',
+  formula: 'formula',
   percent: 'percent off',
 };
 
@@ -168,6 +195,7 @@ export const ITEM_TYPE_COLUMNS = {
   penalty: ['maxCount', 'warnAt'],
   manual: [],
   bands: ['unit', 'bands', 'compareWith'],
+  formula: ['unit', 'formula', 'minPoints'],
   percent: [],
 } as const satisfies Record<ItemType, readonly OptionalItemColumn[]>;
 export const OPTIONAL_ITEM_COLUMNS = [
@@ -177,6 +205,8 @@ export const OPTIONAL_ITEM_COLUMNS = [
   'unit',
   'bands',
   'compareWith',
+  'formula',
+  'minPoints',
 ] as const;
 export type OptionalItemColumn = (typeof OPTIONAL_ITEM_COLUMNS)[number];
 
@@ -236,7 +266,7 @@ export const TEMPLATE = {
         true,
         'text',
         'per unit',
-        'per unit: points × count. yes/no: all or nothing. penalty: minus points each time. manual: the judge enters the points. bands: points by a measurement. percent off: the judge enters a percentage, taken off the points of the scored rules.',
+        'per unit: points × count. yes/no: all or nothing. penalty: minus points each time. manual: the judge enters the points. bands: points by a measurement. formula: points for each step of a measurement. percent off: the judge enters a percentage, taken off the points of the scored rules.',
         Object.values(ITEM_TYPE_LABELS),
       ),
       points: column(
@@ -244,7 +274,7 @@ export const TEMPLATE = {
         true,
         'number',
         '40',
-        'Points per unit, for a yes, or per occurrence; for manual and bands, the most that can be given. Negative for a penalty. For percent off, the most percent, e.g. -100.',
+        'Points per unit, for a yes, or per occurrence; for manual, bands and formula, the most that can be given. Negative for a penalty. For percent off, the most percent, e.g. -100.',
       ),
       maxCount: column(
         'Max count',
@@ -272,7 +302,7 @@ export const TEMPLATE = {
         false,
         'text',
         'g',
-        'Only for bands: what the judge measures in. Not needed with Compare with.',
+        'Only for bands and formula: what the judge measures in. Not needed with Compare with.',
       ),
       bands: column(
         'Bands',
@@ -287,6 +317,20 @@ export const TEMPLATE = {
         'text',
         'O/SCI-210',
         'Only for bands: go by the difference from this measurement, a bands rule in the same task.',
+      ),
+      formula: column(
+        'Formula',
+        false,
+        'text',
+        '<=75: 15 +1 per full 1; >75: 0 -1 per started 0.5',
+        'Only for formula: the points at a limit, and what each step away from it adds or takes off. full: only whole steps count. started: a part of a step counts too. At the end instead, rounded: whole points, or exact: with fractions. A measurement of 0 gives 0 points, unless a line starts with >=0, e.g. >=0: 30 -6 per 1 rounded.',
+      ),
+      minPoints: column(
+        'Lowest points',
+        false,
+        'number',
+        '-50',
+        'Required for formula: the fewest points it can give, 0 or negative.',
       ),
     },
   },
@@ -311,6 +355,8 @@ const ADDED_LATER: readonly TemplateColumn[] = [
   TEMPLATE.items.columns.unit,
   TEMPLATE.items.columns.bands,
   TEMPLATE.items.columns.compareWith,
+  TEMPLATE.items.columns.formula,
+  TEMPLATE.items.columns.minPoints,
 ];
 
 /** Keeps one import inside a single Firestore transaction. */
@@ -326,9 +372,10 @@ const THOUSANDS = /^[-−]?[1-9]\d{0,2}(,\d{3})+$/;
 /** A number as people type it: decimal comma or point, any minus sign. */
 const toNumber = (text: string): number => Number(text.replace(',', '.').replace('−', '-'));
 /** The parts of a cell separated with semicolons. */
+/** Separated by a semicolon or a line break. */
 const cellParts = (text: string): string[] =>
   text
-    .split(';')
+    .split(/[;\n]/)
     .map((part) => part.trim())
     .filter((part) => part !== '');
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
@@ -631,6 +678,11 @@ function readItems(
     }
     if (self === ruleId || !required || required.points < 0) {
       row.fail(`Requires "${ruleId}" must be another scored rule in task "${task.id}"`, 'requires');
+    } else if (required.type === 'formula') {
+      row.fail(
+        `Requires "${ruleId}" can't be a formula rule: it hardly ever has exactly its maximum`,
+        'requires',
+      );
     } else if (requiresItself(self, task)) {
       row.fail(
         `Requires "${ruleId}" leads back to "${self}", so neither could be scored`,
@@ -703,7 +755,11 @@ function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
     row.fail('Points must be negative for a penalty', 'points');
   } else if (points !== null && type === 'percent' && (points > 0 || points < -100)) {
     row.fail('Points must be from -100 to -1 for percent off: the most percent', 'points');
-  } else if (points !== null && ['perUnit', 'yesNo', 'bands'].includes(type) && points < 0) {
+  } else if (
+    points !== null &&
+    ['perUnit', 'yesNo', 'bands', 'formula'].includes(type) &&
+    points < 0
+  ) {
     row.fail(`Points must be positive for ${ITEM_TYPE_LABELS[type]}`, 'points');
   }
 
@@ -753,56 +809,223 @@ function readItem(row: RowOf<'items'>, ruleId: string): CompetitionItem | null {
       item = { ...base, type, points: points ?? 0, unit, bands, compareWith };
       break;
     }
+    case 'formula': {
+      const unit = row.text('unit');
+      if (cellText(row.raw('unit')) === '') {
+        row.fail('Unit is needed for type "formula"', 'unit');
+      }
+      const minPoints = row.numeric('minPoints');
+      if (cellText(row.raw('minPoints')) === '') {
+        row.fail('Lowest points is needed for type "formula"; it may be 0', 'minPoints');
+      } else if (minPoints !== null && minPoints > 0) {
+        row.fail('Lowest points must be 0 or negative', 'minPoints');
+      }
+      const formula = readFormula(row);
+      if (row.valid) {
+        checkFormula(row, formula, minPoints!, points!);
+      }
+      item = { ...base, type, points: points ?? 0, minPoints: minPoints ?? 0, unit, formula };
+      break;
+    }
   }
   return item;
 }
 
-const BAND = /^(>=|≥|>|<)\s*(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)$/;
+const NUMBER = '\\d+(?:[.,]\\d+)?';
+const BAND = new RegExp(`^(>=|≥|>|<)\\s*(${NUMBER})\\s*:\\s*(${NUMBER})$`);
 
-/** ">0: 5; >25: 10", or "<1: 10; <10: 6" for a difference. Empty after a problem. */
-function readBands(row: RowOf<'items'>, compared: boolean): Band[] {
-  const text = row.text('bands', MAX_DESCRIPTION);
-  const fail = (message: string): Band[] => {
-    row.fail(message, 'bands');
-    return [];
-  };
-  const example = compared ? '<10: 6' : '>25: 10';
-  const bands: Band[] = [];
+/** The parts of a cell, each read into a value or a message. Empty after a problem. */
+function readParts<T extends object>(
+  row: RowOf<'items'>,
+  column: 'bands' | 'formula',
+  missing: string,
+  read: (part: string, previous: T | undefined) => T | string,
+): T[] {
+  const text = row.text(column, MAX_DESCRIPTION);
+  const values: T[] = [];
   for (const part of cellParts(text)) {
+    const value = read(part, values[values.length - 1]);
+    if (typeof value === 'string') {
+      row.fail(value, column);
+      return [];
+    }
+    values.push(value);
+  }
+  const reported = text === '' && cellText(row.raw(column)) !== '';
+  if (values.length === 0 && !reported) {
+    row.fail(missing, column);
+  }
+  return values;
+}
+
+/** ">0: 5; >25: 10", or "<1: 10; <10: 6" for a difference. */
+function readBands(row: RowOf<'items'>, compared: boolean): Band[] {
+  const example = compared ? '<10: 6' : '>25: 10';
+  return readParts<Band>(row, 'bands', 'Bands are needed for type "bands"', (part, previous) => {
     const match = BAND.exec(part);
     if (!match) {
-      return fail(`Bands "${part}" must look like ${example}`);
+      return `Bands "${part}" must look like ${example}`;
     }
     if (THOUSANDS.test(match[2]) || THOUSANDS.test(match[3])) {
-      return fail(`Bands "${part}" is unclear; write it without a thousands separator`);
+      return `Bands "${part}" is unclear; write it without a thousands separator`;
     }
     const [limit, points] = [match[2], match[3]].map(toNumber);
     const op = match[1].replace('≥', '>=') as Band['op'];
     if ((op === '<') !== compared) {
-      return fail(
-        compared
-          ? `Bands "${part}" must start with <, because a smaller difference is better`
-          : `Bands "${part}" must start with > or >=; < is only for Compare with`,
-      );
+      return compared
+        ? `Bands "${part}" must start with <, because a smaller difference is better`
+        : `Bands "${part}" must start with > or >=; < is only for Compare with`;
     }
-    const previous: Band | undefined = bands[bands.length - 1];
     const better = previous && (compared ? points < previous.points : points > previous.points);
     if (points === 0 || (previous && (limit <= previous.limit || !better))) {
-      return fail(
-        compared
-          ? 'Bands must go up in the limit and down in points, to more than 0'
-          : 'Bands must go up, in both the limit and points, from more than 0',
-      );
+      return compared
+        ? 'Bands must go up in the limit and down in points, to more than 0'
+        : 'Bands must go up, in both the limit and points, from more than 0';
     }
-    bands.push({ op, limit, points });
-  }
-  const reported = text === '' && cellText(row.raw('bands')) !== '';
-  return bands.length > 0 || reported ? bands : fail('Bands are needed for type "bands"');
+    return { op, limit, points };
+  });
 }
 
 /** The bands as they are written in the template. */
 export function formatBands(bands: readonly Band[]): string {
   return bands.map(({ op, limit, points }) => `${op}${limit}: ${points}`).join('; ');
+}
+
+const FORMULA_LINE = new RegExp(
+  `^(<=|≤|>=|≥|<|>)\\s*(${NUMBER})\\s*:\\s*([-−]?${NUMBER})` +
+    `(?:\\s*([-−+])\\s*(${NUMBER})\\s+per\\s+(?:(full|started)\\s+(${NUMBER})|(${NUMBER})\\s+(rounded|exact)))?$`,
+  'i',
+);
+
+/** "<=75: 15 +1 per full 1; >75: 0 -1 per started 0.5". */
+function readFormula(row: RowOf<'items'>): FormulaLine[] {
+  const missing = 'Formula is needed for type "formula"';
+  return readParts<FormulaLine>(row, 'formula', missing, (part) => {
+    const match = FORMULA_LINE.exec(part);
+    if (!match) {
+      return `Formula "${part}" must look like >75: 0 -1 per started 0.5`;
+    }
+    const [, op, limit, start, sign, step = '0', word, wholePer, plainPer, ending] = match;
+    const per = wholePer ?? plainPer ?? '1';
+    if ([limit, start, step, per].some((number) => THOUSANDS.test(number))) {
+      return `Formula "${part}" is unclear; write it without a thousands separator`;
+    }
+    if (sign && (toNumber(step) === 0 || toNumber(per) === 0)) {
+      return `Formula "${part}" has a step of 0`;
+    }
+    if (toNumber(limit) === 0 && /[<≤]/.test(op)) {
+      return `Formula "${part}" is never used; for a measurement of 0, start a line with >=0`;
+    }
+    return {
+      op: op.replace('≤', '<=').replace('≥', '>=') as FormulaLine['op'],
+      limit: toNumber(limit),
+      start: toNumber(start),
+      step: sign && sign !== '+' ? -toNumber(step) : toNumber(step),
+      per: toNumber(per),
+      count: (word ?? ending ?? 'exact').toLowerCase() as FormulaLine['count'],
+    };
+  });
+}
+
+/**
+ * Refuses what is most likely a typing error, because it would show up only as wrong points. Exactly one
+ * line must fit each measurement, so a formula has one line, or two that meet at one limit.
+ */
+function checkFormula(
+  row: RowOf<'items'>,
+  formula: readonly FormulaLine[],
+  minPoints: number,
+  points: number,
+): void {
+  const near = 1e-6;
+  const limits = formula.map(({ limit }) => limit).filter((limit) => limit > 0);
+  // Between two limits every line goes one way, so these show all there is to see.
+  const probes = [near, 1e9, ...limits.flatMap((limit) => [limit - near, limit, limit + near])];
+  const fits = probes.map((value) => formula.filter((line) => fitsLimit(line, value)).length);
+  // Rounded, because a probe is only near the end of its line.
+  const given = (value: number) => Number(formulaPoints(formula, value).toFixed(3));
+  // What a line gives where it begins: with "started", past a limit it doesn't include, a step less.
+  const outside = formula.find(({ op, limit }) => {
+    const first = op === '>' ? limit + near : op === '<' ? limit - near : limit;
+    return given(first) < minPoints || given(first) > points;
+  });
+  const reached = [formulaPoints(formula, 0), ...probes.map(given)];
+  // An item with nothing measured gives 0, so the fewest is never more.
+  const [most, fewest] = [Math.max(...reached), Math.min(0, ...reached)];
+  if (fits.includes(0)) {
+    row.fail('Formula leaves out some measurements, e.g. exactly at a limit', 'formula');
+  } else if (fits.some((count) => count > 1)) {
+    row.fail('Formula has two lines for the same measurement', 'formula');
+  } else if (outside) {
+    const line = formatFormula([outside]);
+    row.fail(`Formula "${line}" must start from ${minPoints} to ${points} points`, 'formula');
+  } else if (most < points) {
+    row.fail(`Points must be ${most}, the most that the formula gives`, 'points');
+  } else if (fewest > minPoints) {
+    row.fail(`Lowest points must be ${fewest}, the fewest that the formula gives`, 'minPoints');
+  }
+}
+
+/** The formula as it is written in the template. */
+export function formatFormula(formula: readonly FormulaLine[]): string {
+  return formula
+    .map(({ op, limit, start, step, per, count }) => {
+      const counted = count === 'full' || count === 'started';
+      const every = counted ? `${count} ${per}` : `${per} ${count}`;
+      const steps = ` ${step < 0 ? '-' : '+'}${Math.abs(step)} per ${every}`;
+      return `${op}${limit}: ${start}${step ? steps : ''}`;
+    })
+    .join('; ');
+}
+
+/** Whether a measurement is on this side of the limit. */
+export function fitsLimit(
+  { op, limit }: Pick<FormulaLine, 'op' | 'limit'>,
+  value: number,
+): boolean {
+  switch (op) {
+    case '<':
+      return value < limit;
+    case '<=':
+      return value <= limit;
+    case '>':
+      return value > limit;
+    case '>=':
+      return value >= limit;
+  }
+}
+
+/** Whether 0 is a measurement, such as a distance, and not "nothing was measured". */
+export function countsZero(formula: readonly FormulaLine[]): boolean {
+  return formula.some(({ op, limit }) => op === '>=' && limit === 0);
+}
+
+/** Subtracting and adding fractions in binary leaves tails such as 2.0999999999999996. */
+export function withoutTail(value: number): number {
+  return Number(value.toFixed(6)) + 0;
+}
+
+/** What the formula gives for a measurement, before the item's limits; 0 when nothing was measured. */
+export function formulaPoints(formula: readonly FormulaLine[], value: number): number {
+  const line = formula.find((candidate) => fitsLimit(candidate, value));
+  if (!line || (value === 0 && !countsZero(formula))) {
+    return 0;
+  }
+  const { limit, start, step, per, count } = line;
+  const away = withoutTail(Math.abs(value - limit));
+  const steps = withoutTail(away / per);
+  const exact = withoutTail(start + (step * away) / per);
+  switch (count) {
+    case 'full':
+      return withoutTail(start + step * Math.floor(steps));
+    case 'started':
+      return withoutTail(start + step * Math.ceil(steps));
+    case 'rounded':
+      // As in Excel, half a point goes away from zero.
+      return Math.sign(exact) * Math.round(Math.abs(exact)) + 0;
+    case 'exact':
+      return exact;
+  }
 }
 
 function readRuns(

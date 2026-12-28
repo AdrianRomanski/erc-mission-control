@@ -396,25 +396,25 @@ Prove the full qualification checker workflow end-to-end in Playwright against r
 
 #### Automated
 
-- [x] 3.1 Unit tests pass (`npx nx test erc-mission-control`)
-- [x] 3.2 Lint passes (`npx nx lint erc-mission-control`)
-- [x] 3.3 Production build passes (`npx nx build erc-mission-control`)
+- [x] 3.1 Unit tests pass (`npx nx test erc-mission-control`) — dafa54c
+- [x] 3.2 Lint passes (`npx nx lint erc-mission-control`) — dafa54c
+- [x] 3.3 Production build passes (`npx nx build erc-mission-control`) — dafa54c
 
 #### Manual
 
-- [x] 3.4 Assigned qualification runs appear on Home for Checkers 1, 2, and 3 and open `/score/:editionId/:runId` with blind-scoring copy
+- [x] 3.4 Assigned qualification runs appear on Home for Checkers 1, 2, and 3 and open `/score/:editionId/:runId` with blind-scoring copy — dafa54c
 
 ### Phase 4: Qualification review & third-checker routing UI
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass (`npx nx test erc-mission-control`)
-- [ ] 4.2 Lint passes (`npx nx lint erc-mission-control`)
-- [ ] 4.3 Production build passes (`npx nx build erc-mission-control`)
+- [x] 4.1 Unit tests pass (`npx nx test erc-mission-control`)
+- [x] 4.2 Lint passes (`npx nx lint erc-mission-control`)
+- [x] 4.3 Production build passes (`npx nx build erc-mission-control`)
 
 #### Manual
 
-- [ ] 4.4 Inspect `/qualification` and `/__kitchen-sink` at desktop and mobile widths
+- [x] 4.4 Inspect `/qualification` and `/__kitchen-sink` at desktop and mobile widths
 
 ### Phase 5: Offline E2E, visual gate & final verification
 

@@ -391,4 +391,37 @@ describe('competitionChanges', () => {
     const messages = found.map(({ message }) => message);
     expect(messages).toEqual(expect.arrayContaining(['Task is empty', 'Team is empty']));
   });
+
+  it('detects toggling qualification on a task and preserves a 3rd judge across edits', () => {
+    const toggled = changes((c) => change(c, 'tasks', 'presentation', { qualification: 'yes' }));
+    expect(toggled.tasks).toMatchObject([
+      { task: { id: 'presentation', qualification: true }, rulesChanged: false },
+    ]);
+
+    const withThird = sample();
+    withThird.runs[0] = {
+      ...withThird.runs[0],
+      judges: [
+        ...withThird.runs[0].judges,
+        { email: 'third.judge@example.test', name: 'Third Judge' },
+      ],
+    };
+    const renamedTeam = applyEdit(
+      withThird,
+      change(withThird, 'teams', 'T01', { name: 'Alpha Renamed' }),
+    );
+    expect(renamedTeam).toMatchObject({ ok: true });
+    expect(renamedTeam.ok && renamedTeam.competition.runs[0].judges).toHaveLength(3);
+    expect(renamedTeam.ok && renamedTeam.competition.runs[0].judges[2].email).toBe(
+      'third.judge@example.test',
+    );
+    const renamedJudge = applyEdit(
+      withThird,
+      change(withThird, 'judges', 'third.judge@example.test', { name: 'Third Renamed' }),
+    );
+    expect(renamedJudge).toMatchObject({ ok: true });
+    expect(renamedJudge.ok && renamedJudge.competition.runs[0].judges[2].name).toBe(
+      'Third Renamed',
+    );
+  });
 });

@@ -5,14 +5,17 @@ import {
   type RuleChange,
   type ScoreEntries,
   type ScoringRules,
+  type StoredScore,
   effectiveScore,
   entriesAfter,
   measuredDifference,
   pointsRange,
+  roundPoints,
   rulesAfter,
   sameScoring,
   scoreId,
   scoreProblems,
+  scoreQualification,
   scoreTask,
   scoringRules,
   timePercent,
@@ -764,4 +767,166 @@ describe('sameScoring', () => {
 
 it('puts the judge first in a score id', () => {
   expect(scoreId('uid-1', '2027-09-10-0900~probing~T01')).toBe('uid-1~2027-09-10-0900~probing~T01');
+});
+
+describe('scoreQualification (FR-011)', () => {
+  const qualRules: ScoringRules = {
+    version: 1,
+    timeDeductions: [],
+    items: [
+      {
+        ruleId: 'O/PRR-010',
+        title: 'Compliance matrix',
+        type: 'manual',
+        points: 10,
+        maxCount: null,
+        requires: null,
+      },
+      {
+        ruleId: 'O/PRR-020',
+        title: 'Test plan',
+        type: 'manual',
+        points: 20,
+        maxCount: null,
+        requires: null,
+      },
+      {
+        ruleId: 'O/PRR-070',
+        title: 'Formatting penalty',
+        type: 'penalty',
+        points: -10,
+        maxCount: 1,
+        requires: null,
+      },
+    ],
+  };
+
+  function makeScore(
+    uid: string,
+    email: string,
+    name: string,
+    values: Record<string, number>,
+  ): StoredScore {
+    const itemEntries = qualRules.items.map((item) => ({
+      ruleId: item.ruleId,
+      value: values[item.ruleId] ?? 0,
+      override: null,
+      feedback: 'feedback',
+    }));
+    const scoreEntries = { seconds: null, items: itemEntries };
+    return {
+      runId: 'run-1',
+      taskId: 'preliminary-report',
+      teamId: 'T01',
+      judgeUid: uid,
+      judgeEmail: email,
+      judgeName: name,
+      rulesVersion: 1,
+      rules: { timeDeductions: [], items: qualRules.items },
+      entries: scoreEntries,
+      result: scoreTask(qualRules, scoreEntries),
+      status: 'submitted',
+      submissionId: `sub-${uid}`,
+      replaces: null,
+      qualification: true,
+    };
+  }
+
+  it('waits until two checkers have submitted', () => {
+    expect(scoreQualification(qualRules, []).status).toBe('waiting');
+    const one = makeScore('u1', 'c1@example.test', 'Checker 1', {
+      'O/PRR-010': 8,
+      'O/PRR-020': 15,
+      'O/PRR-070': 0,
+    });
+    const res = scoreQualification(qualRules, [one]);
+    expect(res.status).toBe('waiting');
+    expect(res.checkerCount).toBe(1);
+    expect(res.total).toBeNull();
+    expect(res.items[0].average).toBeNull();
+  });
+
+  it('averages two checkers when all item gaps are <= 50% of point span (exact 50% not flagged)', () => {
+    const c1 = makeScore('u1', 'c1@example.test', 'Checker 1', {
+      'O/PRR-010': 5,
+      'O/PRR-020': 10,
+      'O/PRR-070': 0,
+    });
+    const c2 = makeScore('u2', 'c2@example.test', 'Checker 2', {
+      'O/PRR-010': 10,
+      'O/PRR-020': 20,
+      'O/PRR-070': 0,
+    });
+    const res = scoreQualification(qualRules, [c1, c2]);
+    expect(res.status).toBe('averaged');
+    expect(res.flaggedRuleIds).toEqual([]);
+    expect(res.items.map((i) => i.average)).toEqual([7.5, 15, 0]);
+    expect(res.total).toBe(22.5);
+  });
+
+  it('flags for a 3rd checker when any item gap is strictly > 50% of span', () => {
+    const c1 = makeScore('u1', 'c1@example.test', 'Checker 1', {
+      'O/PRR-010': 2,
+      'O/PRR-020': 14,
+      'O/PRR-070': 0,
+    });
+    const c2 = makeScore('u2', 'c2@example.test', 'Checker 2', {
+      'O/PRR-010': 8,
+      'O/PRR-020': 16,
+      'O/PRR-070': 0,
+    });
+    const res = scoreQualification(qualRules, [c1, c2]);
+    expect(res.status).toBe('needsThirdChecker');
+    expect(res.flaggedRuleIds).toEqual(['O/PRR-010']);
+    expect(res.total).toBeNull();
+    expect(res.items[0].gap).toBe(6);
+    expect(res.items[0].gapRatio).toBe(0.6);
+  });
+
+  it('flags negative penalty items using point span', () => {
+    const c1 = makeScore('u1', 'c1@example.test', 'Checker 1', {
+      'O/PRR-010': 8,
+      'O/PRR-020': 16,
+      'O/PRR-070': 0,
+    });
+    const c2 = makeScore('u2', 'c2@example.test', 'Checker 2', {
+      'O/PRR-010': 8,
+      'O/PRR-020': 16,
+      'O/PRR-070': 1,
+    });
+    const res = scoreQualification(qualRules, [c1, c2]);
+    expect(res.status).toBe('needsThirdChecker');
+    expect(res.flaggedRuleIds).toEqual(['O/PRR-070']);
+  });
+
+  it('averages all 3 checkers and reaches final status once the 3rd checker submits', () => {
+    const c1 = makeScore('u1', 'c1@example.test', 'Checker 1', {
+      'O/PRR-010': 2,
+      'O/PRR-020': 10,
+      'O/PRR-070': 0,
+    });
+    const c2 = makeScore('u2', 'c2@example.test', 'Checker 2', {
+      'O/PRR-010': 8,
+      'O/PRR-020': 12,
+      'O/PRR-070': 0,
+    });
+    const c3 = makeScore('u3', 'c3@example.test', 'Checker 3', {
+      'O/PRR-010': 7,
+      'O/PRR-020': 11,
+      'O/PRR-070': 0,
+    });
+    const res = scoreQualification(
+      qualRules,
+      [c3, c1, c2],
+      [],
+      ['c1@example.test', 'c2@example.test', 'c3@example.test'],
+    );
+    expect(res.status).toBe('final');
+    expect(res.checkerCount).toBe(3);
+    expect(res.flaggedRuleIds).toEqual(['O/PRR-010']);
+    expect(res.items[0].average).toBe(roundPoints(17 / 3));
+    expect(res.items[0].average).toBe(5.67);
+    expect(res.items[1].average).toBe(11);
+    expect(res.total).toBe(16.67);
+  });
 });

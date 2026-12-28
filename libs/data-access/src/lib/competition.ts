@@ -120,6 +120,8 @@ export interface CompetitionTask {
   name: string;
   timeDeductions: TimeDeduction[];
   items: CompetitionItem[];
+  /** Remote qualification stage (Preliminary Report, Video, Final Report; FR-011). */
+  qualification?: boolean;
 }
 
 export interface CompetitionJudge {
@@ -138,7 +140,7 @@ export interface CompetitionRun {
   date: string;
   startsAt: Date;
   endsAt: Date;
-  task: { id: string; name: string };
+  task: { id: string; name: string; qualification?: boolean };
   team: CompetitionTeam;
   judges: CompetitionJudge[];
 }
@@ -252,6 +254,14 @@ export const TEMPLATE = {
         '7:30 -10%; 12:30 -20%',
         'Percent taken off once a run is longer than MM:SS. Separate steps with a semicolon.',
       ),
+      qualification: column(
+        'Qualification',
+        false,
+        'text',
+        'yes',
+        'Write yes for a qualification stage (Preliminary Report, Video, Final Report), where two checkers are averaged.',
+        ['yes'],
+      ),
     },
   },
   items: {
@@ -346,17 +356,28 @@ export const TEMPLATE = {
       judge1Name: column('Judge 1 name', true, 'text', 'Jo Judge', 'Shown to the other judge.'),
       judge2Email: column('Judge 2 email', false, 'text', 'tom@example.com', 'Sign-in email.'),
       judge2Name: column('Judge 2 name', false, 'text', 'Tom Judge', 'Needed with the email.'),
+      judge3Email: column(
+        'Judge 3 email',
+        false,
+        'text',
+        '',
+        'Third checker email for a flagged qualification stage.',
+      ),
+      judge3Name: column('Judge 3 name', false, 'text', '', 'Needed with the email.'),
     },
   },
 } as const;
 
 /** Columns that files made from an earlier template don't have. Without them such a file is complete. */
 const ADDED_LATER: readonly TemplateColumn[] = [
+  TEMPLATE.tasks.columns.qualification,
   TEMPLATE.items.columns.unit,
   TEMPLATE.items.columns.bands,
   TEMPLATE.items.columns.compareWith,
   TEMPLATE.items.columns.formula,
   TEMPLATE.items.columns.minPoints,
+  TEMPLATE.schedule.columns.judge3Email,
+  TEMPLATE.schedule.columns.judge3Name,
 ];
 
 /** Keeps one import inside a single Firestore transaction. */
@@ -588,12 +609,23 @@ export function parseCompetition(
     const timeDeductions = parseTimeDeductions(row.text('timeDeductions'), (m) =>
       row.fail(m, 'timeDeductions'),
     );
+    const qualRaw = row.text('qualification').toLowerCase();
+    if (qualRaw !== '' && qualRaw !== 'yes') {
+      row.fail('Qualification must be "yes" or empty', 'qualification');
+    }
+    const qualification = qualRaw === 'yes';
     if (id && !addUnique(taskIds, id)) {
       row.fail(`Task ID "${id}" is used twice`, 'id');
       continue;
     }
     if (id) {
-      tasks.set(id, { id, name, timeDeductions, items: [] });
+      tasks.set(id, {
+        id,
+        name,
+        timeDeductions,
+        items: [],
+        ...(qualification ? { qualification: true } : {}),
+      });
       taskRows.set(id, row.number);
     }
   }
@@ -1072,7 +1104,11 @@ function readRuns(
       date,
       startsAt: venueInstant(date, start),
       endsAt: venueInstant(date, end),
-      task: { id: task.id, name: task.name },
+      task: {
+        id: task.id,
+        name: task.name,
+        ...(task.qualification ? { qualification: true } : {}),
+      },
       team,
       judges,
     });
@@ -1095,11 +1131,11 @@ function readCell<T>(
 
 function readJudges(row: RowOf<'schedule'>, names: Map<string, string>): CompetitionJudge[] {
   const judges: CompetitionJudge[] = [];
-  for (const n of [1, 2] as const) {
+  for (const n of [1, 2, 3] as const) {
     const email = row.text(`judge${n}Email`).toLowerCase();
     const name = row.text(`judge${n}Name`);
-    if (n === 2 && (email === '') !== (name === '')) {
-      row.fail('Judge 2 needs both an email and a name', email ? 'judge2Name' : 'judge2Email');
+    if (n > 1 && (email === '') !== (name === '')) {
+      row.fail(`Judge ${n} needs both an email and a name`, email ? `judge${n}Name` : `judge${n}Email`);
     }
     if (email === '' || name === '') {
       continue;
@@ -1109,7 +1145,12 @@ function readJudges(row: RowOf<'schedule'>, names: Map<string, string>): Competi
       continue;
     }
     if (judges.some((judge) => judge.email === email)) {
-      row.fail('Judge 1 and Judge 2 are the same person', 'judge2Email');
+      row.fail(
+        n === 2
+          ? 'Judge 1 and Judge 2 are the same person'
+          : `Judge ${n} is already assigned to this run`,
+        `judge${n}Email`,
+      );
       continue;
     }
     const known = names.get(email);

@@ -120,6 +120,9 @@ export function editFields(
     if (target === 'items') {
       return itemField(field, type, cells, competition);
     }
+    if (target === 'schedule' && column.startsWith('judge3')) {
+      return [];
+    }
     if (target === 'schedule' && column.startsWith('judge')) {
       return judgeFields(column, competition, newJudges);
     }

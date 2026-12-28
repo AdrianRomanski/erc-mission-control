@@ -129,3 +129,22 @@ export function addNavigation(rows: SampleRows): void {
     ['2027-09-10', '11:00', '11:10', 'additional-points', 'T01', 'jo.judge@example.test', 'Jo Judge', null, null],
   );
 }
+
+/**
+ * Adds a qualification stage (Preliminary Report, S-06) with two runs for Jo and Gina.
+ * Synthetic items only — no real team or checker data.
+ */
+export function addQualification(rows: SampleRows): void {
+  rows.tasks.push(['preliminary-report', 'Preliminary Report', null, 'yes']);
+  // prettier-ignore
+  rows.items.push(
+    ['preliminary-report', 'O/PRR-010', 'Compliance matrix', 'Up to 10 pts.', 'manual', 10, null, null, null, null, null, null, null, null],
+    ['preliminary-report', 'O/PRR-020', 'Test plan', 'Up to 20 pts.', 'manual', 20, null, null, null, null, null, null, null, null],
+    ['preliminary-report', 'O/PRR-070', 'Formatting penalty', '-10 pts if non-compliant.', 'penalty', -10, 1, null, null, null, null, null, null, null],
+  );
+  // prettier-ignore
+  rows.schedule.push(
+    ['2027-09-09', '09:00', '09:30', 'preliminary-report', 'T01', 'jo.judge@example.test', 'Jo Judge', 'gina.google@example.test', 'Gina Google', null, null],
+    ['2027-09-09', '10:00', '10:30', 'preliminary-report', 'T02', 'jo.judge@example.test', 'Jo Judge', 'gina.google@example.test', 'Gina Google', null, null],
+  );
+}

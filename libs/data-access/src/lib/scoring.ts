@@ -470,6 +470,8 @@ export interface StoredScore {
   submissionId: string;
   /** The submission this one is based on; the rules refuse it when another one is stored. */
   replaces: string | null;
+  /** True for qualification stages so reviewers can query qualification scores directly (S-06). */
+  qualification?: boolean;
 }
 
 /** The judge comes first, so rules can tell whose a score is before it exists. */
@@ -486,4 +488,136 @@ export function effectiveScore(
   const rules = rulesAfter(given, changes);
   const entries = entriesAfter(score.entries, given, rules);
   return { rules, entries, result: rules === given ? score.result : scoreTask(rules, entries) };
+}
+
+/** Rounds to two decimal places symmetrically so averages avoid floating-point tails. */
+export function roundPoints(value: number): number {
+  return (Math.sign(value) * Math.round((Math.abs(value) + 1e-12) * 100)) / 100 + 0;
+}
+
+/** Threshold ratio above which a 2-checker disagreement requires a 3rd checker (FR-011). */
+export const QUALIFICATION_GAP_THRESHOLD = 0.5;
+
+export type QualificationStatus = 'waiting' | 'averaged' | 'needsThirdChecker' | 'final';
+
+export interface QualificationCheckerScore {
+  judgeUid: string;
+  judgeEmail: string;
+  judgeName: string;
+  points: number;
+  feedback: string;
+}
+
+export interface QualificationItemResult {
+  ruleId: string;
+  title: string;
+  min: number;
+  max: number;
+  scores: QualificationCheckerScore[];
+  /** Absolute difference between Checker 1 and Checker 2; null until two checkers submit. */
+  gap: number | null;
+  /** `gap / span` where `span = |max - min|`; null when < 2 checkers or span is not positive/finite. */
+  gapRatio: number | null;
+  /** Strictly above 50% of the item's point span between Checker 1 and Checker 2. */
+  flagged: boolean;
+  /** Average across all submitted checkers (2 or 3), rounded to 2 decimal places; null when < 2. */
+  average: number | null;
+}
+
+export interface QualificationResult {
+  status: QualificationStatus;
+  checkerCount: number;
+  items: QualificationItemResult[];
+  flaggedRuleIds: string[];
+  /** Sum of item averages when status is `averaged` or `final`; null while waiting or flagged. */
+  total: number | null;
+}
+
+/**
+ * Averages 2 or 3 checkers' scores for a qualification task (FR-011). Any item where Checker 1 and
+ * Checker 2 differ by strictly more than 50% of its point span flags the run for a 3rd checker;
+ * once 3 checkers submit, all 3 scores are averaged per item.
+ */
+export function scoreQualification(
+  rules: ScoringRules,
+  scores: readonly StoredScore[],
+  changes: readonly RuleChange[] = [],
+  checkerEmails: readonly string[] = [],
+): QualificationResult {
+  const byEmail = new Map<string, StoredScore>();
+  for (const score of scores) {
+    byEmail.set(score.judgeEmail.toLowerCase(), score);
+  }
+  const ordered: StoredScore[] = [];
+  for (const email of checkerEmails) {
+    const match = byEmail.get(email.toLowerCase());
+    if (match) {
+      ordered.push(match);
+      byEmail.delete(email.toLowerCase());
+    }
+  }
+  for (const remaining of byEmail.values()) {
+    ordered.push(remaining);
+  }
+  const active = ordered.slice(0, 3);
+  const resolved = active.map((score) => ({
+    score,
+    effective: effectiveScore(score, changes),
+  }));
+
+  const items: QualificationItemResult[] = rules.items.map((item) => {
+    const { min, max } = pointsRange(item);
+    const span = Math.abs(max - min);
+    const itemScores: QualificationCheckerScore[] = resolved.map(({ score, effective }) => {
+      const result = effective.result.items.find((r) => r.ruleId === item.ruleId);
+      const entry = entryFor(effective.entries, item.ruleId);
+      return {
+        judgeUid: score.judgeUid,
+        judgeEmail: score.judgeEmail,
+        judgeName: score.judgeName,
+        points: result?.points ?? 0,
+        feedback: entry.feedback,
+      };
+    });
+    const gap =
+      itemScores.length >= 2 ? withoutTail(Math.abs(itemScores[0].points - itemScores[1].points)) : null;
+    const gapRatio =
+      gap !== null && Number.isFinite(span) && span > 0 ? withoutTail(gap / span) : null;
+    const flagged = gapRatio !== null && gapRatio > QUALIFICATION_GAP_THRESHOLD;
+    const average =
+      itemScores.length >= 2
+        ? roundPoints(itemScores.reduce((sum, s) => sum + s.points, 0) / itemScores.length)
+        : null;
+    return {
+      ruleId: item.ruleId,
+      title: item.title,
+      min,
+      max,
+      scores: itemScores,
+      gap,
+      gapRatio,
+      flagged,
+      average,
+    };
+  });
+
+  const flaggedRuleIds = items.filter((item) => item.flagged).map((item) => item.ruleId);
+  const checkerCount = active.length;
+  let status: QualificationStatus;
+  if (checkerCount < 2) {
+    status = 'waiting';
+  } else if (checkerCount >= 3) {
+    status = 'final';
+  } else if (flaggedRuleIds.length > 0) {
+    status = 'needsThirdChecker';
+  } else {
+    status = 'averaged';
+  }
+
+  const total =
+    status === 'averaged' || status === 'final'
+      ? roundPoints(items.reduce((sum, item) => sum + (item.average ?? 0), 0))
+      : null;
+
+  return { status, checkerCount, items, flaggedRuleIds, total };
 }

@@ -408,23 +408,23 @@ Prove the full qualification checker workflow end-to-end in Playwright against r
 
 #### Automated
 
-- [x] 4.1 Unit tests pass (`npx nx test erc-mission-control`)
-- [x] 4.2 Lint passes (`npx nx lint erc-mission-control`)
-- [x] 4.3 Production build passes (`npx nx build erc-mission-control`)
+- [x] 4.1 Unit tests pass (`npx nx test erc-mission-control`) — 0a38fe6
+- [x] 4.2 Lint passes (`npx nx lint erc-mission-control`) — 0a38fe6
+- [x] 4.3 Production build passes (`npx nx build erc-mission-control`) — 0a38fe6
 
 #### Manual
 
-- [x] 4.4 Inspect `/qualification` and `/__kitchen-sink` at desktop and mobile widths
+- [x] 4.4 Inspect `/qualification` and `/__kitchen-sink` at desktop and mobile widths — 0a38fe6
 
 ### Phase 5: Offline E2E, visual gate & final verification
 
 #### Automated
 
-- [ ] 5.1 Full CI gate passes (`npx nx run-many -t lint test build e2e`)
-- [ ] 5.2 Firestore rules suite passes (`npx nx test firestore-rules-tests`)
-- [ ] 5.3 Offline E2E passes (`npx nx e2e erc-mission-control-offline-e2e`)
+- [x] 5.1 Full CI gate passes (`npx nx run-many -t lint test build e2e`)
+- [x] 5.2 Firestore rules suite passes (`npx nx test firestore-rules-tests`)
+- [x] 5.3 Offline E2E passes (`npx nx e2e erc-mission-control-offline-e2e`)
 
 #### Manual
 
-- [ ] 5.4 Review visual diff of newly added kitchen-sink snapshots
-- [ ] 5.5 Confirm zero real team/checker names or measurements from `context/private/` in git diff
+- [x] 5.4 Review visual diff of newly added kitchen-sink snapshots
+- [x] 5.5 Confirm zero real team/checker names or measurements from `context/private/` in git diff

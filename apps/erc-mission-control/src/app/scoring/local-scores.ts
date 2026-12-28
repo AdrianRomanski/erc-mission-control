@@ -20,6 +20,7 @@ export interface LocalRun {
   teamName: string;
   /** ISO time. */
   startsAt: string;
+  qualification?: boolean;
 }
 
 export function toLocalRun({ id, task, team, startsAt }: CompetitionRun): LocalRun {
@@ -30,6 +31,7 @@ export function toLocalRun({ id, task, team, startsAt }: CompetitionRun): LocalR
     teamId: team.id,
     teamName: team.name,
     startsAt: startsAt.toISOString(),
+    ...(task.qualification ? { qualification: true } : {}),
   };
 }
 

@@ -386,23 +386,23 @@ Prove the full qualification checker workflow end-to-end in Playwright against r
 
 #### Automated
 
-- [x] 2.1 Firestore rules tests pass (`npx nx test firestore-rules-tests`)
+- [x] 2.1 Firestore rules tests pass (`npx nx test firestore-rules-tests`) — 77567a2
 
 #### Manual
 
-- [x] 2.2 Review `firestore.rules` diff for privilege escalation or finals-score exposure
+- [x] 2.2 Review `firestore.rules` diff for privilege escalation or finals-score exposure — 77567a2
 
 ### Phase 3: Checker scoring flow, Home qualification list & task editing
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass (`npx nx test erc-mission-control`)
-- [ ] 3.2 Lint passes (`npx nx lint erc-mission-control`)
-- [ ] 3.3 Production build passes (`npx nx build erc-mission-control`)
+- [x] 3.1 Unit tests pass (`npx nx test erc-mission-control`)
+- [x] 3.2 Lint passes (`npx nx lint erc-mission-control`)
+- [x] 3.3 Production build passes (`npx nx build erc-mission-control`)
 
 #### Manual
 
-- [ ] 3.4 Assigned qualification runs appear on Home for Checkers 1, 2, and 3 and open `/score/:editionId/:runId` with blind-scoring copy
+- [x] 3.4 Assigned qualification runs appear on Home for Checkers 1, 2, and 3 and open `/score/:editionId/:runId` with blind-scoring copy
 
 ### Phase 4: Qualification review & third-checker routing UI
 

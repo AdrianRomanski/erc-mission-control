@@ -4,6 +4,7 @@ import { ROLE_LABELS } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
 import { injectSignOut } from '../sign-out/sign-out';
 import { TodaySchedule } from '../schedule/today-schedule';
+import { QualificationAssignments } from '../scoring/qualification-assignments';
 import { ScoreGateway } from '../scoring/score-gateway';
 import { UnsentScores } from '../scoring/unsent-scores';
 import { Button } from '../ui/button';
@@ -16,7 +17,15 @@ import { UpdateNotice } from './app-update';
  */
 @Component({
   selector: 'app-home',
-  imports: [Button, Page, RouterLink, TodaySchedule, UnsentScores, UpdateNotice],
+  imports: [
+    Button,
+    Page,
+    QualificationAssignments,
+    RouterLink,
+    TodaySchedule,
+    UnsentScores,
+    UpdateNotice,
+  ],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

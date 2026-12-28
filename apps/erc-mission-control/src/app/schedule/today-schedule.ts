@@ -64,7 +64,7 @@ export class TodaySchedule {
 
   protected readonly slots = computed(() => {
     const state = this.state();
-    return state.kind === 'ready' ? state.slots : [];
+    return state.kind === 'ready' ? state.slots.filter((slot) => !slot.qualification) : [];
   });
 
   /** Needed to open a run's score. */

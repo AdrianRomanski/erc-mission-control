@@ -18,6 +18,7 @@
 
   <app-update-notice />
   <app-unsent-scores />
+  <app-qualification-assignments [email]="user()?.email ?? ''" />
 
   <app-today-schedule class="home__today" [email]="user()?.email ?? ''" />
 

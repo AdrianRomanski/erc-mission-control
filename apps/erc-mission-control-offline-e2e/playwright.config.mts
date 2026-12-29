@@ -6,7 +6,7 @@ const isCI = !!process.env['CI'];
 /** These replace the current edition every other spec reads, so they run last, one at a time. */
 const IMPORT_SPEC = /competition-import\.spec\.ts/;
 const EDIT_SPEC = /competition-edit\.spec\.ts/;
-const SCORE_SPEC = /(scoring|science|navigation|two-judges|cold-start)\.spec\.ts/;
+const SCORE_SPEC = /(scoring|science|navigation|two-judges|qualification|cold-start)\.spec\.ts/;
 
 /**
  * Emulator e2e (offline sync + sign-in): runs the emulator build of the app (port 4300)

@@ -245,13 +245,14 @@ export class CompetitionEditGateway {
       );
       for (const { task, rulesChanged, scoringChanged } of changes.tasks) {
         const { id, ...content } = task;
+        const payload = { ...content, qualification: Boolean(task.qualification) };
         const stored = doc(edition, TASKS_SUBCOLLECTION, id);
         if (!rulesChanged) {
-          transaction.update(stored, content);
+          transaction.update(stored, payload);
           continue;
         }
         const { version, ...rules } = scoringRules(task, rulesVersions[id] + 1);
-        transaction.update(stored, { ...content, rulesVersion: version });
+        transaction.update(stored, { ...payload, rulesVersion: version });
         // Scores aren't touched: the answer is applied when one is read, also one that syncs later.
         transaction.set(doc(stored, RULE_CHANGES_SUBCOLLECTION, String(version)), {
           ...rules,

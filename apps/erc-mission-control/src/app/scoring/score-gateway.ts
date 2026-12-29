@@ -163,6 +163,61 @@ export class ScoreGateway {
   }
 
   /**
+   * Streams all qualification runs assigned to this checker in the current edition (regardless of
+   * date), so Checkers 1, 2 and 3 can open them from Home (S-06).
+   */
+  watchAssignedQualification(
+    email: string,
+    next: (value: { editionId: string | null; runs: CompetitionRun[] }) => void,
+    error: (code: string) => void,
+  ): Stop {
+    let stopRuns: Stop = () => undefined;
+    let editionId: string | null = null;
+    const stopPointer = onSnapshot(
+      doc(this.firestore, CURRENT_EDITION_PATH),
+      (snapshot) => {
+        const current: unknown = snapshot.data()?.['editionId'];
+        if (typeof current !== 'string') {
+          stopRuns();
+          editionId = null;
+          next({ editionId: null, runs: [] });
+          return;
+        }
+        if (current === editionId) {
+          return;
+        }
+        stopRuns();
+        editionId = current;
+        const runsRef = collection(
+          this.firestore,
+          EDITIONS_COLLECTION,
+          current,
+          SCHEDULE_SUBCOLLECTION,
+        );
+        stopRuns = onSnapshot(
+          query(runsRef, where('judgeEmails', 'array-contains', email.toLowerCase())),
+          (runsSnap) => {
+            const runs = runsSnap.docs
+              .map((d) => read('run', d, toRun))
+              .filter((r): r is CompetitionRun => r !== null && Boolean(r.task.qualification))
+              .sort(
+                (a, b) =>
+                  a.task.name.localeCompare(b.task.name) || a.team.name.localeCompare(b.team.name),
+              );
+            next({ editionId: current, runs });
+          },
+          (err) => error(err.code),
+        );
+      },
+      (err) => error(err.code),
+    );
+    return () => {
+      stopPointer();
+      stopRuns();
+    };
+  }
+
+  /**
    * Keeps every task and all runs of this judge on the device, so that a run never opened before can
    * be scored without a connection.
    */

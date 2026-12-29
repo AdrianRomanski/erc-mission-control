@@ -127,6 +127,7 @@ export function toSlot(id: string, data: DocumentData): ScheduleSlot | null {
     teamName,
     teamOrigin,
     judges: judges.map(({ email, name }: ScheduleJudge) => ({ email, name })),
+    ...(data['qualification'] ? { qualification: true } : {}),
   };
 }
 

@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { environment } from '../environments/environment';
 import {
   signedInAsHeadJudge,
+  signedInAsReviewer,
   signedInWithRole,
   signedInWithoutRole,
   signedOut,
@@ -34,6 +35,12 @@ export const appRoutes: Route[] = [
     path: 'score/:editionId/:runId',
     canMatch: [signedInWithRole],
     loadComponent: () => import('./scoring/score-page').then((m) => m.ScorePage),
+  },
+  {
+    path: 'qualification',
+    canMatch: [signedInAsReviewer],
+    loadComponent: () =>
+      import('./qualification/qualification-page').then((m) => m.QualificationPage),
   },
   {
     path: 'competition/import',

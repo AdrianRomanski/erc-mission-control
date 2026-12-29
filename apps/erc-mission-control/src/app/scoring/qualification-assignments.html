@@ -1,0 +1,23 @@
+@if (editionId(); as edition) { @if (rows().length > 0) {
+<section class="qual-assigned" data-testid="qualification-assignments">
+  <h2>Your qualification checks</h2>
+  <ul>
+    @for (row of rows(); track row.run.id) {
+    <li class="qual-assigned__row" [attr.data-testid]="'qual-assigned-' + row.run.id">
+      <div class="qual-assigned__info">
+        <p class="qual-assigned__team">{{ row.run.team.name }}</p>
+        <p class="qual-assigned__meta">
+          {{ row.run.task.name }} · {{ row.run.team.origin }}
+          @if (row.others) { · with {{ row.others }} }
+        </p>
+      </div>
+      <app-score-link
+        [editionId]="edition"
+        [runId]="row.run.id"
+        [team]="row.run.team.name"
+      />
+    </li>
+    }
+  </ul>
+</section>
+} }

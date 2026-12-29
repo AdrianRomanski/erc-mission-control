@@ -18,6 +18,7 @@
 
   <app-update-notice />
   <app-unsent-scores />
+  <app-qualification-assignments [email]="user()?.email ?? ''" />
 
   <app-today-schedule class="home__today" [email]="user()?.email ?? ''" />
 
@@ -25,8 +26,13 @@
   <section class="home__section" data-testid="home-section-taskMainJudge">
     <h2>Task review</h2>
     <p>
-      Reviewing, correcting and approving your task's submissions, plus team totals and rankings,
-      will appear here.
+      Review qualification averages, flag disagreements above 50%, and assign a third checker.
+    </p>
+    <a appButton variant="secondary" routerLink="/qualification" data-testid="open-qualification">
+      Qualification review
+    </a>
+    <p>
+      Approving finals submissions, plus team totals and rankings, will appear here.
     </p>
   </section>
   } @case ('headJudge') {
@@ -40,6 +46,9 @@
     </a>
     <a appButton variant="secondary" routerLink="/competition/edit" data-testid="open-edit">
       Edit competition
+    </a>
+    <a appButton variant="secondary" routerLink="/qualification" data-testid="open-qualification">
+      Qualification review
     </a>
     <p>Judge invites, final approval and the results export will appear here.</p>
   </section>

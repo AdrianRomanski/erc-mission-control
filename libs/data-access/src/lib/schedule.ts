@@ -23,6 +23,8 @@ export interface ScheduleSlot {
   /** Where the team comes from, e.g. "Poland, Wrocław University of Science and Technology". */
   teamOrigin: string;
   judges: ScheduleJudge[];
+  /** True for remote qualification stages (Preliminary Report, Video, Final Report). */
+  qualification?: boolean;
 }
 
 /** What the import and the seed store for one run; `T` is each SDK's timestamp type. */
@@ -37,6 +39,8 @@ export interface StoredSlot<T> {
   judges: ScheduleJudge[];
   /** The judges' emails again, flat, so security rules can check an assignment (S-02). */
   judgeEmails: string[];
+  /** True for remote qualification stages so live day schedules can exclude them (S-06). */
+  qualification?: boolean;
 }
 
 const MINUTE_MS = 60_000;

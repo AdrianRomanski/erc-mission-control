@@ -80,9 +80,14 @@ export function editRows(competition: Competition, target: EditTarget): EditRow[
         cells: { id, name, origin },
       }));
     case 'tasks':
-      return competition.tasks.map(({ id, name, timeDeductions }) => ({
+      return competition.tasks.map(({ id, name, timeDeductions, qualification }) => ({
         key: id,
-        cells: { id, name, timeDeductions: formatTimeDeductions(timeDeductions) },
+        cells: {
+          id,
+          name,
+          timeDeductions: formatTimeDeductions(timeDeductions),
+          qualification: qualification ? 'yes' : '',
+        },
       }));
     case 'items':
       return competition.tasks.flatMap((task) =>
@@ -133,7 +138,7 @@ function itemCells(taskId: string, item: CompetitionItem): EditCells {
 
 function runCells(run: CompetitionRun): EditCells {
   const start = venueWallClock(run.startsAt);
-  const [first, second] = run.judges;
+  const [first, second, third] = run.judges;
   return {
     date: start.date,
     start: start.time,
@@ -144,6 +149,8 @@ function runCells(run: CompetitionRun): EditCells {
     judge1Name: first?.name ?? '',
     judge2Email: second?.email ?? '',
     judge2Name: second?.name ?? '',
+    judge3Email: third?.email ?? '',
+    judge3Name: third?.name ?? '',
   };
 }
 
@@ -258,7 +265,7 @@ function editedCells(target: SheetKey, cells: EditCells, stored: EditRow | undef
 
 function replaceJudge(runs: EditRow[], email: string, cells: EditCells): void {
   for (const run of runs) {
-    for (const n of [1, 2]) {
+    for (const n of [1, 2, 3]) {
       if (run.cells[`judge${n}Email`] === email) {
         run.cells = {
           ...run.cells,
@@ -279,7 +286,7 @@ function formLabel(target: EditTarget, message: string): string {
 function judgeProblem(message: string, column: string | undefined): EditProblem {
   const key = column?.endsWith('Email') ? 'email' : column?.endsWith('Name') ? 'name' : null;
   return problem(
-    message.replace(/^Judge [12] (email|name)/, (_, word) => (word === 'email' ? 'Email' : 'Name')),
+    message.replace(/^Judge [123] (email|name)/, (_, word) => (word === 'email' ? 'Email' : 'Name')),
     key,
   );
 }
@@ -383,7 +390,7 @@ function runRefusal(competition: Competition, key: string, cells: EditCells): Ed
   }
   // Editing one run must never rename a judge everywhere, or give one person two names.
   const known = new Map(competitionJudges(competition).map(({ email, name }) => [email, name]));
-  for (const n of [1, 2]) {
+  for (const n of [1, 2, 3]) {
     const email = (cells[`judge${n}Email`] ?? '').trim().toLowerCase();
     const name = (cells[`judge${n}Name`] ?? '').trim();
     const knownName = known.get(email);
@@ -435,7 +442,13 @@ export function competitionChanges(before: Competition, after: Competition): Com
       ...task.items.map((item) => Object.values(itemCells(task.id, item))),
     ]);
   const runContent = (run: CompetitionRun) =>
-    JSON.stringify([Object.values(runCells(run)), run.task.name, run.team.name, run.team.origin]);
+    JSON.stringify([
+      Object.values(runCells(run)),
+      run.task.name,
+      Boolean(run.task.qualification),
+      run.team.name,
+      run.team.origin,
+    ]);
 
   const oldTasks = new Map(before.tasks.map((task) => [task.id, task]));
   return {
@@ -444,7 +457,11 @@ export function competitionChanges(before: Competition, after: Competition): Com
       const old = oldTasks.get(task.id);
       const rulesChanged = !old || rules(old) !== rules(task);
       const scoringChanged = !old || !sameScoring(old, task);
-      return rulesChanged || old.name !== task.name ? [{ task, rulesChanged, scoringChanged }] : [];
+      return rulesChanged ||
+        old.name !== task.name ||
+        Boolean(old.qualification) !== Boolean(task.qualification)
+        ? [{ task, rulesChanged, scoringChanged }]
+        : [];
     }),
     runs: difference(before.runs, after.runs, runContent),
   };

@@ -3,7 +3,7 @@ project: ERC Mission Control
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-27
+updated: 2026-12-28
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -46,7 +46,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | S-03 | independent-second-judge-scoring       | both assigned judges can score the same team independently                           | S-02          | FR-010                      | in-progress |
 | S-04 | science-tasks-scoring                  | judge can score Exploration, AstroBio and Sampling with calculated sample bands      | S-02          | FR-007, FR-008, FR-009      | in-progress |
 | S-05 | navigation-and-remaining-tasks-scoring | judge can score Traverse, Droning, Maintenance, Presentation and Additional Points   | S-02          | FR-007, FR-008, FR-009      | in-progress |
-| S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | proposed |
+| S-06 | qualification-checker-scoring          | checker can score qualification items; app averages two checkers and flags gaps      | S-02          | FR-011                      | in-progress |
 | S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
 | S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | done |
 | S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | in-progress |
@@ -185,7 +185,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Resolved 2026-12-13: a gap above 50% between the two checkers triggers a third checker. Is the 50% measured against the item's max points or against the higher of the two scores? — Owner: user. Block: no.
 - **Risk:** It is a different workflow from live finals scoring (three checkers, averaging), so it stays separate. The threshold is decided; only how the gap is measured is left for planning.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-07: Next team and day schedule
 

@@ -1,0 +1,217 @@
+<main appPage width="wide" class="qual">
+  <a routerLink="/" class="qual__back" data-testid="qual-back">Back to your day</a>
+
+  <header class="qual__header">
+    <h1>Qualification review</h1>
+    <p class="qual__lead">
+      Two checkers score each qualification stage independently. Any item with a gap above 50%
+      triggers a third checker before the score is final.
+    </p>
+  </header>
+
+  @if (failed()) {
+  <div class="qual__alert" role="alert" data-testid="qual-error">
+    <p>Could not load qualification scores right now.</p>
+    <button appButton variant="secondary" type="button" (click)="retry()">Try again</button>
+  </div>
+  } @else if (overview() === null) {
+  <p class="qual__state" role="status" data-testid="qual-loading">Loading qualification scores...</p>
+  } @else if (!hasRuns()) {
+  <section class="qual__empty" data-testid="qual-empty">
+    <h2>No qualification stages yet</h2>
+    <p>
+      Mark a task with <strong>Qualification: yes</strong> in the competition template or editor and
+      assign checkers to see averages and disagreement flags here.
+    </p>
+  </section>
+  } @else { @for (group of groups(); track group.task.id) { @if (group.runs.length > 0) {
+  <section class="qual__group" [attr.data-testid]="'qual-task-' + group.task.id">
+    <h2>{{ group.task.name }}</h2>
+
+    @for (row of group.runs; track row.run.id) {
+    <article class="qual__card" [attr.data-testid]="'qual-run-' + row.run.id">
+      <header class="qual__card-head">
+        <div>
+          <h3>{{ row.run.team.name }}</h3>
+          <p class="qual__origin">{{ row.run.team.origin }}</p>
+        </div>
+        <div class="qual__summary">
+          @if (!row.blindUntilScored) {
+          <span
+            class="qual__badge"
+            [class.qual__badge--flagged]="row.result.status === 'needsThirdChecker'"
+            [class.qual__badge--final]="
+              row.result.status === 'averaged' || row.result.status === 'final'
+            "
+            [attr.data-testid]="'qual-status-' + row.run.id"
+          >
+            {{ row.statusLabel }}
+          </span>
+          @if (row.result.total !== null) {
+          <p class="qual__total" [attr.data-testid]="'qual-total-' + row.run.id">
+            Final average: <strong>{{ row.result.total }}</strong> pts
+          </p>
+          } } @else {
+          <span class="qual__badge" [attr.data-testid]="'qual-status-' + row.run.id">
+            Hidden until you score
+          </span>
+          }
+        </div>
+      </header>
+
+      @if (row.blindUntilScored) {
+      <div class="qual__blind" [attr.data-testid]="'qual-blind-' + row.run.id">
+        <p>
+          You are assigned as a checker for this team. Submit your own score first to view other
+          checkers' scores and averages.
+        </p>
+        <a
+          appButton
+          variant="primary"
+          [routerLink]="['/score', editionId(), row.run.id]"
+          [attr.data-testid]="'qual-score-first-' + row.run.id"
+        >
+          Score this team first
+        </a>
+      </div>
+      } @else {
+      <div
+        class="qual__table-wrap"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="row.run.team.name + ' qualification scores'"
+      >
+        <table class="qual__table">
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col">Checker 1</th>
+              <th scope="col">Checker 2</th>
+              @if (row.result.checkerCount >= 3) {
+              <th scope="col">Checker 3</th>
+              }
+              <th scope="col">Average</th>
+              <th scope="col">Gap</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of row.result.items; track item.ruleId) {
+            <tr [class.qual__row--flagged]="item.flagged">
+              <th scope="row">
+                <span class="qual__rule-id">{{ item.ruleId }}</span>
+                <span class="qual__rule-title">{{ item.title }}</span>
+              </th>
+              <td data-label="Checker 1">{{ formatPoints(item.scores[0]?.points ?? null) }}</td>
+              <td data-label="Checker 2">{{ formatPoints(item.scores[1]?.points ?? null) }}</td>
+              @if (row.result.checkerCount >= 3) {
+              <td data-label="Checker 3">{{ formatPoints(item.scores[2]?.points ?? null) }}</td>
+              }
+              <td data-label="Average">
+                <strong>{{ formatPoints(item.average) }}</strong>
+              </td>
+              <td data-label="Gap">
+                @if (item.flagged) {
+                <span
+                  class="qual__gap-flag"
+                  [attr.data-testid]="'qual-gap-' + row.run.id + '-' + item.ruleId"
+                >
+                  Gap > 50% ({{ formatGapPercent(item.gapRatio) }})
+                </span>
+                } @else if (item.gapRatio !== null) {
+                <span>{{ formatGapPercent(item.gapRatio) }}</span>
+                } @else {
+                <span>-</span>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (row.awaitingThirdScore) {
+      <p class="qual__waiting-third" role="status" [attr.data-testid]="'qual-third-assigned-' + row.run.id">
+        Third checker assigned: <strong>{{ row.thirdCheckerName }}</strong>. Waiting for their
+        blind score before finalizing.
+      </p>
+      } @else if (row.canAssignThird) { @let draft = draftFor(row.run.id);
+      <form
+        class="qual__third-form"
+        novalidate
+        (submit)="assignThird($event, row)"
+        [attr.data-testid]="'qual-third-form-' + row.run.id"
+      >
+        <h4>Assign third checker</h4>
+        <p class="qual__third-help">
+          The third checker will score blindly without seeing the first two checkers' scores.
+        </p>
+
+        @if (draft.submitError) {
+        <p class="qual__form-error" role="alert">{{ draft.submitError }}</p>
+        }
+
+        <div class="qual__third-fields">
+          <div
+            appField
+            #emailField="appField"
+            [name]="'qual-third-email-' + instanceId + '-' + row.run.id"
+            [error]="draft.emailError"
+          >
+            <label [for]="'qual-third-email-' + instanceId + '-' + row.run.id">
+              Third checker email
+            </label>
+            <input
+              [id]="'qual-third-email-' + instanceId + '-' + row.run.id"
+              name="thirdEmail"
+              type="email"
+              autocomplete="email"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+              [value]="draft.email"
+              [attr.aria-invalid]="draft.emailError ? 'true' : null"
+              [attr.aria-describedby]="emailField.describedBy()"
+              (input)="setField(row.run.id, 'email', $any($event.target).value)"
+            />
+          </div>
+
+          <div
+            appField
+            #nameField="appField"
+            [name]="'qual-third-name-' + instanceId + '-' + row.run.id"
+            [error]="draft.nameError"
+          >
+            <label [for]="'qual-third-name-' + instanceId + '-' + row.run.id">
+              Third checker name
+            </label>
+            <input
+              [id]="'qual-third-name-' + instanceId + '-' + row.run.id"
+              name="thirdName"
+              type="text"
+              autocomplete="name"
+              required
+              [value]="draft.name"
+              [attr.aria-invalid]="draft.nameError ? 'true' : null"
+              [attr.aria-describedby]="nameField.describedBy()"
+              (input)="setField(row.run.id, 'name', $any($event.target).value)"
+            />
+          </div>
+        </div>
+
+        <button
+          appButton
+          variant="primary"
+          type="submit"
+          [disabled]="draft.saving"
+          [attr.data-testid]="'qual-assign-third-' + row.run.id"
+        >
+          {{ draft.saving ? 'Assigning...' : 'Assign third checker' }}
+        </button>
+      </form>
+      } }
+    </article>
+    }
+  </section>
+  } } }
+</main>

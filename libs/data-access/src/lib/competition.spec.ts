@@ -8,7 +8,13 @@ import {
   venueInstant,
 } from './competition';
 import { maxTaskPoints } from './scoring';
-import { type SampleRows, addNavigation, addSampling, sampleRows } from './competition.sample';
+import {
+  type SampleRows,
+  addNavigation,
+  addQualification,
+  addSampling,
+  sampleRows,
+} from './competition.sample';
 
 function workbook(change: (rows: SampleRows) => void = () => undefined): WorkbookSheets {
   const rows = sampleRows();
@@ -629,5 +635,61 @@ describe('formulas', () => {
   it('count towards the most points of a task, not the fewest', () => {
     const tasks = parsed(workbookWith()).tasks;
     expect(maxTaskPoints(tasks[4])).toBe(80);
+  });
+});
+
+describe('qualification tasks and third checker (S-06)', () => {
+  it('reads Qualification: yes and propagates it to runs', () => {
+    const comp = parsed(workbook(addQualification));
+    const qual = comp.tasks.find((t) => t.id === 'preliminary-report');
+    expect(qual?.qualification).toBe(true);
+    expect(comp.tasks.find((t) => t.id === 'probing')?.qualification).toBeUndefined();
+    const run = comp.runs.find((r) => r.task.id === 'preliminary-report');
+    expect(run?.task.qualification).toBe(true);
+  });
+
+  it('refuses invalid values in Qualification column', () => {
+    const sheets = workbook((rows) => {
+      rows.tasks[0][3] = 'maybe';
+    });
+    expect(problems(sheets)).toContain('Tasks 2: Qualification must be "yes" or empty');
+  });
+
+  it('accepts older templates without Qualification or Judge 3 columns', () => {
+    const sheets = workbook();
+    sheets['Tasks'] = sheets['Tasks'].map((row) => row.slice(0, 3));
+    sheets['Schedule'] = sheets['Schedule'].map((row) => row.slice(0, 9));
+    expect(problems(sheets)).toEqual([]);
+  });
+
+  it('reads a third judge on a run and rejects duplicates or incomplete pairs', () => {
+    const sheets = workbook((rows) => {
+      addQualification(rows);
+      const run = rows.schedule.find((r) => r[3] === 'preliminary-report')!;
+      run[9] = 'third.judge@example.test';
+      run[10] = 'Third Judge';
+    });
+    const comp = parsed(sheets);
+    const run = comp.runs.find((r) => r.task.id === 'preliminary-report' && r.team.id === 'T01')!;
+    expect(run.judges).toHaveLength(3);
+    expect(run.judges[2]).toEqual({ email: 'third.judge@example.test', name: 'Third Judge' });
+
+    const duplicate = workbook((rows) => {
+      addQualification(rows);
+      const run = rows.schedule.find((r) => r[3] === 'preliminary-report')!;
+      run[9] = 'jo.judge@example.test';
+      run[10] = 'Jo Judge';
+    });
+    expect(problems(duplicate)).toContain(
+      'Schedule 4: Judge 3 is already assigned to this run',
+    );
+
+    const incomplete = workbook((rows) => {
+      addQualification(rows);
+      const run = rows.schedule.find((r) => r[3] === 'preliminary-report')!;
+      run[9] = 'third.judge@example.test';
+      run[10] = null;
+    });
+    expect(problems(incomplete)).toContain('Schedule 4: Judge 3 needs both an email and a name');
   });
 });

@@ -26,6 +26,15 @@ export const signedInAsHeadJudge: CanMatchFn = async () => {
   return session.user()?.role === 'headJudge' ? true : router.createUrlTree(['/']);
 };
 
+/** Matches for task main judges and the head judge (qualification review, S-06). */
+export const signedInAsReviewer: CanMatchFn = async () => {
+  const session = inject(AuthSession);
+  const router = inject(Router);
+  await session.ready();
+  const role = session.user()?.role;
+  return role === 'taskMainJudge' || role === 'headJudge' ? true : router.createUrlTree(['/']);
+};
+
 /** Matches for a signed-in user without a usable role (no claim, or not yet resolvable offline). */
 export const signedInWithoutRole: CanMatchFn = async () => {
   const session = inject(AuthSession);

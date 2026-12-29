@@ -30,6 +30,7 @@ export function toStoredSlot<T>(
     teamOrigin: run.team.origin,
     judges: run.judges,
     judgeEmails: run.judges.map((judge) => judge.email),
+    ...(run.task.qualification ? { qualification: true } : {}),
   };
 }
 
@@ -70,13 +71,15 @@ function toTeam({ id, data }: StoredDocument): CompetitionTeam {
 }
 
 export function toTask({ id, data }: StoredDocument): CompetitionTask {
-  const { name, timeDeductions, items } = data as Partial<CompetitionTask>;
+  const { name, timeDeductions, items, qualification } = data as Partial<CompetitionTask>;
   const valid =
     typeof name === 'string' &&
     Array.isArray(timeDeductions) &&
     Array.isArray(items) &&
     items.every(isItem);
-  return valid ? { id, name, timeDeductions, items } : malformed('task', id);
+  return valid
+    ? { id, name, timeDeductions, items, ...(qualification ? { qualification: true } : {}) }
+    : malformed('task', id);
 }
 
 function isItem(value: Partial<CompetitionItem> | null): value is CompetitionItem {
@@ -110,7 +113,11 @@ export function toRun({ id, data }: StoredDocument): CompetitionRun {
     date: venueWallClock(startsAt.toDate()).date,
     startsAt: startsAt.toDate(),
     endsAt: endsAt.toDate(),
-    task: { id: taskId!, name: taskName! },
+    task: {
+      id: taskId!,
+      name: taskName!,
+      ...(slot.qualification ? { qualification: true } : {}),
+    },
     team: { id: teamId!, name: teamName!, origin: teamOrigin! },
     judges: judges.map(({ email, name }) => ({ email, name })),
   };

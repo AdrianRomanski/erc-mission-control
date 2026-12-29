@@ -181,10 +181,19 @@ export class ScorePage {
     }
     return null;
   });
-  /** Each judge scores alone (FR-010); the other one is only named. */
+  /** Each judge scores alone (FR-010); the others are only named. */
   protected readonly otherJudge = computed(() => {
     const run = this.sheet()?.run;
-    return run && !this.blocked() ? (otherJudges(run, this.email())[0]?.name ?? null) : null;
+    if (!run || this.blocked()) {
+      return null;
+    }
+    const names = otherJudges(run, this.email()).map(({ name }) => name);
+    if (names.length === 0) {
+      return null;
+    }
+    return names.length === 1
+      ? `${names[0]} scores this run too. You don't see each other's scores.`
+      : `${names.join(' and ')} score this run too. You don't see each other's scores.`;
   });
   protected readonly conflict = computed(() =>
     isConflict(this.watched.local(), this.watched.remote(), this.status()),
@@ -367,6 +376,7 @@ export class ScorePage {
     const judgeName = this.judgeName();
     const submissionId = this.gateway.newSubmissionId();
     const replaces = this.replaces();
+    const qualification = Boolean(run.qualification || this.sheet()?.task?.qualification);
     const score: StoredScore = {
       runId: run.id,
       taskId: run.taskId,
@@ -381,6 +391,7 @@ export class ScorePage {
       status: 'submitted',
       submissionId,
       replaces,
+      ...(qualification ? { qualification: true } : {}),
     };
     const before = this.base();
     // The device copy comes first: Firestore forgets a write the server refuses.

@@ -20,6 +20,7 @@ import {
 } from './edit-state';
 import { KS_COMPETITION, KS_COMPETITION_NO_RUNS, KS_PROBLEMS } from './import-state';
 import { KsImportReading } from './import-reading';
+import { KsQualificationState, type QualificationStateName } from './qualification-state';
 import { KsScheduleState, type ScheduleStateName } from './schedule-state';
 import { KS_SCORES, KsScoreState } from './score-state';
 
@@ -39,6 +40,7 @@ import { KS_SCORES, KsScoreState } from './score-state';
     ImportProblems,
     KsEditPage,
     KsImportReading,
+    KsQualificationState,
     KsScheduleState,
     KsScoreState,
     Loader,
@@ -62,6 +64,11 @@ export class KitchenSink {
   protected readonly measurementCompetition = KS_MEASUREMENT_COMPETITION;
 
   protected readonly scores = KS_SCORES;
+
+  protected readonly qualificationStates: { name: QualificationStateName; label: string }[] = [
+    { name: 'review', label: 'Averaged and flagged (>50% gap)' },
+    { name: 'empty', label: 'Empty' },
+  ];
 
   protected readonly scheduleStates: { name: ScheduleStateName; label: string }[] = [
     { name: 'in-progress', label: 'Run in progress' },

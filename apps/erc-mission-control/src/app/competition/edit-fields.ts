@@ -49,6 +49,8 @@ const HELP: Record<string, string> = {
   'tasks.name': 'Shown to judges.',
   'tasks.timeDeductions':
     'Percent taken off once a run is longer than MM:SS, for example 7:30 -10%; 12:30 -20%.',
+  'tasks.qualification':
+    'Qualification stages (Preliminary Report, Video, Final Report) are averaged across two checkers, with a third checker if any item differs by more than 50%.',
   'items.ruleId': "Unique within the task. It can't be changed later.",
   'items.title': 'Short name, always visible.',
   'items.description': 'Full rule text.',
@@ -119,6 +121,16 @@ export function editFields(
     const field = textField(target, column, 'text', required);
     if (target === 'items') {
       return itemField(field, type, cells, competition);
+    }
+    if (target === 'tasks' && column === 'qualification') {
+      field.kind = 'select';
+      field.options = [
+        { value: '', label: 'Finals (on-site)' },
+        { value: 'yes', label: 'Qualification (two checkers)' },
+      ];
+    }
+    if (target === 'schedule' && column.startsWith('judge3')) {
+      return [];
     }
     if (target === 'schedule' && column.startsWith('judge')) {
       return judgeFields(column, competition, newJudges);

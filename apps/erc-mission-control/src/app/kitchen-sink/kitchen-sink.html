@@ -237,6 +237,11 @@
     [ngTemplateOutlet]="editForm"
     [ngTemplateOutletContext]="{ form, competition: measurementCompetition }"
   />
+  } @for (qual of qualificationStates; track qual.name) {
+  <div class="ks__row" [attr.data-testid]="'ks-qualification-' + qual.name">
+    <h2>Qualification review: {{ qual.label }}</h2>
+    <app-ks-qualification-state [state]="qual.name" />
+  </div>
   }
 
   <ng-template #editForm let-form="form" let-competition="competition">

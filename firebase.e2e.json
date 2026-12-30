@@ -2,9 +2,19 @@
   "firestore": {
     "rules": "firestore.e2e.rules"
   },
+  "functions": [
+    {
+      "source": "dist/apps/functions",
+      "codebase": "default",
+      "runtime": "nodejs24"
+    }
+  ],
   "emulators": {
     "auth": { "port": 9190 },
     "firestore": { "port": 8180, "websocketPort": 9160 },
+    "functions": { "port": 5190 },
+    "eventarc": { "port": 9290 },
+    "tasks": { "port": 9490 },
     "hub": { "port": 4410 },
     "logging": { "port": 4510 },
     "ui": { "enabled": false },

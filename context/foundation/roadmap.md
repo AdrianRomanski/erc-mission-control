@@ -232,9 +232,10 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **PRD refs:** FR-003
 - **Prerequisites:** S-01, F-02
 - **Parallel with:** F-01, S-02, S-03, S-04, S-05, S-06, S-07, S-08, S-09, S-11, S-12, S-13, S-14
-- **Blockers:** An email delivery provider (SMTP/API account) must be chosen and set up; the platform has no built-in mailer (`context/foundation/infrastructure.md` Risk Register).
+- **Blockers:** —
 - **Unknowns:**
-  - Which email provider sends invites? — Owner: user. Block: no (the on-site create/reset path works without email).
+  - Resolved 2026-12-30: no email provider. Firebase Auth sends the invite as its password email (`context/changes/judge-invites-and-access-reset/research.md`).
+  - Tasks are stored on the account (`tasks` claim) and shown, but not enforced: S-11 decides what a task main judge may approve by them.
 - **Risk:** Replaces the S-01 seed step. The on-site path is the safety net when email fails at the venue.
 - **Status:** in-progress
 

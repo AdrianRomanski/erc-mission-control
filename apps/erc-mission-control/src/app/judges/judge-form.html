@@ -1,5 +1,5 @@
 <form novalidate (submit)="submit($event)" data-testid="judge-form">
-  <h2>{{ inviting() ? 'Invite a judge' : 'Change ' + judge()!.name }}</h2>
+  <h2>{{ inviting() ? 'Invite a judge' : 'Change ' + (judge()!.name || judge()!.email) }}</h2>
 
   @let problem = problems();
   @if (inviting()) {

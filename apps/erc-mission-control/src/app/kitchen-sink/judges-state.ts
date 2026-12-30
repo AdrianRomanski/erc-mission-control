@@ -4,7 +4,7 @@ import type { JudgeAccount } from '@erc-mission-control/data-access';
 import { AuthSession } from '../auth/auth-session';
 import { JudgeForm } from '../judges/judge-form';
 import { JudgesGateway, type JudgesOverview } from '../judges/judges-gateway';
-import { JudgesPage, UNKNOWN_RESULT } from '../judges/judges-page';
+import { ALREADY_LISTED, JudgesPage, UNKNOWN_RESULT } from '../judges/judges-page';
 import { Button } from '../ui/button';
 import { Page } from '../ui/page';
 
@@ -90,7 +90,7 @@ export class KsJudgesState extends JudgesPage {
         this.editing.set('new');
       }
       if (state === 'refused') {
-        this.refused.set({ email: 'This email already has access. Close this and use the list.' });
+        this.refused.set({ email: ALREADY_LISTED });
       }
       if (state === 'change') {
         this.editing.set(JO.uid);

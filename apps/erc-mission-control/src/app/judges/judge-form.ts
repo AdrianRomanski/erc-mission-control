@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import {
   type InviteAccess,
   type InviteJudge,
@@ -72,8 +72,11 @@ export class JudgeForm {
   });
 
   constructor() {
+    // Only for another judge: the same one loaded again must not undo what was changed here.
+    const uid = computed(() => this.judge()?.uid);
     effect(() => {
-      const judge = this.judge();
+      uid();
+      const judge = untracked(this.judge);
       this.email.set(judge?.email ?? '');
       this.name.set(judge?.name ?? '');
       this.role.set(judge?.role ?? '');

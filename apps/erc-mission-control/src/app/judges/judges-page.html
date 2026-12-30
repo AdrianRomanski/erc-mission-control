@@ -55,7 +55,7 @@
     appButton
     type="button"
     class="judges__new"
-    [disabled]="busy()"
+    [disabled]="locked()"
     data-focus="new"
     data-testid="judges-invite"
     (click)="open('new')"
@@ -79,7 +79,7 @@
       />
       } @else {
       <article class="judges__card">
-        <h2>{{ judge.name }}</h2>
+        <h2>{{ judge.label }}</h2>
         <p class="judges__muted">{{ judge.email }}</p>
         <p>
           <strong>{{ judge.roleLabel }}</strong>@if (judge.taskNames) {<span
@@ -92,8 +92,8 @@
             appButton
             variant="secondary"
             type="button"
-            [disabled]="busy()"
-            [attr.aria-label]="'Change ' + judge.name"
+            [disabled]="locked()"
+            [attr.aria-label]="'Change ' + judge.label"
             [attr.data-focus]="judge.uid"
             (click)="open(judge.uid)"
           >
@@ -104,8 +104,8 @@
             appButton
             variant="secondary"
             type="button"
-            [disabled]="busy()"
-            [attr.aria-label]="'Email a link to ' + judge.name"
+            [disabled]="locked()"
+            [attr.aria-label]="'Email a link to ' + judge.label"
             (click)="sendLink(judge)"
           >
             Email a link
@@ -114,8 +114,8 @@
             appButton
             variant="secondary"
             type="button"
-            [disabled]="busy()"
-            [attr.aria-label]="'Reset access of ' + judge.name"
+            [disabled]="locked()"
+            [attr.aria-label]="'Reset access of ' + judge.label"
             (click)="reset(judge)"
           >
             Reset access
@@ -145,15 +145,15 @@
         />
         } @else {
         <article class="judges__card">
-          <h3>{{ judge.name }}</h3>
+          <h3>{{ judge.label }}</h3>
           <p class="judges__muted">{{ judge.email }}</p>
           <div class="judges__actions">
             <button
               appButton
               variant="secondary"
               type="button"
-              [disabled]="busy()"
-              [attr.aria-label]="'Invite ' + judge.name + ' again'"
+              [disabled]="locked()"
+              [attr.aria-label]="'Invite ' + judge.label + ' again'"
               [attr.data-focus]="judge.uid"
               (click)="open(judge.uid)"
             >

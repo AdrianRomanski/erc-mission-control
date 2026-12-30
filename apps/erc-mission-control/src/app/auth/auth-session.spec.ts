@@ -330,6 +330,16 @@ describe('AuthSession', () => {
     expect(session.ended()).toBe(false);
   });
 
+  it('reports a session that ended while the app was closed, once', async () => {
+    localStorage.setItem('erc.role.u1', 'judge');
+    const session = createSession();
+    gateway.emit(null);
+    await session.ready();
+
+    expect(session.ended()).toBe(true);
+    expect(localStorage.getItem('erc.role.u1')).toBeNull();
+  });
+
   it('does not report the judge signing out as an ended session', async () => {
     gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
     gateway.signOut.mockImplementation(async () => gateway.emit(null));

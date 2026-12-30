@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { UserRecord } from 'firebase-admin/auth';
-import { describe, expect, it } from 'vitest';
+import { logger } from 'firebase-functions';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { toJudge } from './judges';
+import { refuse, toJudge } from './judges';
 
 function user(fields: object): UserRecord {
   return { uid: 'u1', email: 'jo@example.test', metadata: {}, ...fields } as unknown as UserRecord;
@@ -29,6 +30,37 @@ describe('toJudge', () => {
 
   it('reads an unknown role as no access', () => {
     expect(toJudge(user({ customClaims: { role: 'admin' } })).role).toBeNull();
+  });
+});
+
+describe('refuse', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const thrown = (error: unknown) => {
+    try {
+      return refuse('inviteJudge', error);
+    } catch (refusal) {
+      return refusal;
+    }
+  };
+
+  it('logs only the code of an unexpected error, not the request with its access token', () => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const cause = { request: { _header: 'Authorization: Bearer secret' } };
+
+    const refusal = thrown(
+      Object.assign(new Error('failed', { cause }), { code: 'app/network-error' }),
+    );
+
+    expect(refusal).toMatchObject({ code: 'internal', message: 'INTERNAL' });
+    expect(log.mock.calls).toEqual([['inviteJudge failed', { code: 'app/network-error' }]]);
+  });
+
+  it('points at the email when Auth refuses it', () => {
+    expect(thrown({ code: 'auth/invalid-email' })).toMatchObject({
+      code: 'invalid-argument',
+      details: { email: 'Enter a valid email.' },
+    });
   });
 });
 

@@ -1,6 +1,7 @@
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { type Auth, type UserRecord, getAuth } from 'firebase-admin/auth';
 import { type CallableRequest, HttpsError, onCall } from 'firebase-functions/https';
+import { logger } from 'firebase-functions';
 
 // Hidden from Nx, or data-access's own packages (Angular, the client SDK) would be deployed with the
 // functions; project.json names both files as inputs instead.
@@ -10,6 +11,7 @@ import {
   type JudgeAccount,
   type JudgeList,
   type JudgePassword,
+  type JudgeProblems,
   type ParsedJudge,
   type UpdatedJudge,
   hasTasks,
@@ -28,7 +30,7 @@ import { createPassword } from './password';
 const PAGE = 1000;
 
 /** Every account, also those without access. */
-export const listJudges = onCall(async (request): Promise<JudgeList> => {
+export const listJudges = callable('listJudges', async (request): Promise<JudgeList> => {
   const auth = adminAuth();
   await requireHeadJudge(auth, request);
   const judges: JudgeAccount[] = [];
@@ -42,7 +44,7 @@ export const listJudges = onCall(async (request): Promise<JudgeList> => {
 });
 
 /** Creates the account, or gives access again to one that lost it. The app sends the email. */
-export const inviteJudge = onCall(async (request): Promise<InvitedJudge> => {
+export const inviteJudge = callable('inviteJudge', async (request): Promise<InvitedJudge> => {
   const auth = adminAuth();
   await requireHeadJudge(auth, request);
   const { email, name, role, tasks, access } = valid(parseInvite(request.data));
@@ -83,7 +85,7 @@ export const inviteJudge = onCall(async (request): Promise<InvitedJudge> => {
 });
 
 /** Changes name, role and tasks. No role takes the access away; the account stays for its scores. */
-export const updateJudge = onCall(async (request): Promise<UpdatedJudge> => {
+export const updateJudge = callable('updateJudge', async (request): Promise<UpdatedJudge> => {
   const auth = adminAuth();
   const caller = await requireHeadJudge(auth, request);
   const { uid, name, role, tasks } = valid(parseUpdate(request.data));
@@ -105,29 +107,54 @@ export const updateJudge = onCall(async (request): Promise<UpdatedJudge> => {
 });
 
 /** Sets a new password, which also signs the judge out everywhere. */
-export const resetJudgeAccess = onCall(async (request): Promise<JudgePassword> => {
-  const auth = adminAuth();
-  const caller = await requireHeadJudge(auth, request);
-  const { uid } = valid(parseReset(request.data));
-  if (uid === caller.uid) {
-    throw new HttpsError('failed-precondition', "You can't reset your own access.");
+export const resetJudgeAccess = callable(
+  'resetJudgeAccess',
+  async (request): Promise<JudgePassword> => {
+    const auth = adminAuth();
+    const caller = await requireHeadJudge(auth, request);
+    const { uid } = valid(parseReset(request.data));
+    if (uid === caller.uid) {
+      throw new HttpsError('failed-precondition', "You can't reset your own access.");
+    }
+    const user = await findByUid(auth, uid);
+    if (!roleOf(user)) {
+      throw new HttpsError('failed-precondition', 'This judge has no access. Invite them again.');
+    }
+    // Runs name their judges by email, and a user can change their own. Only an invite vouches for one.
+    if (!user.emailVerified) {
+      throw new HttpsError(
+        'failed-precondition',
+        "This account's email isn't verified. Take the access away, then invite the judge again.",
+      );
+    }
+    const password = createPassword();
+    await auth.updateUser(uid, { password });
+    await auth.revokeRefreshTokens(uid);
+    return { password };
+  },
+);
+
+function callable<T>(name: string, handler: (request: CallableRequest) => Promise<T>) {
+  return onCall((request) => handler(request).catch((error) => refuse(name, error)));
+}
+
+/**
+ * Left to itself, `onCall` logs the whole error, and one of the Admin SDK can hold the request it
+ * made, with the access token of the service account.
+ */
+export function refuse(name: string, error: unknown): never {
+  if (error instanceof HttpsError) {
+    throw error;
   }
-  const user = await findByUid(auth, uid);
-  if (!roleOf(user)) {
-    throw new HttpsError('failed-precondition', 'This judge has no access. Invite them again.');
+  const code = codeOf(error);
+  if (code === 'auth/invalid-email') {
+    // Auth is stricter than the contract.
+    const problems: JudgeProblems = { email: 'Enter a valid email.' };
+    throw new HttpsError('invalid-argument', 'The request is not valid.', problems);
   }
-  // Runs name their judges by email, and a user can change their own. Only an invite vouches for one.
-  if (!user.emailVerified) {
-    throw new HttpsError(
-      'failed-precondition',
-      "This account's email isn't verified. Take the access away, then invite the judge again.",
-    );
-  }
-  const password = createPassword();
-  await auth.updateUser(uid, { password });
-  await auth.revokeRefreshTokens(uid);
-  return { password };
-});
+  logger.error(`${name} failed`, { code: String(code) });
+  throw new HttpsError('internal', 'INTERNAL');
+}
 
 function adminAuth(): Auth {
   return getAuth(getApps()[0] ?? initializeApp());

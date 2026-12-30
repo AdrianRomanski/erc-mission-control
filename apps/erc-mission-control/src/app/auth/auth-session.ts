@@ -85,8 +85,13 @@ export class AuthSession {
     const unsubscribe = gateway.onIdTokenChanged((user) => {
       if (user) {
         this.endedState.set(false);
-      } else if (this.firebaseUser && !this.signingOut) {
-        this.endedState.set(true);
+      } else if (!this.signingOut) {
+        // A session that ended while the app was closed is gone before the first emission. The
+        // stored role gives it away, because `signOut()` removes it.
+        const left = this.clearStoredRoles();
+        if (left || this.firebaseUser) {
+          this.endedState.set(true);
+        }
       }
       this.apply(user).then(markFirstEmission, markFirstEmission);
     });
@@ -217,6 +222,18 @@ export class AuthSession {
       // (context/foundation/lessons.md, "Cached role is a UI hint, never authorization").
       const stored = this.readStoredRole(user.uid);
       return stored ? { kind: 'role', role: stored } : { kind: 'needsConnection' };
+    }
+  }
+
+  /** Says whether there was one. */
+  private clearStoredRoles(): boolean {
+    try {
+      const storage = this.window!.localStorage;
+      const keys = Object.keys(storage).filter((key) => key.startsWith(ROLE_KEY_PREFIX));
+      keys.forEach((key) => storage.removeItem(key));
+      return keys.length > 0;
+    } catch {
+      return false;
     }
   }
 

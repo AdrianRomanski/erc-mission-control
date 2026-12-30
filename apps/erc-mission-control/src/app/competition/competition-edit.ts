@@ -449,6 +449,10 @@ export class CompetitionEdit {
 
   /** Also the route's `canDeactivate`. */
   canLeave(): boolean {
+    // Nothing can be saved any more, and the app is on its way to the login page.
+    if (this.session.ended()) {
+      return true;
+    }
     const form = this.form();
     if (form?.saving) {
       this.status.set('Still saving. Wait for the result.');

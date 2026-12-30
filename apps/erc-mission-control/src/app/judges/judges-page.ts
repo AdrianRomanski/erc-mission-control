@@ -24,6 +24,8 @@ import { JudgeForm } from './judge-form';
 import { JudgesGateway, type JudgesOverview } from './judges-gateway';
 
 interface JudgeRow extends JudgeAccount {
+  /** The email for an account without a name. */
+  label: string;
   roleLabel: string;
   taskNames: string;
   signedIn: string;
@@ -43,7 +45,10 @@ interface Credentials {
 
 export const UNKNOWN_RESULT =
   "The server didn't answer, so it isn't known whether that worked. Check the list below. If the " +
-  'judge is there without a password that works, use "Reset access".';
+  'judge is there without a password that works, use "Reset access"; under "Without access", ' +
+  'invite them again.';
+
+export const ALREADY_LISTED = 'This email is already in the list. Close this and use the list.';
 
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -69,15 +74,19 @@ export class JudgesPage {
   protected readonly refused = signal<JudgeProblems>({});
   protected readonly notice = signal<Notice | null>(null);
   protected readonly credentials = signal<Credentials | null>(null);
+  /** Also while a password is shown: anything else would replace it before it was passed on. */
+  protected readonly locked = computed(() => this.busy() || this.credentials() !== null);
 
+  /** Not the user, who is a new object each time the token is refreshed. */
+  private readonly ownUid = computed(() => this.session.user()?.uid);
   private readonly rows = computed<JudgeRow[]>(() => {
     const { judges, tasks } = this.overview() ?? { judges: [], tasks: [] };
     const names = new Map(tasks.map(({ id, name }) => [id, name]));
-    const own = this.session.user()?.uid;
+    const own = this.ownUid();
     return judges
       .map((judge) => ({
         ...judge,
-        name: judge.name || judge.email,
+        label: judge.name || judge.email,
         roleLabel: judge.role ? ROLE_LABELS[judge.role] : 'No access',
         taskNames: judge.tasks.map((id) => names.get(id) ?? id).join(', '),
         signedIn: judge.lastSignInAt
@@ -85,7 +94,7 @@ export class JudgesPage {
           : 'Never signed in',
         self: judge.uid === own,
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => a.label.localeCompare(b.label));
   });
   protected readonly active = computed(() => this.rows().filter(({ role }) => role));
   protected readonly inactive = computed(() => this.rows().filter(({ role }) => !role));
@@ -162,7 +171,7 @@ export class JudgesPage {
   protected async reset(judge: JudgeRow): Promise<void> {
     if (
       !this.confirm(
-        `Reset the access of ${judge.name}? The current password stops working and they are signed ` +
+        `Reset the access of ${judge.label}? The current password stops working and they are signed ` +
           'out on every device within an hour. Scores on a device are kept, and sent when they ' +
           'sign in there again.',
       )
@@ -171,7 +180,7 @@ export class JudgesPage {
     }
     await this.run(async () => {
       const { password } = await this.gateway.reset({ uid: judge.uid });
-      this.show({ name: judge.name, email: judge.email, password });
+      this.show({ name: judge.label, email: judge.email, password });
     });
   }
 
@@ -201,7 +210,6 @@ export class JudgesPage {
     this.busy.set(true);
     this.refused.set({});
     this.notice.set(null);
-    this.credentials.set(null);
     try {
       await action();
     } catch (error) {
@@ -216,8 +224,17 @@ export class JudgesPage {
     console.error('changing access failed', code);
     switch (code) {
       case 'functions/already-exists':
-        this.refused.set({ email: 'This email already has access. Close this and use the list.' });
+        if (this.editing() !== 'new') {
+          this.say('This judge was already invited again.', true);
+          break;
+        }
+        this.refused.set({ email: ALREADY_LISTED });
         this.focus('[data-testid="judge-email"]');
+        // Someone else may have added the judge just now. The form stays.
+        await this.gateway.load().then(
+          (overview) => this.overview.set(overview),
+          () => undefined,
+        );
         return;
       case 'functions/invalid-argument':
         this.refused.set((error as { details?: JudgeProblems }).details ?? {});
@@ -256,7 +273,7 @@ export class JudgesPage {
   }
 
   private nameOf(uid: string): string {
-    return this.rows().find((judge) => judge.uid === uid)?.name ?? 'this judge';
+    return this.rows().find((judge) => judge.uid === uid)?.label ?? 'this judge';
   }
 
   /** What was used is gone after a change, so the focus goes to what replaced it. */

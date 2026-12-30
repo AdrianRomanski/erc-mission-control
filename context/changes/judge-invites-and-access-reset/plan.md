@@ -236,23 +236,23 @@ delete the four functions; accounts and claims stay valid.
 
 #### Automated
 
-- [x] 1.1 Unit and emulator tests pass: `npx nx test functions`
-- [x] 1.2 Contract tests pass: `npx nx test data-access`
-- [x] 1.3 The generated `package.json` lists only what the functions use: `npx nx build functions`
+- [x] 1.1 Unit and emulator tests pass: `npx nx test functions` — a5fd4aa
+- [x] 1.2 Contract tests pass: `npx nx test data-access` — a5fd4aa
+- [x] 1.3 The generated `package.json` lists only what the functions use: `npx nx build functions` — a5fd4aa
 
 ### Phase 2: Judges page and password link
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access`
-- [x] 2.2 Lint passes: `npx nx run-many -t lint`
-- [x] 2.3 The production build stays within its budgets: `npx nx build erc-mission-control`
+- [x] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access` — acda6d9
+- [x] 2.2 Lint passes: `npx nx run-many -t lint` — acda6d9
+- [x] 2.3 The production build stays within its budgets: `npx nx build erc-mission-control` — acda6d9
 
 ### Phase 3: End-to-end proof and documentation
 
 #### Automated
 
-- [ ] 3.1 The whole CI gate passes: `npx nx run-many -t lint test build e2e`
+- [x] 3.1 The whole CI gate passes: `npx nx run-many -t lint test build e2e`
 
 #### Manual
 

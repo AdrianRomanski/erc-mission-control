@@ -41,6 +41,7 @@ describe('JudgesPage', () => {
     sendPasswordLink: vi.fn<(email: string) => Promise<PasswordLinkResult>>(),
   };
   const confirm = vi.fn<(message: string) => boolean>();
+  const user = signal({ uid: 'hanna' });
 
   async function render() {
     const fixture = TestBed.createComponent(JudgesPage);
@@ -94,7 +95,7 @@ describe('JudgesPage', () => {
       providers: [
         provideRouter([]),
         { provide: JudgesGateway, useValue: gateway },
-        { provide: AuthSession, useValue: { user: signal({ uid: 'hanna' }) } },
+        { provide: AuthSession, useValue: { user } },
         { provide: CONFIRM, useValue: confirm },
       ],
     });
@@ -175,8 +176,39 @@ describe('JudgesPage', () => {
     await click(get('judge-save'));
 
     expect(get<HTMLInputElement>('judge-name')!.value).toBe('New Judge');
-    expect(get('judge-form')!.textContent).toContain('already has access');
+    expect(get('judge-form')!.textContent).toContain('already in the list');
     expect(document.activeElement).toBe(get('judge-email'));
+    expect(gateway.load).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what was changed in the form when the token of the head judge is refreshed', async () => {
+    const { fixture, get, click, fill, button } = await render();
+    await click(button('jo', 'Change'));
+    fill('judge-role', 'none');
+    user.set({ uid: 'hanna' });
+    await fixture.whenStable();
+
+    expect(get<HTMLSelectElement>('judge-role')!.value).toBe('none');
+  });
+
+  it('lists an account without a name by its email, and does not store that as the name', async () => {
+    gateway.load.mockResolvedValue({ judges: [{ ...JO, name: '' }], tasks: [] });
+    const { get, click, button } = await render();
+    expect(get('judge-jo@example.test')!.querySelector('h2')!.textContent).toBe('jo@example.test');
+
+    await click(button('jo', 'Change'));
+    expect(get<HTMLInputElement>('judge-name')!.value).toBe('');
+  });
+
+  it('allows nothing else while a password is shown', async () => {
+    gateway.reset.mockResolvedValue({ password: 'aaaa-bbbb-cccc' });
+    const { get, click, button } = await render();
+    await click(button('jo', 'Reset access'));
+
+    expect(button('jo', 'Email a link')!.disabled).toBe(true);
+    expect(get<HTMLButtonElement>('judges-invite')!.disabled).toBe(true);
+    await click(get('judges-password-done'));
+    expect(button('jo', 'Email a link')!.disabled).toBe(false);
   });
 
   it.each(['functions/internal', 'functions/deadline-exceeded', 'functions/unavailable'])(

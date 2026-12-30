@@ -7,29 +7,36 @@ const AUTH_EMULATOR_HOST = '127.0.0.1:9190';
 const AUTH_EMULATOR_ORIGIN = `http://${AUTH_EMULATOR_HOST}`;
 const PROJECT_ID = 'demo-erc-mission-control';
 const ACCOUNTS_URL = `${AUTH_EMULATOR_ORIGIN}/emulator/v1/projects/${PROJECT_ID}/accounts`;
+/** Answers once the emulator has loaded the bundle from dist/apps/functions. */
+const HEALTH_URL = `http://127.0.0.1:5190/${PROJECT_ID}/europe-central2/health`;
 const SEED_FILE = 'tools/seed-judges/judges.emulator.json';
 
 const READY_TIMEOUT_MS = 60_000;
 const POLL_INTERVAL_MS = 500;
 
 /**
- * Runs after Playwright's `webServer` entries are up: waits for the Auth emulator, wipes its
+ * Runs after Playwright's `webServer` entries are up: waits for the Auth and Functions emulators, wipes its
  * accounts and seeds the judges from `judges.emulator.json`, then replaces the schedule with the
  * day from `schedule-fixture.ts`, so every run starts from the same known accounts and runs.
  */
 export default async function globalSetup(): Promise<void> {
   await waitForAuthEmulator();
+  await waitFor(HEALTH_URL, 'Functions emulator', '--only firestore,auth,functions');
   await clearAccounts();
   seedJudges();
   await seedSchedule();
 }
 
-async function waitForAuthEmulator(): Promise<void> {
+function waitForAuthEmulator(): Promise<void> {
+  return waitFor(`${AUTH_EMULATOR_ORIGIN}/`, 'Auth emulator', '--only firestore,auth,functions');
+}
+
+async function waitFor(url: string, name: string, flags: string): Promise<void> {
   const deadline = Date.now() + READY_TIMEOUT_MS;
   let lastError: unknown;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`${AUTH_EMULATOR_ORIGIN}/`);
+      const response = await fetch(url);
       if (response.ok) {
         return;
       }
@@ -40,8 +47,8 @@ async function waitForAuthEmulator(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
   throw new Error(
-    `Auth emulator not reachable at ${AUTH_EMULATOR_ORIGIN} after ${READY_TIMEOUT_MS} ms ` +
-      `(an already-running emulator must include auth: --only firestore,auth). Last error: ${String(lastError)}`,
+    `${name} not reachable at ${url} after ${READY_TIMEOUT_MS} ms ` +
+      `(an already-running emulator must be started with ${flags}). Last error: ${String(lastError)}`,
   );
 }
 

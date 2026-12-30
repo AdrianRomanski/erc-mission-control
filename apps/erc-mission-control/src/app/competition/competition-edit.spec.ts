@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { type Competition, applyEdit, parseCompetition } from '@erc-mission-control/data-access';
 import { signal } from '@angular/core';
 import { sampleRows } from '../../../../../libs/data-access/src/lib/competition.sample';
+import { AuthSession } from '../auth/auth-session';
 import { CONFIRM } from '../ui/confirm';
 import { Clock } from '../schedule/clock';
 import { CompetitionEdit } from './competition-edit';
@@ -499,6 +500,11 @@ describe('CompetitionEdit', () => {
     expect(fixture.componentInstance.canLeave()).toBe(false);
     await fixture.whenStable();
     expect(text('edit-status')).toBe('Still saving. Wait for the result.');
+
+    const session = TestBed.inject(AuthSession);
+    const ended = vi.spyOn(session, 'ended').mockReturnValue(true);
+    expect(fixture.componentInstance.canLeave()).toBe(true);
+    ended.mockRestore();
 
     answer({ kind: 'editionChanged' });
     await vi.waitFor(() => expect(text('edit-alert')).toContain('Another competition'));

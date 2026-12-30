@@ -6,11 +6,13 @@ const isCI = !!process.env['CI'];
 /** These replace the current edition every other spec reads, so they run last, one at a time. */
 const IMPORT_SPEC = /competition-import\.spec\.ts/;
 const EDIT_SPEC = /competition-edit\.spec\.ts/;
-const SCORE_SPEC = /(scoring|science|navigation|two-judges|qualification|cold-start)\.spec\.ts/;
+const SCORE_SPEC =
+  /(scoring|science|navigation|two-judges|qualification|judges|cold-start)\.spec\.ts/;
 
 /**
  * Emulator e2e (offline sync + sign-in): runs the emulator build of the app (port 4300)
- * against dedicated Firestore (port 8180) and Auth (port 9190) emulators (firebase.e2e.json),
+ * against dedicated Firestore (port 8180), Auth (port 9190) and Functions (port 5190, the bundle in
+ * dist/apps/functions) emulators (firebase.e2e.json),
  * so it can run in parallel with the rules suite (8080) and the default e2e project (4200).
  * `globalSetup` runs after the web servers are up and seeds the judge accounts.
  *
@@ -28,8 +30,10 @@ export default defineConfig({
   },
   webServer: [
     {
+      // Built here, not by `dependsOn`: that lets Nx start the default e2e first, and this suite, which
+      // runs alone, then waits forever for its dev server to stop.
       command:
-        'npx firebase emulators:start --only firestore,auth --project demo-erc-mission-control --config firebase.e2e.json',
+        'npx nx build functions && npx firebase emulators:start --only firestore,auth,functions --project demo-erc-mission-control --config firebase.e2e.json',
       url: 'http://127.0.0.1:8180',
       reuseExistingServer: !isCI,
       cwd: workspaceRoot,

@@ -3,7 +3,7 @@ project: ERC Mission Control
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-28
+updated: 2026-12-30
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -50,7 +50,7 @@ European Rover Challenge judges score teams live by typing points into a shared 
 | S-07 | next-team-and-day-schedule             | judge can see the next team with a countdown and the full day schedule with pairings | S-01          | FR-005, FR-006              | in-progress |
 | S-08 | competition-import                     | head judge can import teams, tasks, rules and schedule from the app's template       | S-01          | FR-001                      | done |
 | S-09 | competition-editing                    | head judge can correct imported teams, tasks, rules and schedule in the app          | S-08          | FR-002                      | in-progress |
-| S-10 | judge-invites-and-access-reset         | head judge can invite judges by email and create or reset access on site             | S-01, F-02    | FR-003                      | proposed |
+| S-10 | judge-invites-and-access-reset         | head judge can invite judges by email and create or reset access on site             | S-01, F-02    | FR-003                      | in-progress |
 | S-11 | task-main-judge-approval               | task main judge can review, correct, bulk-approve and see missing submissions        | S-03, F-02    | FR-012, FR-014              | proposed |
 | S-12 | head-judge-approval-and-audit          | head judge can give final approval and change scores with a reason; history shown    | S-11          | FR-015, FR-018              | proposed |
 | S-13 | totals-rankings-and-cross-task-view    | judges can see team totals and rankings; main judges view other tasks read-only      | S-11          | FR-016, FR-013              | proposed |
@@ -236,7 +236,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Which email provider sends invites? — Owner: user. Block: no (the on-site create/reset path works without email).
 - **Risk:** Replaces the S-01 seed step. The on-site path is the safety net when email fails at the venue.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-11: Task main judge approval
 

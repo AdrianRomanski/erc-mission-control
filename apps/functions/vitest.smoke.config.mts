@@ -7,5 +7,7 @@ export default defineConfig({
     name: 'functions-smoke',
     environment: 'node',
     include: ['smoke/**/*.spec.ts'],
+    // The Auth emulator is shared, so spec files must not clear each other's accounts.
+    fileParallelism: false,
   },
 });

@@ -2,3 +2,4 @@
 import './global-options';
 
 export { health } from './health';
+export { inviteJudge, listJudges, resetJudgeAccess, updateJudge } from './judges';

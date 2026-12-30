@@ -1,7 +1,7 @@
 ---
 change_id: judge-invites-and-access-reset
 title: Judge invites and on-site access reset
-status: implementing
+status: implemented
 created: 2026-12-30
 updated: 2026-12-30
 archived_at: null

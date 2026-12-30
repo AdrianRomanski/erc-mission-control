@@ -252,7 +252,7 @@ delete the four functions; accounts and claims stay valid.
 
 #### Automated
 
-- [x] 3.1 The whole CI gate passes: `npx nx run-many -t lint test build e2e`
+- [x] 3.1 The whole CI gate passes: `npx nx run-many -t lint test build e2e` — c33f60b
 
 #### Manual
 

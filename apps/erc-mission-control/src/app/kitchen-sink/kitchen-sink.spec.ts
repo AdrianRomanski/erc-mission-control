@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { KitchenSink } from './kitchen-sink';
+import { KS_JUDGES } from './judges-state';
 import { KS_SCORES } from './score-state';
 
 describe('KitchenSink', () => {
@@ -37,6 +38,7 @@ describe('KitchenSink', () => {
     'ks-stepper',
     'ks-number-input',
     ...KS_SCORES.map(({ name }) => `ks-score-${name}`),
+    ...KS_JUDGES.map(({ name }) => `ks-judges-${name}`),
     ...['loading', 'error', 'none', 'teams', 'no-match', 'tasks', 'schedule', 'no-runs'].map(
       (state) => `ks-edit-${state}`,
     ),

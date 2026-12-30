@@ -132,7 +132,7 @@ what replaces a used button. Tasks come from the current edition; a stored task 
 
 #### 3. Password link on the login page
 
-**File**: `auth/auth-gateway.ts`, `auth/auth-session.ts`, `login/`
+**File**: `auth/password-link.ts`, `login/`
 
 **Intent**: A judge whose link has expired, or who forgot the password, asks for a new one.
 
@@ -244,9 +244,9 @@ delete the four functions; accounts and claims stay valid.
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access`
-- [ ] 2.2 Lint passes: `npx nx run-many -t lint`
-- [ ] 2.3 The production build stays within its budgets: `npx nx build erc-mission-control`
+- [x] 2.1 Unit tests pass: `npx nx run-many -t test -p erc-mission-control data-access`
+- [x] 2.2 Lint passes: `npx nx run-many -t lint`
+- [x] 2.3 The production build stays within its budgets: `npx nx build erc-mission-control`
 
 ### Phase 3: End-to-end proof and documentation
 

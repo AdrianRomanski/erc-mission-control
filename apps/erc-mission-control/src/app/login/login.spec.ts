@@ -1,11 +1,15 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthSession, SignInResult } from '../auth/auth-session';
+import { PasswordLink, PasswordLinkResult } from '../auth/password-link';
 import { Login } from './login';
 
 describe('Login', () => {
   const signIn = vi.fn<(email: string, password: string) => Promise<SignInResult>>();
   const signInWithGoogle = vi.fn<() => Promise<SignInResult>>();
+  const sendPasswordLink = vi.fn<(email: string) => Promise<PasswordLinkResult>>();
+  const ended = signal(false);
   let navigate: ReturnType<typeof vi.spyOn>;
 
   async function render() {
@@ -22,15 +26,65 @@ describe('Login', () => {
 
   beforeEach(async () => {
     signIn.mockReset();
+    sendPasswordLink.mockReset();
+    ended.set(false);
     signInWithGoogle.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [
         provideRouter([]),
-        { provide: AuthSession, useValue: { signIn, signInWithGoogle } },
+        { provide: AuthSession, useValue: { signIn, signInWithGoogle, ended } },
+        { provide: PasswordLink, useValue: { send: sendPasswordLink } },
       ],
     }).compileComponents();
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  describe('password link', () => {
+    const text = (el: HTMLElement, id: string) =>
+      el.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+
+    async function ask(email: string) {
+      const { fixture, el } = await render();
+      fill(el, 'login-email', email);
+      el.querySelector<HTMLButtonElement>('[data-testid="login-send-link"]')!.click();
+      await fixture.whenStable();
+      return el;
+    }
+
+    it('sends it without asking for a password, and does not say whether the email is known', async () => {
+      sendPasswordLink.mockResolvedValue('sent');
+      const el = await ask(' jo@example.test ');
+
+      expect(sendPasswordLink).toHaveBeenCalledExactlyOnceWith('jo@example.test');
+      expect(text(el, 'login-link-sent')).toContain('If jo@example.test was invited');
+      expect(el.querySelector('#login-password-hint')).toBeNull();
+    });
+
+    it('asks for a valid email first', async () => {
+      const el = await ask('jo');
+
+      expect(sendPasswordLink).not.toHaveBeenCalled();
+      expect(text(el, 'login-email-hint')).toBe('Enter a valid email.');
+    });
+
+    it('says when it could not be sent', async () => {
+      sendPasswordLink.mockResolvedValue('offline');
+      const el = await ask('jo@example.test');
+
+      expect(text(el, 'login-error')).toContain('You are offline');
+      expect(text(el, 'login-link-sent')).toBe('');
+    });
+  });
+
+  it('explains a session that was ended from outside', async () => {
+    expect((await render()).el.querySelector('[data-testid="login-ended"]')).toBeNull();
+    ended.set(true);
+    const { el } = await render();
+
+    expect(el.querySelector('[data-testid="login-ended"]')?.textContent).toContain(
+      'Scores on this device are kept',
+    );
   });
 
   it('does not submit an empty form', async () => {

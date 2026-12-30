@@ -92,6 +92,10 @@ export const updateJudge = onCall(async (request): Promise<UpdatedJudge> => {
     throw new HttpsError('failed-precondition', "You can't change your own role.");
   }
   const user = await findByUid(auth, uid);
+  if (!roleOf(user)) {
+    // An invite also ends the old password, which an update wouldn't.
+    throw new HttpsError('failed-precondition', 'This judge has no access. Invite them again.');
+  }
   await auth.updateUser(uid, { displayName: name });
   await setAccess(auth, uid, user.customClaims, role, tasks);
   if (role === null) {
@@ -110,10 +114,7 @@ export const resetJudgeAccess = onCall(async (request): Promise<JudgePassword> =
   }
   const user = await findByUid(auth, uid);
   if (!roleOf(user)) {
-    throw new HttpsError(
-      'failed-precondition',
-      'This judge has no access. Give them a role first.',
-    );
+    throw new HttpsError('failed-precondition', 'This judge has no access. Invite them again.');
   }
   // Runs name their judges by email, and a user can change their own. Only an invite vouches for one.
   if (!user.emailVerified) {

@@ -1,0 +1,126 @@
+<form novalidate (submit)="submit($event)" data-testid="judge-form">
+  <h2>{{ inviting() ? 'Invite a judge' : 'Change ' + judge()!.name }}</h2>
+
+  @let problem = problems();
+  @if (inviting()) {
+  <div appField #emailField="appField" [name]="id + '-email'" [error]="problem.email ?? null">
+    <label [for]="id + '-email-input'">Email</label>
+    <input
+      [id]="id + '-email-input'"
+      type="email"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      [readOnly]="judge() !== null"
+      [value]="email()"
+      [attr.aria-invalid]="problem.email ? 'true' : null"
+      [attr.aria-describedby]="emailField.describedBy()"
+      data-testid="judge-email"
+      (input)="email.set($any($event.target).value)"
+    />
+  </div>
+  }
+
+  <div appField #nameField="appField" [name]="id + '-name'" [error]="problem.name ?? null">
+    <label [for]="id + '-name-input'">Name</label>
+    <input
+      [id]="id + '-name-input'"
+      type="text"
+      autocomplete="off"
+      [value]="name()"
+      [attr.aria-invalid]="problem.name ? 'true' : null"
+      [attr.aria-describedby]="nameField.describedBy()"
+      data-testid="judge-name"
+      (input)="name.set($any($event.target).value)"
+    />
+  </div>
+
+  <div
+    appField
+    #roleField="appField"
+    [name]="id + '-role'"
+    [error]="problem.role ?? null"
+    [help]="self() ? 'You can\'t change your own role.' : null"
+  >
+    <label [for]="id + '-role-input'">Role</label>
+    <select
+      [id]="id + '-role-input'"
+      [disabled]="self()"
+      [attr.aria-invalid]="problem.role ? 'true' : null"
+      [attr.aria-describedby]="roleField.describedBy()"
+      data-testid="judge-role"
+      (change)="role.set($any($event.target).value)"
+    >
+      @if (inviting()) {
+      <option value="" [selected]="role() === ''">Choose…</option>
+      } @for (option of roles; track option) {
+      <option [value]="option" [selected]="role() === option">{{ roleLabels[option] }}</option>
+      } @if (!inviting()) {
+      <option value="none" [selected]="role() === 'none'">No access</option>
+      }
+    </select>
+  </div>
+
+  @if (showsTasks()) {
+  <fieldset [attr.aria-describedby]="id + '-tasks-help'" data-testid="judge-tasks">
+    <legend>Tasks</legend>
+    <p class="form__help" [id]="id + '-tasks-help'">
+      @if (options().length > 0) { The tasks this judge is responsible for. The schedule decides who
+      scores each run. } @else { Import a competition first to choose tasks. }
+    </p>
+    @for (task of options(); track task.id) {
+    <label class="form__choice">
+      <input
+        type="checkbox"
+        [checked]="chosen().includes(task.id)"
+        (change)="toggle(task.id, $any($event.target).checked)"
+      />
+      {{ task.name }}
+    </label>
+    } @if (problem.tasks) {
+    <p class="form__error" role="alert">{{ problem.tasks }}</p>
+    }
+  </fieldset>
+  } @if (inviting()) {
+  <fieldset>
+    <legend>How the judge gets in</legend>
+    <label class="form__choice">
+      <input
+        type="radio"
+        [name]="id + '-access'"
+        value="link"
+        [checked]="access() === 'link'"
+        (change)="access.set('link')"
+      />
+      Email a link to set a password
+    </label>
+    <label class="form__choice">
+      <input
+        type="radio"
+        [name]="id + '-access'"
+        value="password"
+        [checked]="access() === 'password'"
+        (change)="access.set('password')"
+        data-testid="judge-access-password"
+      />
+      Show me a password to pass on, without email
+    </label>
+  </fieldset>
+  }
+
+  <div class="form__actions">
+    <button appButton type="submit" [disabled]="saving()" data-testid="judge-save">
+      {{ saving() ? 'Saving…' : inviting() ? 'Invite' : 'Save' }}
+    </button>
+    <button
+      appButton
+      variant="secondary"
+      type="button"
+      [disabled]="saving()"
+      data-testid="judge-cancel"
+      (click)="dismiss.emit()"
+    >
+      Cancel
+    </button>
+  </div>
+</form>

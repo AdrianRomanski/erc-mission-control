@@ -4,7 +4,6 @@
   "projectType": "application",
   "sourceRoot": "apps/functions/src",
   "tags": ["type:backend"],
-  "// namedInputs": "The functions share two pure files of data-access. As a dependency, that library would put Angular and the client SDK into the deployed package.json, so src/judges.ts hides the imports from Nx and the two files are inputs here instead.",
   "namedInputs": {
     "contract": [
       "{workspaceRoot}/libs/data-access/src/lib/judge-access.ts",
@@ -33,6 +32,9 @@
             ".js": ".js"
           }
         }
+      },
+      "metadata": {
+        "description": "Bundles the functions. The input `contract` names two pure files of data-access that src/judges.ts imports hidden from Nx: as a dependency, that library would put Angular and the client SDK into the deployed package.json."
       }
     },
     "unit-test": {

@@ -36,6 +36,9 @@
   "emulators": {
     "auth": { "port": 9099 },
     "firestore": { "port": 8080, "websocketPort": 9150 },
+    "functions": { "port": 5001 },
+    "eventarc": { "port": 9199 },
+    "tasks": { "port": 9499 },
     "hub": { "port": 4400 },
     "logging": { "port": 4500 },
     "hosting": { "port": 5000 },

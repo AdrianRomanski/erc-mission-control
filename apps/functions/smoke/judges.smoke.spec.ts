@@ -252,6 +252,19 @@ describe('updateJudge', () => {
     expect(result.judge).toMatchObject({ name: 'Hanna Head', role: 'headJudge' });
   });
 
+  it('gives no access to an account without it: that takes an invite, with a new password', async () => {
+    const uid = await account('nora', null);
+
+    const { error } = await call(
+      'updateJudge',
+      { uid, name: 'Nora', role: 'judge', tasks: [] },
+      await headToken(),
+    );
+
+    expect(error?.status).toBe('FAILED_PRECONDITION');
+    expect((await auth.getUser(uid)).customClaims ?? {}).toEqual({});
+  });
+
   it('says when the account is gone', async () => {
     const { error } = await call(
       'updateJudge',

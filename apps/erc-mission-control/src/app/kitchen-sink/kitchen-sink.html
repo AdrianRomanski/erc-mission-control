@@ -242,6 +242,11 @@
     <h2>Qualification review: {{ qual.label }}</h2>
     <app-ks-qualification-state [state]="qual.name" />
   </div>
+  } @for (judges of judgesStates; track judges.name) {
+  <div class="ks__row" [attr.data-testid]="'ks-judges-' + judges.name">
+    <h2>Judges and access: {{ judges.label }}</h2>
+    <app-ks-judges-state [state]="judges.name" />
+  </div>
   }
 
   <ng-template #editForm let-form="form" let-competition="competition">

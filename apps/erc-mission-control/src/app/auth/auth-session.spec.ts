@@ -313,6 +313,35 @@ describe('AuthSession', () => {
     expect(session.user()).toBeNull();
   });
 
+  it('reports a session that ended without signOut, until the next sign-in', async () => {
+    gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
+    const session = createSession();
+    gateway.emit(null);
+    expect(session.ended()).toBe(false);
+
+    gateway.emit(judgeUser);
+    await session.ready();
+    gateway.emit(null);
+    await session.ready();
+    expect(session.ended()).toBe(true);
+    expect(session.status()).toBe('signedOut');
+
+    gateway.emit(judgeUser);
+    expect(session.ended()).toBe(false);
+  });
+
+  it('does not report the judge signing out as an ended session', async () => {
+    gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
+    gateway.signOut.mockImplementation(async () => gateway.emit(null));
+    const session = createSession();
+    gateway.emit(judgeUser);
+    await session.ready();
+
+    await session.signOut();
+
+    expect(session.ended()).toBe(false);
+  });
+
   it('does not restore the stored role when a token lookup finishes after signOut', async () => {
     gateway.getIdTokenResult.mockResolvedValue(tokenWithRole('judge'));
     const session = createSession();

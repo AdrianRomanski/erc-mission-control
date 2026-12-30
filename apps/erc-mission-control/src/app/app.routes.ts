@@ -43,6 +43,11 @@ export const appRoutes: Route[] = [
       import('./qualification/qualification-page').then((m) => m.QualificationPage),
   },
   {
+    path: 'judges',
+    canMatch: [signedInAsHeadJudge],
+    loadComponent: () => import('./judges/judges-page').then((m) => m.JudgesPage),
+  },
+  {
     path: 'competition/import',
     canMatch: [signedInAsHeadJudge],
     loadComponent: () =>

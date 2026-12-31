@@ -1,0 +1,172 @@
+<main appPage width="wide" class="judges">
+  <a routerLink="/" class="judges__back" data-testid="judges-back">Back to your day</a>
+
+  <header class="judges__header">
+    <h1>Judges and access</h1>
+    <p class="judges__lead">
+      Invite judges by email, or let one in on the spot with a password you pass on.
+    </p>
+  </header>
+
+  @if (notice(); as notice) {
+  <p
+    class="judges__notice"
+    [class.judges__notice--failed]="notice.failed"
+    [attr.role]="notice.failed ? 'alert' : 'status'"
+    tabindex="-1"
+    data-focus="notice"
+    data-testid="judges-notice"
+  >
+    {{ notice.text }}
+  </p>
+  } @if (credentials(); as access) {
+  <section class="judges__password" aria-labelledby="judges-password" data-testid="judges-password">
+    <h2 id="judges-password" tabindex="-1" data-focus="password">Access for {{ access.name }}</h2>
+    <dl>
+      <dt>Email</dt>
+      <dd>{{ access.email }}</dd>
+      <dt>Password</dt>
+      <dd class="judges__secret" data-testid="judges-password-value">{{ access.password }}</dd>
+    </dl>
+    <p>
+      The password is shown only now. The judge signs in with it on their own device. If it gets
+      lost, reset the access again.
+    </p>
+    <button appButton type="button" data-testid="judges-password-done" (click)="dismissPassword()">
+      Done
+    </button>
+  </section>
+  } @if (failed()) {
+  <div class="judges__alert" role="alert" data-testid="judges-error">
+    <p>The judges couldn't be loaded. This page needs a connection.</p>
+    <button appButton variant="secondary" type="button" (click)="load()">Try again</button>
+  </div>
+  } @else if (overview(); as data) { @if (editing() === 'new') {
+  <app-judge-form
+    class="judges__form"
+    [tasks]="data.tasks"
+    [saving]="busy()"
+    [refused]="refused()"
+    (invite)="invite($event)"
+    (dismiss)="close()"
+  />
+  } @else {
+  <button
+    appButton
+    type="button"
+    class="judges__new"
+    [disabled]="locked()"
+    data-focus="new"
+    data-testid="judges-invite"
+    (click)="open('new')"
+  >
+    Invite a judge
+  </button>
+  }
+
+  <ul class="judges__list">
+    @for (judge of active(); track judge.uid) {
+    <li [attr.data-testid]="'judge-' + judge.email">
+      @if (editing() === judge.uid) {
+      <app-judge-form
+        [judge]="judge"
+        [self]="judge.self"
+        [tasks]="data.tasks"
+        [saving]="busy()"
+        [refused]="refused()"
+        (update)="update($event)"
+        (dismiss)="close()"
+      />
+      } @else {
+      <article class="judges__card">
+        <h2>{{ judge.label }}</h2>
+        <p class="judges__muted">{{ judge.email }}</p>
+        <p>
+          <strong>{{ judge.roleLabel }}</strong>@if (judge.taskNames) {<span
+            >: {{ judge.taskNames }}</span
+          >}
+        </p>
+        <p class="judges__muted">{{ judge.signedIn }}</p>
+        <div class="judges__actions">
+          <button
+            appButton
+            variant="secondary"
+            type="button"
+            [disabled]="locked()"
+            [attr.aria-label]="'Change ' + judge.label"
+            [attr.data-focus]="judge.uid"
+            (click)="open(judge.uid)"
+          >
+            Change
+          </button>
+          @if (!judge.self) {
+          <button
+            appButton
+            variant="secondary"
+            type="button"
+            [disabled]="locked()"
+            [attr.aria-label]="'Email a link to ' + judge.label"
+            (click)="sendLink(judge)"
+          >
+            Email a link
+          </button>
+          <button
+            appButton
+            variant="secondary"
+            type="button"
+            [disabled]="locked()"
+            [attr.aria-label]="'Reset access of ' + judge.label"
+            (click)="reset(judge)"
+          >
+            Reset access
+          </button>
+          }
+        </div>
+      </article>
+      }
+    </li>
+    }
+  </ul>
+
+  @if (inactive().length > 0) {
+  <section data-testid="judges-inactive">
+    <h2 class="judges__group">Without access</h2>
+    <ul class="judges__list">
+      @for (judge of inactive(); track judge.uid) {
+      <li [attr.data-testid]="'judge-' + judge.email">
+        @if (editing() === judge.uid) {
+        <app-judge-form
+          [judge]="judge"
+          [tasks]="data.tasks"
+          [saving]="busy()"
+          [refused]="refused()"
+          (invite)="invite($event)"
+          (dismiss)="close()"
+        />
+        } @else {
+        <article class="judges__card">
+          <h3>{{ judge.label }}</h3>
+          <p class="judges__muted">{{ judge.email }}</p>
+          <div class="judges__actions">
+            <button
+              appButton
+              variant="secondary"
+              type="button"
+              [disabled]="locked()"
+              [attr.aria-label]="'Invite ' + judge.label + ' again'"
+              [attr.data-focus]="judge.uid"
+              (click)="open(judge.uid)"
+            >
+              Invite again
+            </button>
+          </div>
+        </article>
+        }
+      </li>
+      }
+    </ul>
+  </section>
+  } } @else {
+  <p class="judges__muted" role="status" data-testid="judges-loading">Loading judges…</p>
+  }
+</main>

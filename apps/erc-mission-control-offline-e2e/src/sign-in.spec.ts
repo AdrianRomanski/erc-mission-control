@@ -52,18 +52,21 @@ async function signInWithGoogle(page: Page, email: string, displayName?: string)
  * Opens the Google popup from /login once the emulator's hidden relay iframe is connected.
  * The popup hands its result to that iframe, which first loads gapi from apis.google.com; on
  * chromium it occasionally never finishes loading (document stuck in `loading`), and a result
- * sent to it is lost. That page is abandoned and the flow starts over on a fresh /login.
+ * sent to it is lost. On webkit the popup itself waits for it, for up to 30 s. That page is
+ * abandoned and the flow starts over on a fresh /login.
  */
 async function openGooglePopup(page: Page): Promise<Page> {
   for (let attempt = 1; ; attempt++) {
     await page.goto('/login');
-    const popupOpened = page.waitForEvent('popup');
+    const popupOpened = page
+      .waitForEvent('popup', { timeout: RELAY_READY_TIMEOUT_MS })
+      .catch(() => null);
     await page.getByTestId('login-google').click();
     const popup = await popupOpened;
-    if (await authRelayReady(page)) {
+    if (popup && (await authRelayReady(page))) {
       return popup;
     }
-    await popup.close();
+    await popup?.close();
     if (attempt === GOOGLE_POPUP_ATTEMPTS) {
       throw new Error(`Auth emulator relay iframe not ready after ${attempt} attempts`);
     }

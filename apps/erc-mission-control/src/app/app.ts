@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   type Event,
@@ -11,6 +11,7 @@ import {
   RouterModule,
 } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { AuthSession } from './auth/auth-session';
 import { Loader } from './ui/loader';
 
 @Component({
@@ -27,9 +28,19 @@ export class App {
   protected readonly booting = signal(true);
 
   constructor() {
-    inject(Router)
-      .events.pipe(filter(endsBoot), take(1), takeUntilDestroyed(inject(DestroyRef)))
+    const router = inject(Router);
+    router.events
+      .pipe(filter(endsBoot), take(1), takeUntilDestroyed(inject(DestroyRef)))
       .subscribe(() => this.booting.set(false));
+
+    // Without a session an open page keeps showing, but stores nothing more. Guards run only on a
+    // navigation, so the app has to leave by itself.
+    const session = inject(AuthSession);
+    effect(() => {
+      if (session.ended()) {
+        void router.navigateByUrl('/login');
+      }
+    });
   }
 }
 

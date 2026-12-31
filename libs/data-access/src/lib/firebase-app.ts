@@ -14,7 +14,11 @@ export interface EmulatorAddress {
 export interface FirebaseClientConfig {
   firebase: FirebaseOptions;
   /** Local emulator addresses; each configured service connects to its emulator. */
-  emulators?: { auth?: EmulatorAddress; firestore?: EmulatorAddress };
+  emulators?: {
+    auth?: EmulatorAddress;
+    firestore?: EmulatorAddress;
+    functions?: EmulatorAddress;
+  };
 }
 
 export const FIREBASE_CLIENT_CONFIG = new InjectionToken<FirebaseClientConfig>(

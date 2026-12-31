@@ -61,6 +61,11 @@ export class AuthSession {
   readonly status: Signal<AuthStatus> = this.statusState.asReadonly();
   readonly user: Signal<SessionUser | null> = this.userState.asReadonly();
 
+  private readonly endedState = signal(false);
+  /** The session ended without `signOut()` here, e.g. because the head judge reset the access. */
+  readonly ended: Signal<boolean> = this.endedState.asReadonly();
+  private signingOut = false;
+
   /** Latest Firebase user seen, kept for the `needsConnection` retry. */
   private firebaseUser: User | null = null;
   /** Bumped on every user change so a slow role lookup never overwrites a newer one. */
@@ -78,6 +83,16 @@ export class AuthSession {
     let markFirstEmission!: () => void;
     this.firstEmission = new Promise<void>((resolve) => (markFirstEmission = resolve));
     const unsubscribe = gateway.onIdTokenChanged((user) => {
+      if (user) {
+        this.endedState.set(false);
+      } else if (!this.signingOut) {
+        // A session that ended while the app was closed is gone before the first emission. The
+        // stored role gives it away, because `signOut()` removes it.
+        const left = this.clearStoredRoles();
+        if (left || this.firebaseUser) {
+          this.endedState.set(true);
+        }
+      }
       this.apply(user).then(markFirstEmission, markFirstEmission);
     });
 
@@ -149,8 +164,13 @@ export class AuthSession {
     if (!this.gateway) {
       return;
     }
-    await this.gateway.signOut();
-    await this.apply(null);
+    this.signingOut = true;
+    try {
+      await this.gateway.signOut();
+      await this.apply(null);
+    } finally {
+      this.signingOut = false;
+    }
   }
 
   private apply(user: User | null): Promise<void> {
@@ -202,6 +222,18 @@ export class AuthSession {
       // (context/foundation/lessons.md, "Cached role is a UI hint, never authorization").
       const stored = this.readStoredRole(user.uid);
       return stored ? { kind: 'role', role: stored } : { kind: 'needsConnection' };
+    }
+  }
+
+  /** Says whether there was one. */
+  private clearStoredRoles(): boolean {
+    try {
+      const storage = this.window!.localStorage;
+      const keys = Object.keys(storage).filter((key) => key.startsWith(ROLE_KEY_PREFIX));
+      keys.forEach((key) => storage.removeItem(key));
+      return keys.length > 0;
+    } catch {
+      return false;
     }
   }
 

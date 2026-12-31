@@ -343,3 +343,45 @@ the new one is on the device. Avoid deploys during runs.
   `firebase.json`, then deploy Hosting. It removes the worker from each device at its next visit.
 - Rules: deploy `firestore.rules` from the same commit. Scores already stored stay, but no app reads
   them. Scores still waiting on phones are refused; they stay on the device.
+
+## Judge invites and access rollout (S-10) — prepared, not yet run
+
+Change `judge-invites-and-access-reset` (issue #15). Owner runs every step; nothing below has been executed. Functions and
+Hosting; no rules, index or data migration. Deploy the functions first: the new page calls them.
+
+### What goes live
+
+- Functions `listJudges`, `inviteJudge`, `updateJudge`, `resetJudgeAccess`. They answer anybody's request (callables are
+  public by design) and refuse everyone but a current head judge.
+- Hosting: "Judges and access" on the head judge's home, "Email me a link to set a password" on the login page, and a
+  way to the login page when a session is ended from outside.
+
+### Before the deploy (Firebase console, Authentication)
+
+1. Templates → Password reset: set the sender name and a subject that also fits an invite, e.g. "Set your password for
+   ERC Mission Control". Until then an invite reads like a password reset.
+2. Settings → Authorized domains: `erc-mission-control.web.app` is listed. The link returns there; without it no email is sent.
+3. Settings → User actions: email enumeration protection is on, so nobody can find out who is invited, and record it here.
+
+### Steps
+
+1. `npx firebase deploy --only functions --project erc-mission-control --non-interactive`
+2. `npx firebase functions:list --project erc-mission-control` shows the four functions and `health`.
+3. The functions' service account must be allowed to manage users. Which account:
+   `gcloud run services describe listjudges --region europe-central2 --project erc-mission-control --format='value(spec.template.spec.serviceAccountName)'`.
+   If the page can't load the judges and the logs show a missing permission, grant it `roles/firebaseauth.admin`.
+4. `npx firebase deploy --only hosting --project erc-mission-control --non-interactive`
+
+### Verification
+
+- A signed-out call is refused (`401`):
+  `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"data":{}}' https://europe-central2-erc-mission-control.cloudfunctions.net/listJudges`
+- The head judge sees the seeded accounts, invites an address of their own by email, sets a password from the link on a phone
+  and signs in. Look in the spam folder too.
+- The head judge resets that account and signs in with the password shown. Then set it to "No access".
+
+### Rollback
+
+- Hosting: as for S-02, never clone a release from before the service worker.
+- `npx firebase functions:delete listJudges inviteJudge updateJudge resetJudgeAccess --region europe-central2 --project erc-mission-control`.
+  Accounts, roles and passwords stay valid; `seed-judges` works as before.

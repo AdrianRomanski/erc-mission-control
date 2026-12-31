@@ -2,6 +2,12 @@
   <h1>ERC Mission Control</h1>
   <p class="login__lead">Sign in with the account the head judge gave you.</p>
 
+  @if (ended()) {
+  <p class="login__ended" role="status" data-testid="login-ended">
+    You were signed out. Scores on this device are kept; sign in again to send them.
+  </p>
+  }
+
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     @let emailInvalid = form.controls.email.touched && form.controls.email.invalid;
     <div
@@ -56,7 +62,24 @@
     >
       {{ pending() ? 'Signing in…' : 'Sign in' }}
     </button>
+
+    <button
+      appButton
+      variant="quiet"
+      block
+      type="button"
+      [disabled]="pending()"
+      (click)="sendLink()"
+      data-testid="login-send-link"
+    >
+      Email me a link to set a password
+    </button>
   </form>
+
+  <p class="login__link-sent" role="status" data-testid="login-link-sent">
+    @if (linkSentTo(); as email) { If {{ email }} was invited, a link to set a password is on its way.
+    Check the spam folder too. }
+  </p>
 
   <p class="login__divider">or</p>
 

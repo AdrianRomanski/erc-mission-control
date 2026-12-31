@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationCancel, Router, provideRouter } from '@angular/router';
 import { App } from './app';
+import { AuthSession } from './auth/auth-session';
 
 @Component({ template: '<p>Routed</p>' })
 class Routed {}
@@ -19,6 +20,31 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('router-outlet')).not.toBeNull();
+  });
+});
+
+describe('App session end', () => {
+  it('leaves an open page for the login page when the session ends from outside', async () => {
+    const ended = signal(false);
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter([
+          { path: 'score', component: Routed },
+          { path: 'login', component: Routed },
+        ]),
+        { provide: AuthSession, useValue: { ended } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/score');
+    expect(router.url).toBe('/score');
+
+    ended.set(true);
+    await fixture.whenStable();
+
+    expect(router.url).toBe('/login');
   });
 });
 

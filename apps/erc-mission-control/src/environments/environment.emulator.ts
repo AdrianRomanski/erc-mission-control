@@ -15,6 +15,7 @@ export const environment: Environment = {
     emulators: {
       auth: { host: '127.0.0.1', port: 9190 },
       firestore: { host: '127.0.0.1', port: 8180 },
+      functions: { host: '127.0.0.1', port: 5190 },
     },
   },
 };

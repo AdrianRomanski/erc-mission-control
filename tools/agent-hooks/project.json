@@ -1,0 +1,27 @@
+{
+  "name": "agent-hooks",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "tools/agent-hooks",
+  "tags": ["type:tool"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "{workspaceRoot}/.claude/hooks/**/*",
+        "{workspaceRoot}/.claude/settings.json",
+        "{workspaceRoot}/.oxlintrc.json",
+        "{workspaceRoot}/tools/ui-literals/check-ui-literals.ts"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "npx vitest run --config tools/agent-hooks/vitest.config.mts"
+      },
+      "metadata": {
+        "description": "Runs the Claude Code hooks of .claude/settings.json on throwaway git repositories, with real git and oxlint and stubs for tsc, ngc and nx."
+      }
+    }
+  }
+}
